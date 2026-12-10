@@ -14,11 +14,13 @@ interface Props {
 }
 
 export function Toolbar({ app, current, color, size, palette, onTool, onColor, onSize }: Props) {
+  const shown = tools.filter((tool) => !(tool.kind === 'action' && tool.hidden?.(app)));
+
   return (
     <div className="toolbar">
-      {tools.map((tool, i) => (
+      {shown.map((tool, i) => (
         <Fragment key={tool.id}>
-          {i > 0 && tools[i - 1].group !== tool.group && <span className="divider" />}
+          {i > 0 && shown[i - 1].group !== tool.group && <span className="divider" />}
           <button
             title={tool.label}
             aria-label={tool.label}

@@ -6,6 +6,7 @@ import { MonthBackground } from './components/MonthBackground';
 import { PanelBackground } from './components/PanelBackground';
 import { Toolbar } from './components/Toolbar';
 import { holidaysFor } from './holidays';
+import { install } from './store/install';
 import { store } from './store/surfaces';
 import { theme } from './themes';
 import { eraser, pen, pointerTools } from './tools';
@@ -34,6 +35,7 @@ export function App() {
   const [settings, setSettings] = useState(toolDefaults);
   const [mouseWrites, setMouseWrites] = useState(false);
   useSyncExternalStore(store.subscribe, store.version);
+  const canInstall = useSyncExternalStore(install.subscribe, install.available);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -65,6 +67,8 @@ export function App() {
     canRedo: store.canRedo(visible),
     mouseWrites,
     toggleMouseWrites: () => setMouseWrites((on) => !on),
+    canInstall,
+    install: install.run,
   };
 
   const calendar = calendarCells(config.year, month);

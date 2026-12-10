@@ -21,3 +21,9 @@ npm run build
 - `src/holidays/<나라>/<연도>.json`: 공휴일
 - `src/themes/`: 색
 - `src/tools/`: 도구. 파일을 만들고 `index.ts` 목록에 더합니다.
+
+## 설치
+배포한 주소를 갤럭시탭의 크롬이나 삼성 인터넷에서 열고, 📲 버튼 또는 브라우저 메뉴의 '홈 화면에 추가'를 누릅니다.
+
+## 배포
+`npm run deploy`를 실행하면 gh-pages 브랜치에 올라갑니다.

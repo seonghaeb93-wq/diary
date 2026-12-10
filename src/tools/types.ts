@@ -56,6 +56,7 @@ export interface ActionTool extends ToolBase {
   run(app: AppActions): void;
   active?(app: AppActions): boolean;
   disabled?(app: AppActions): boolean;
+  hidden?(app: AppActions): boolean;
 }
 
 export interface AppActions {
@@ -65,6 +66,8 @@ export interface AppActions {
   canRedo: boolean;
   mouseWrites: boolean;
   toggleMouseWrites(): void;
+  canInstall: boolean;
+  install(): void;
 }
 
 export type Tool = PointerTool | ActionTool;

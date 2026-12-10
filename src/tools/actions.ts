@@ -29,3 +29,13 @@ export const mouseWrite: ActionTool = {
   run: (app) => app.toggleMouseWrites(),
   active: (app) => app.mouseWrites,
 };
+
+export const installApp: ActionTool = {
+  kind: 'action',
+  id: 'install',
+  label: '앱 설치',
+  icon: '📲',
+  group: 'settings',
+  run: (app) => app.install(),
+  hidden: (app) => !app.canInstall,
+};
