@@ -1,0 +1,97 @@
+import { openDB } from 'idb';
+import type { Item } from '../tools/types';
+import { takeLast, type Change } from './history';
+
+export interface SurfaceRecord {
+  id: string; // month:2027-01, check:2027-01, day:2027-01-05
+  items: Item[];
+  updatedAt: number;
+}
+
+const database = openDB('diary', 1, {
+  upgrade(db) {
+    db.createObjectStore('surfaces', { keyPath: 'id' });
+  },
+});
+
+const cache = new Map<string, Item[]>();
+const loading = new Set<string>();
+const listeners = new Set<() => void>();
+const undoStack: Change[] = [];
+const redoStack: Change[] = [];
+let version = 0;
+let error: string | null = null;
+
+function emit() {
+  version++;
+  listeners.forEach((listener) => listener());
+}
+
+function fail(message: string, cause: unknown) {
+  console.error(message, cause);
+  error = message;
+  emit();
+}
+
+function write(id: string, items: Item[]) {
+  cache.set(id, items);
+  emit();
+  database
+    .then((db) => db.put('surfaces', { id, items, updatedAt: Date.now() } satisfies SurfaceRecord))
+    .catch((cause) => fail('저장하지 못했습니다. 저장 공간을 확인해 주세요.', cause));
+}
+
+export const store = {
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  version: () => version,
+  error: () => error,
+  /** 아직 불러오는 중이면 undefined */
+  items: (id: string) => cache.get(id),
+
+  load(id: string) {
+    if (cache.has(id) || loading.has(id)) return;
+    loading.add(id);
+    database
+      .then((db) => db.get('surfaces', id) as Promise<SurfaceRecord | undefined>)
+      .then((record) => {
+        cache.set(id, record?.items ?? []);
+        emit();
+      })
+      // 못 읽은 상태에서 쓰면 기존 내용을 덮어쓰므로 cache를 비워 둔다.
+      .catch((cause) => fail('저장된 필기를 불러오지 못했습니다. 새로고침해 주세요.', cause))
+      .finally(() => loading.delete(id));
+  },
+
+  commit(id: string, items: Item[]) {
+    const before = cache.get(id);
+    if (!before) return;
+    undoStack.push({ id, before, after: items });
+    if (undoStack.length > 200) undoStack.shift();
+    // 다시 하기 기록은 같은 영역 것만 버린다.
+    for (let i = redoStack.length - 1; i >= 0; i--) if (redoStack[i].id === id) redoStack.splice(i, 1);
+    write(id, items);
+  },
+
+  undo(visible: string[]) {
+    const change = takeLast(undoStack, visible);
+    if (!change) return;
+    redoStack.push(change);
+    write(change.id, change.before);
+  },
+  redo(visible: string[]) {
+    const change = takeLast(redoStack, visible);
+    if (!change) return;
+    undoStack.push(change);
+    write(change.id, change.after);
+  },
+  canUndo: (visible: string[]) => undoStack.some((change) => visible.includes(change.id)),
+  canRedo: (visible: string[]) => redoStack.some((change) => visible.includes(change.id)),
+};
+
+// 브라우저가 공간이 부족할 때 필기를 지우지 않도록 요청한다.
+navigator.storage?.persist?.().catch(() => {});

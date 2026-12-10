@@ -1,0 +1,31 @@
+import type { ActionTool } from './types';
+
+export const undo: ActionTool = {
+  kind: 'action',
+  id: 'undo',
+  label: '되돌리기',
+  icon: '↩️',
+  group: 'history',
+  run: (app) => app.undo(),
+  disabled: (app) => !app.canUndo,
+};
+
+export const redo: ActionTool = {
+  kind: 'action',
+  id: 'redo',
+  label: '다시 하기',
+  icon: '↪️',
+  group: 'history',
+  run: (app) => app.redo(),
+  disabled: (app) => !app.canRedo,
+};
+
+export const mouseWrite: ActionTool = {
+  kind: 'action',
+  id: 'mouse-write',
+  label: '마우스로 쓰기',
+  icon: '🖱️',
+  group: 'settings',
+  run: (app) => app.toggleMouseWrites(),
+  active: (app) => app.mouseWrites,
+};

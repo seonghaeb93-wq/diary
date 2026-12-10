@@ -1,0 +1,47 @@
+import { Fragment } from 'react';
+import { tools } from '../tools';
+import type { AppActions, PointerTool } from '../tools/types';
+
+interface Props {
+  app: AppActions;
+  current: PointerTool;
+  color: string;
+  size: number;
+  palette: string[];
+  onTool(tool: PointerTool): void;
+  onColor(color: string): void;
+  onSize(size: number): void;
+}
+
+export function Toolbar({ app, current, color, size, palette, onTool, onColor, onSize }: Props) {
+  return (
+    <div className="toolbar">
+      {tools.map((tool, i) => (
+        <Fragment key={tool.id}>
+          {i > 0 && tools[i - 1].group !== tool.group && <span className="divider" />}
+          <button
+            title={tool.label}
+            aria-label={tool.label}
+            aria-pressed={tool.kind === 'pointer' ? tool === current : tool.active?.(app)}
+            disabled={tool.kind === 'action' && tool.disabled?.(app)}
+            onClick={() => (tool.kind === 'pointer' ? onTool(tool) : tool.run(app))}
+          >
+            {tool.icon}
+          </button>
+        </Fragment>
+      ))}
+      <span className="divider" />
+      {current.sizes.map((option, i) => (
+        <button key={option} aria-label={`굵기 ${i + 1}`} aria-pressed={option === size} onClick={() => onSize(option)}>
+          <span className="dot" style={{ width: 6 + i * 5, height: 6 + i * 5 }} />
+        </button>
+      ))}
+      {palette.length > 0 && <span className="divider" />}
+      {palette.map((option) => (
+        <button key={option} aria-label={`색 ${option}`} aria-pressed={option === color} onClick={() => onColor(option)}>
+          <span className="dot" style={{ width: 18, height: 18, background: option }} />
+        </button>
+      ))}
+    </div>
+  );
+}

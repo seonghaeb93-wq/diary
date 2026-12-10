@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.local
+# 다이어리 백업 파일은 저장소에 올리지 않는다
+diary-backup*.json

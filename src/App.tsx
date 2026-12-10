@@ -1,0 +1,174 @@
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { config } from '../diary.config';
+import { PAGE, PANEL, calendarCells, cellAt, miniCells, monthKey } from './calendar/grid';
+import { InkSurface, type Brush } from './components/InkSurface';
+import { MonthBackground } from './components/MonthBackground';
+import { PanelBackground } from './components/PanelBackground';
+import { Toolbar } from './components/Toolbar';
+import { holidaysFor } from './holidays';
+import { store } from './store/surfaces';
+import { theme } from './themes';
+import { eraser, pen, pointerTools } from './tools';
+import type { AppActions, PointerTool } from './tools/types';
+
+const holidays = holidaysFor(config.country, config.year);
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+function monthFromHash(): number {
+  const match = location.hash.match(/^#(\d{4})-(\d{2})$/);
+  const month = match ? Number(match[2]) : 0;
+  if (month >= 1 && month <= 12) return month;
+  const today = new Date();
+  return today.getFullYear() === config.year ? today.getMonth() + 1 : 1;
+}
+
+const toolDefaults = Object.fromEntries(
+  pointerTools.map((tool) => [tool.id, { color: tool.palette ? theme[tool.palette][0] : '', size: tool.defaultSize }]),
+);
+
+export function App() {
+  const [month, setMonth] = useState(monthFromHash);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [tool, setTool] = useState<PointerTool>(pen);
+  const [settings, setSettings] = useState(toolDefaults);
+  const [mouseWrites, setMouseWrites] = useState(false);
+  useSyncExternalStore(store.subscribe, store.version);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setMonth(monthFromHash());
+      setSelected(null);
+      setExpanded(false);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const key = monthKey(config.year, month);
+  const monthId = `month:${key}`;
+  const panelId = selected ? `day:${selected}` : `check:${key}`;
+  // 크게 보기 중에는 뒤에 가려진 달력의 필기를 되돌리지 않는다.
+  const visible = expanded ? [panelId] : [monthId, panelId];
+
+  const brush: Brush = {
+    tool,
+    ...settings[tool.id],
+    eraserSize: settings[eraser.id].size,
+    mouseWrites,
+  };
+
+  const actions: AppActions = {
+    undo: () => store.undo(visible),
+    redo: () => store.redo(visible),
+    canUndo: store.canUndo(visible),
+    canRedo: store.canRedo(visible),
+    mouseWrites,
+    toggleMouseWrites: () => setMouseWrites((on) => !on),
+  };
+
+  const calendar = calendarCells(config.year, month);
+  const cells = [...calendar, ...miniCells(config.year, month)];
+  const select = (date: string) => setSelected((current) => (current === date ? null : date));
+
+  let panelTitle = 'MONTHLY CHECK POINT';
+  if (selected) {
+    const [, m, d] = selected.split('-').map(Number);
+    const weekday = WEEKDAYS[new Date(config.year, m - 1, d).getDay()];
+    panelTitle = `${m}월 ${d}일 (${weekday}) ${holidays?.[selected] ?? ''}`;
+  }
+
+  const set = (change: Partial<{ color: string; size: number }>) =>
+    setSettings((all) => ({ ...all, [tool.id]: { ...all[tool.id], ...change } }));
+
+  const toolbar = (
+    <Toolbar
+      app={actions}
+      current={tool}
+      color={brush.color}
+      size={brush.size}
+      palette={tool.palette ? theme[tool.palette] : []}
+      onTool={setTool}
+      onColor={(color) => set({ color })}
+      onSize={(size) => set({ size })}
+    />
+  );
+
+  const percent = (value: number, total: number) => `${(value / total) * 100}%`;
+  const panelStyle: CSSProperties = {
+    left: percent(PANEL.x, PAGE.width),
+    top: percent(PANEL.y, PAGE.height),
+    width: percent(PANEL.width, PAGE.width),
+    height: percent(PANEL.height, PAGE.height),
+  };
+
+  const panel = (className: string, style?: CSSProperties) => (
+    <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} brush={brush} className={className} style={style}>
+      <PanelBackground title={panelTitle} theme={theme} />
+    </InkSurface>
+  );
+
+  return (
+    <main style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
+      <header>
+        {toolbar}
+        <nav aria-label="월 선택">
+          {Array.from({ length: 12 }, (_, i) => (
+            <a key={i} href={`#${monthKey(config.year, i + 1)}`} aria-current={month === i + 1 ? 'page' : undefined}>
+              {i + 1}월
+            </a>
+          ))}
+        </nav>
+      </header>
+
+      {store.error() && <p role="alert">{store.error()}</p>}
+      {!holidays && <p role="alert">{config.year}년 {config.country} 공휴일 파일이 없어 공휴일을 표시하지 않습니다.</p>}
+
+      <div className="stage">
+        <div className="page">
+          <InkSurface
+            key={monthId}
+            id={monthId}
+            width={PAGE.width}
+            height={PAGE.height}
+            brush={brush}
+            onTap={(x, y) => {
+              const cell = cellAt(cells, x, y);
+              if (cell) select(cell.date);
+            }}
+            isTapZone={(x, y) => {
+              const cell = cellAt(cells, x, y);
+              return !!cell && y - cell.rect.y < 28 && x - cell.rect.x < 46;
+            }}
+          >
+            <MonthBackground year={config.year} month={month} selected={selected} holidays={holidays ?? {}} theme={theme} />
+          </InkSurface>
+
+          {!expanded && panel('panel', panelStyle)}
+          <div className="panel-buttons" style={{ top: panelStyle.top, right: percent(PAGE.width - PANEL.x - PANEL.width, PAGE.width) }}>
+            <button title="크게 보기" aria-label="크게 보기" onClick={() => setExpanded(true)}>
+              ⤢
+            </button>
+            {selected && (
+              <button title="닫기" aria-label="닫기" onClick={() => setSelected(null)}>
+                ✕
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="overlay">
+          <div className="sheet">
+            {toolbar}
+            <button className="close" onClick={() => setExpanded(false)}>
+              작게 보기
+            </button>
+            {panel('large')}
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
