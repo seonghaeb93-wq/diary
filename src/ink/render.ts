@@ -1,6 +1,6 @@
 import { getStroke } from 'perfect-freehand';
 import type { Item, Point } from '../tools/types';
-import { NIB_LEVELS, nibPoints } from './fountain';
+import { nibPoints } from './fountain';
 import { TEXTURES, grainFill, noise } from './grain';
 
 const paths = new WeakMap<Item, Path2D>();
@@ -19,7 +19,7 @@ function pathFor(item: Item): Path2D {
   const taper = nib && length > item.size * 6;
   const level = item.nib ?? 'soft';
   // 짧은 획은 끝이 가늘어지는 길이도 줄인다.
-  const tail = Math.min(item.size * NIB_LEVELS[level].tail, length * 0.35);
+  const tail = Math.min(item.size * 3, length * 0.35);
   const outline = getStroke(nib ? nibPoints(item.points, level) : item.points, {
     size: item.size * (texture?.width ?? 1),
     thinning: marker ? 0 : texture ? 0.4 : 1,

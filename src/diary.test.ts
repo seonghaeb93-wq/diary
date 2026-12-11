@@ -9,6 +9,7 @@ import { takeExact, takeLast } from './store/history';
 import { erase, erasePartial } from './tools/eraser';
 import { recognizeShape } from './ink/shapes';
 import { follow, type Ends, type Trail } from './components/barrel';
+import { nibPoints } from './ink/fountain';
 import type { Point } from './tools/types';
 import { isDoubleTap } from './ink/doubletap';
 import type { Item } from './tools/types';
@@ -255,5 +256,21 @@ describe('S펜 버튼 지우개의 선택 따라가기', () => {
   it('뒤로 끌어 양 끝의 자리가 바뀌어도 움직인 쪽을 따라간다', () => {
     const steps = run([{ anchor: at(300), focus: at(310) }, { anchor: at(260), focus: at(300) }, { anchor: at(220), focus: at(300) }]);
     expect(steps.slice(1)).toEqual([[310, 260, true], [260, 220, true]]);
+  });
+});
+
+describe('만년필 필압', () => {
+  // 가로로 긋다가 가운데에서만 꾹 누른 획
+  const line = Array.from({ length: 60 }, (_, i): [number, number, number] => [i * 5, 0, i >= 20 && i < 40 ? 0.9 : 0.3]);
+
+  it('평소 힘에서는 약·중·강이 같은 굵기', () => {
+    expect(nibPoints(line, 'brush')[10][2]).toBeCloseTo(nibPoints(line, 'soft')[10][2]);
+  });
+
+  it('꾹 누른 부분만 부풀고 힘을 빼면 돌아온다', () => {
+    const brush = nibPoints(line, 'brush');
+    expect(brush[30][2]).toBeGreaterThan(brush[10][2] * 5);
+    expect(brush[55][2]).toBeCloseTo(brush[10][2], 1);
+    expect(brush[30][2]).toBeGreaterThan(nibPoints(line, 'medium')[30][2] * 1.5);
   });
 });

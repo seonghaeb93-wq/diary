@@ -12,32 +12,30 @@ export const nibWidth = (direction: number) => 0.3 + 0.85 * Math.abs(Math.sin(di
 
 export type NibLevel = 'soft' | 'medium' | 'brush';
 
-interface Level {
-  /** 힘을 거의 주지 않았을 때의 굵기 배수 */
-  base: number;
-  /** 힘에 따라 더해지는 폭. 클수록 넓게 퍼진다. */
-  spread: number;
-  /** 힘의 곡선. 클수록 살살 쓸 때는 가늘게 남는다. */
-  curve: number;
-  /** 펜촉 방향의 영향(0~1). 붓처럼 퍼질수록 작다. */
-  direction: number;
-  /** 끝이 가늘어지는 길이(굵기의 배수) */
-  tail: number;
-  /** 지우개가 닿았다고 볼 폭(굵기의 배수) */
-  reach: number;
+/**
+ * 중·강은 평소 힘에서는 약과 똑같이 가늘고, start보다 세게 누른 부분만 부푼다.
+ * full에서 가장 넓어진다.
+ */
+export const NIB_LEVELS: Record<NibLevel, { swell: number; start: number; full: number }> = {
+  soft: { swell: 0, start: 1, full: 1 },
+  medium: { swell: 2.8, start: 0.45, full: 0.85 },
+  brush: { swell: 6, start: 0.45, full: 0.85 },
+};
+
+/** 평소 굵기 배수. 부푸는 지점부터는 더 늘지 않는다. */
+export const pressWidth = (pressure: number, level: NibLevel = 'soft') =>
+  0.2 + 1.1 * Math.pow(Math.max(0, Math.min(NIB_LEVELS[level].start, pressure)), 0.8);
+
+/** 꾹 누른 만큼 더해지는 굵기 배수. 펜촉 방향과 상관없다. */
+export function swellWidth(pressure: number, level: NibLevel = 'soft'): number {
+  const { swell, start, full } = NIB_LEVELS[level];
+  if (!swell) return 0;
+  const t = Math.max(0, Math.min(1, (pressure - start) / (full - start)));
+  return swell * t * t * (3 - 2 * t);
 }
 
-export const NIB_LEVELS: Record<NibLevel, Level> = {
-  soft: { base: 0.2, spread: 1.1, curve: 0.8, direction: 1, tail: 3, reach: 1 },
-  medium: { base: 0.2, spread: 2.4, curve: 1.1, direction: 0.7, tail: 4, reach: 1.6 },
-  brush: { base: 0.15, spread: 4.8, curve: 1.4, direction: 0.35, tail: 5, reach: 2.4 },
-};
-
-/** 눌린 힘(0~1)에 따른 굵기 배수 */
-export const pressWidth = (pressure: number, level: NibLevel = 'soft') => {
-  const { base, spread, curve } = NIB_LEVELS[level];
-  return base + spread * Math.pow(Math.max(0, Math.min(1, pressure)), curve);
-};
+/** nibPoints의 굵기 배수 1이 획의 반 굵기에서 차지하는 비율(획 크기 기준) */
+export const NIB_SCALE = 0.7;
 
 /** 각 점의 필압 자리에 굵기를 담아 돌려준다. */
 export function nibPoints(points: Point[], level: NibLevel = 'soft'): Point[] {
@@ -51,8 +49,8 @@ export function nibPoints(points: Point[], level: NibLevel = 'soft'): Point[] {
     const dy = points[next][1] - points[back][1];
     // 점 하나만 찍은 곳은 방향이 없다.
     const nib = Math.hypot(dx, dy) < 1 ? 1 : nibWidth(Math.atan2(dy, dx));
-    const wanted = pressWidth(pressure, level) * (1 + (nib - 1) * NIB_LEVELS[level].direction);
+    const wanted = pressWidth(pressure, level) * nib + swellWidth(pressure, level);
     width = i ? width * 0.6 + wanted * 0.4 : wanted;
-    return [x, y, width * 0.7];
+    return [x, y, width * NIB_SCALE];
   });
 }

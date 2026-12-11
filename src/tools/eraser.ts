@@ -1,5 +1,5 @@
 import { Eraser } from 'lucide-react';
-import { NIB_LEVELS } from '../ink/fountain';
+import { NIB_SCALE, swellWidth } from '../ink/fountain';
 import type { Item, Point, PointerTool } from './types';
 
 /** 점 p에서 선분 ab까지의 거리 */
@@ -24,9 +24,10 @@ const walk = (from: Point, to: Point, step: number): Point[] => {
 };
 
 /** 지우개가 from→to로 지나간 경로와 획이 닿았는지 */
-function touches(item: Item, path: Point[], reach: number): boolean {
+function touches(item: Item, path: Point[], radius: number): boolean {
   return item.points.some((point, i) => {
     const next = item.points[i + 1] ?? point;
+    const reach = radius + Math.max(halfWidth(item, point), halfWidth(item, next));
     return path.some((p) => distance(p, point, next) <= reach);
   });
 }
@@ -34,13 +35,13 @@ function touches(item: Item, path: Point[], reach: number): boolean {
 // 빠르게 움직여도 사이를 건너뛰지 않도록 경로를 잘게 나눈다.
 const sweep = (from: Point, to: Point, radius: number) => [from, ...walk(from, to, radius)];
 
-/** 획의 대략적인 반 굵기. 필압이 센 만년필 획은 보이는 만큼 넓게 닿는다. */
-const halfWidth = (item: Item) => (item.size / 2) * (item.nib ? NIB_LEVELS[item.nib].reach : 1);
+/** 그 점에서의 대략적인 반 굵기. 꾹 눌러 부푼 부분은 보이는 만큼 넓게 닿는다. */
+const halfWidth = (item: Item, point: Point) => item.size / 2 + (item.nib ? item.size * NIB_SCALE * swellWidth(point[2], item.nib) : 0);
 
 /** 획 지우개: 닿은 획을 통째로 뺀 목록 */
 export function erase(items: Item[], from: Point, to: Point, radius: number): Item[] {
   const path = sweep(from, to, radius);
-  return items.filter((item) => !touches(item, path, radius + halfWidth(item)));
+  return items.filter((item) => !touches(item, path, radius));
 }
 
 /** 부분 지우개: 닿은 곳만 지우고 남은 부분은 따로 떨어진 획이 된다 */
@@ -48,14 +49,13 @@ export function erasePartial(items: Item[], from: Point, to: Point, radius: numb
   const path = sweep(from, to, radius);
 
   return items.flatMap((item) => {
-    const reach = radius + halfWidth(item);
-    if (!touches(item, path, reach)) return [item];
+    if (!touches(item, path, radius)) return [item];
 
     // 점 사이가 넓으면 지운 자리가 크게 비므로 촘촘히 채운 뒤 자른다.
     const dense = item.points.slice(0, 1).concat(item.points.slice(1).flatMap((p, i) => walk(item.points[i], p, 3)));
     const pieces: Point[][] = [[]];
     for (const point of dense) {
-      const hit = path.some((p) => distance(point, p, p) <= reach);
+      const hit = path.some((p) => distance(point, p, p) <= radius + halfWidth(item, point));
       if (!hit) pieces[pieces.length - 1].push(point);
       else if (pieces[pieces.length - 1].length) pieces.push([]);
     }

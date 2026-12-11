@@ -22,7 +22,7 @@ export function PenDebug() {
     const log = (event: Event) => {
       let text: string = event.type;
       if (event instanceof PointerEvent) {
-        const contact = event.pressure > 0 ? '닿음' : '떠 있음';
+        const contact = event.pressure > 0 ? `닿음 힘 ${event.pressure.toFixed(1)}` : '떠 있음';
         text += ` ${event.pointerType} button=${event.button} buttons=${event.buttons} ${contact}`;
       }
       if (event instanceof CustomEvent) text += ` ${event.detail}`;
