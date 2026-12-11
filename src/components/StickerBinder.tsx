@@ -497,6 +497,16 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
               <Pencil size={17} aria-hidden />
             </button>
           )}
+          {/* 색 고르기는 작게 해서 인덱스 단추 왼쪽에 둔다 */}
+          {mark && (
+            <div className="mark-colors">
+              {MARK_COLORS.map((color) => (
+                <button key={color} aria-label={`인덱스 색 ${color}`} aria-pressed={color === mark.color} onClick={() => setMark(leaf.key, { ...mark, color })}>
+                  <span style={{ background: color }} />
+                </button>
+              ))}
+            </div>
+          )}
           <button
             title="인덱스 붙이기"
             aria-label="인덱스 붙이기"
@@ -506,15 +516,6 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
             <Bookmark size={18} fill={mark?.color ?? 'none'} aria-hidden />
           </button>
         </header>
-        {mark && (
-          <div className="mark-colors">
-            {MARK_COLORS.map((color) => (
-              <button key={color} aria-label={`인덱스 색 ${color}`} aria-pressed={color === mark.color} onClick={() => setMark(leaf.key, { ...mark, color })}>
-                <span style={{ background: color }} />
-              </button>
-            ))}
-          </div>
-        )}
         {leaf.kind === 'mine' && (
           <div className="mine-tools">
             <button onClick={() => setMaking('')}>스티커 만들기 (누끼)</button>
