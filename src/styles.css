@@ -688,6 +688,8 @@ button.chip {
 /* 책 뒤에 깔린 표지. 속지보다 조금 커서 둘레에 보인다. */
 .stage {
   isolation: isolate;
+  /* 화면 아래 끝에는 손을 둘 자리를 남긴다. 안쪽 여백이라 그림자가 잘리지 않는다. */
+  padding-bottom: 48px;
 }
 
 .board {
@@ -732,26 +734,64 @@ button.chip {
 .closed-book .board {
   z-index: 0;
   inset: 0;
-  translate: 11px 11px;
   border-radius: 4px 14px 14px 4px;
+  box-shadow: none;
 }
 
-.closed-book .board svg {
-  filter: brightness(0.8);
+.closed-book .board.back {
+  translate: 12px 12px;
+  box-shadow: 0 8px 20px #0003, 0 2px 5px #0003;
 }
 
+/* 얇게 보이는 단면은 무늬를 뭉개 한 가지 색의 표지로 보이게 한다 */
+.closed-book .board svg,
+.closed-book .spine svg {
+  transform: scale(1.2);
+}
+
+.closed-book .board.back svg {
+  filter: blur(24px) brightness(0.74);
+}
+
+/* 앞표지의 두께 */
+.closed-book .board.lid {
+  translate: 3px 3px;
+}
+
+.closed-book .board.lid svg {
+  filter: blur(24px) brightness(0.8);
+}
+
+/* 속지: 책등 쪽에서는 시작이 안쪽이고, 표지 끝보다 조금 덜 나온다 */
 .closed-book .block {
   position: absolute;
-  inset: 0;
-  border-radius: 4px 14px 14px 4px;
+  inset: 0 3px 0 8px;
+  border-radius: 4px 12px 12px 4px;
   box-shadow:
-    2px 2px 0 #fbf7ee,
-    3px 3px 0 #d6d0c4,
     4px 4px 0 #fbf7ee,
     5px 5px 0 #d6d0c4,
     6px 6px 0 #fbf7ee,
     7px 7px 0 #d6d0c4,
-    8px 8px 0 #fbf7ee;
+    8px 8px 0 #fbf7ee,
+    9px 9px 0 #e4ded2;
+}
+
+/* 책등: 두 표지를 왼쪽 끝에서 잇는다 */
+.closed-book .spine {
+  overflow: hidden;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: calc(100% + 12px);
+  clip-path: polygon(0 0, 100% 12px, 100% 100%, 0 calc(100% - 12px));
+}
+
+.closed-book .spine svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: blur(6px) brightness(0.62);
 }
 
 .stage > .page.covering .month-tabs {

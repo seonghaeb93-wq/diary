@@ -7,7 +7,7 @@ export function CoverBackground({ cover, year }: { cover: string; year: number }
     <g>
       <CoverFill cover={cover} width={800} height={1000} />
       {/* 책등 */}
-      <rect width={34} height={1000} fill="#000" opacity={0.14} />
+      <rect width={34} height={1000} fill="#000" opacity={0.27} />
       <rect x={34} width={5} height={1000} fill="#fff" opacity={0.5} />
       <rect x={240} y={160} width={360} height={196} rx={16} fill="#fffdf8" />
       <rect x={252} y={172} width={336} height={172} rx={9} fill="none" stroke="#b9ad9a" strokeWidth={2} strokeDasharray="8 7" />

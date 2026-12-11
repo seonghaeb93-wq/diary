@@ -175,7 +175,9 @@ function flipCover(closed: HTMLElement, opened: HTMLElement, old: HTMLElement, p
   const fades = [fade(under, true), fade(base, false)];
   // 월 탭은 책 가장자리를 따라 함께 움직인다.
   const tabs = page.querySelector<HTMLElement>('.month-tabs');
-  const ride = tabs?.animate([{ transform: `translateX(${opening ? -width / 4 : width / 4}px)` }, { transform: 'translateX(0)' }], options);
+  // 덮은 책의 탭은 가장자리에서 13px, 펼친 책은 표지 폭(24px)만큼 밖에 있다.
+  const travel = width / 4 + 11;
+  const ride = tabs?.animate([{ transform: `translateX(${opening ? -travel : travel}px)` }, { transform: 'translateX(0)' }], options);
   const finish = () => {
     finishRunning = null;
     [turn, slide, ...fades, ride].forEach((animation) => animation?.cancel());

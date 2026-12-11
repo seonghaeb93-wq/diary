@@ -19,22 +19,32 @@ function edges(depth: number, side: -1 | 1) {
   });
 }
 
+/** 표지가 속지보다 바깥으로 나온 폭(px). 어느 장을 펼쳐도 같아야 표지가 움직이지 않는다. */
+export const RIM = 24;
+
 /** before, after는 지나간 장과 남은 장의 두께(px) */
 export function BookBody({ cover, closed, before, after }: { cover: string; closed: boolean; before: number; after: number }) {
   if (closed) {
     return (
-      // 뒤표지 위에 종이 묶음이 놓이고, 그 위를 앞표지가 덮는다.
+      // 뒤표지, 속지, 앞표지의 두께를 차례로 쌓고, 책등이 왼쪽 끝을 감싼다.
+      // 양장본처럼 속지는 두 표지보다 안쪽에 있다.
       <div className="closed-book" aria-hidden>
-        <div className="board">
+        <div className="board back">
           <Board cover={cover} />
         </div>
         <div className="block" />
+        <div className="board lid">
+          <Board cover={cover} />
+        </div>
+        <div className="spine">
+          <Board cover={cover} />
+        </div>
       </div>
     );
   }
   return (
     <>
-      <div className="board open" style={{ left: -(before + 8), right: -(after + 8) }} aria-hidden>
+      <div className="board open" style={{ left: -RIM, right: -RIM }} aria-hidden>
         <Board cover={cover} />
       </div>
       <div className="stack" style={{ boxShadow: [...edges(before, -1), ...edges(after, 1)].join(', ') }} aria-hidden />
