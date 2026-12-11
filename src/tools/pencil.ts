@@ -12,9 +12,11 @@ export const pencil: PointerTool = {
   sizes: [3, 5, 8],
   defaultSize: 3,
   variants: [
+    { id: 'plain', label: '펜' },
     { id: 'hb', label: 'HB' },
     { id: 'soft', label: '4B' },
     { id: 'color', label: '색연필' },
   ],
+  defaultVariant: 'hb',
   start: (context, point) => strokeSession('pencil', context, point),
 };

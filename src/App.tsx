@@ -37,7 +37,7 @@ const MARGIN = 175;
 const toolDefaults = Object.fromEntries(
   [...pointerTools, tape, sticker].map((tool) => [
     tool.id,
-    { color: tool.palette ? themeFor(prefs.get().theme)[tool.palette][0] : '', size: tool.defaultSize, variant: tool.variants?.[0].id },
+    { color: tool.palette ? themeFor(prefs.get().theme)[tool.palette][0] : '', size: tool.defaultSize, variant: tool.defaultVariant ?? tool.variants?.[0].id },
   ]),
 );
 

@@ -1,6 +1,7 @@
 // 연필 질감: 점마다 진하기가 다른 작은 무늬를 만들어 획을 채운다.
 
-export type Grain = 'hb' | 'soft' | 'color';
+/** plain은 자글거림이 없는 펜 */
+export type Grain = 'plain' | 'hb' | 'soft' | 'color';
 
 interface Texture {
   /** 칠이 비는 비율 */
@@ -16,9 +17,11 @@ interface Texture {
 }
 
 export const TEXTURES: Record<Grain, Texture> = {
+  plain: { holes: 0, alpha: [1, 1], dot: 1, rough: 0, width: 1 },
   hb: { holes: 0.2, alpha: [0.4, 0.85], dot: 0.8, rough: 0.45, width: 1 },
   soft: { holes: 0.08, alpha: [0.65, 1], dot: 0.9, rough: 0.8, width: 1.3 },
-  color: { holes: 0.3, alpha: [0.45, 0.9], dot: 1.6, rough: 1.2, width: 1.9 },
+  // 색연필: 왁스처럼 대체로 꽉 칠해지고, 종이 결만 옅게 비친다.
+  color: { holes: 0.01, alpha: [0.78, 0.96], dot: 1, rough: 0.35, width: 1.7 },
 };
 
 /** 자글거림의 크기. 가는 연필일수록 결과 흔들림도 잘다. */
@@ -29,6 +32,17 @@ export function noise(x: number, y: number): number {
   let h = (Math.imul(Math.round(x * 4), 374761393) + Math.imul(Math.round(y * 4), 668265263)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** 종이 결: 몇 칸에 걸쳐 부드럽게 변하는 0~1 값. 128칸마다 이어진다. */
+function tooth(x: number, y: number): number {
+  const cell = 2;
+  const [i, j] = [Math.floor(x / cell), Math.floor(y / cell)];
+  const [u, v] = [x / cell - i, y / cell - j];
+  const at = (a: number, b: number) => noise((a % (128 / cell)) + 900, (b % (128 / cell)) + 900);
+  const top = at(i, j) * (1 - u) + at(i + 1, j) * u;
+  const bottom = at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u;
+  return top * (1 - v) + bottom * v;
 }
 
 const tiles = new Map<string, HTMLCanvasElement>();
@@ -46,7 +60,9 @@ function tile(grain: Grain, color: string): HTMLCanvasElement {
   for (let y = 0; y < 128; y++) {
     for (let x = 0; x < 128; x++) {
       if (noise(x, y) < holes) continue;
-      context.globalAlpha = alpha[0] + (alpha[1] - alpha[0]) * noise(y + 500, x);
+      // 색연필은 결의 골에 덜 묻는다.
+      const dip = grain === 'color' && tooth(x, y) < 0.36 ? 0.74 : 1;
+      context.globalAlpha = (alpha[0] + (alpha[1] - alpha[0]) * noise(y + 500, x)) * dip;
       context.fillRect(x, y, 1, 1);
     }
   }
@@ -55,6 +71,7 @@ function tile(grain: Grain, color: string): HTMLCanvasElement {
 }
 
 export function grainFill(context: CanvasRenderingContext2D, grain: Grain, color: string, size: number): CanvasPattern | string {
+  if (grain === 'plain') return color;
   const pattern = context.createPattern(tile(grain, color), 'repeat');
   if (!pattern) return color;
   const dot = TEXTURES[grain].dot * Math.max(0.5, fineness(size));

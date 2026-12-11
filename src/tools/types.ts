@@ -104,6 +104,8 @@ export interface PointerTool extends ToolBase {
   defaultSize: number;
   /** 같은 도구 안에서 고르는 종류. 첫 번째가 기본값 */
   variants?: { id: string; label: string }[];
+  /** 처음 고른 종류. 없으면 첫 번째 */
+  defaultVariant?: string;
   /** 도구 아래 작은 창에서 고른다. 'all'은 종류와 굵기, 'variants'는 종류만(굵기는 도구 모음에) */
   popover?: 'all' | 'variants';
   /** 손가락·마우스로도 쓰는 도구(꾸미기 붙이기) */
