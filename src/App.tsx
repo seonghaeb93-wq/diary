@@ -70,7 +70,7 @@ export function App() {
   const theme = themeFor(look.theme);
   const textured = look.skin === 'paper';
   const grainImage = useMemo(() => (textured ? `url(${paperTile().toDataURL()})` : 'none'), [textured]);
-  useEffect(() => store.loadAll(), []);
+  useEffect(() => void store.loadAll(), []);
 
   const zoom = useZoom({
     canNext: leaf < LAST_LEAF,
@@ -265,7 +265,7 @@ export function App() {
   return (
     <main
       className={[isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : '', textured ? 'textured' : ''].join(' ').trim() || undefined}
-      style={{ background: look.dark ? '#18181a' : theme.desk, '--paper': theme.paper, '--accent': theme.accent, '--grain': grainImage } as CSSProperties}
+      style={{ background: look.dark ? '#47474d' : theme.desk, '--paper': theme.paper, '--accent': theme.accent, '--grain': grainImage } as CSSProperties}
     >
       <header>
         {toolbar}

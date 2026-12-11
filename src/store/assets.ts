@@ -25,7 +25,7 @@ function measure(asset: Asset) {
   image.src = asset.data;
 }
 
-database
+const loaded = database
   .then((db) => db.getAll('assets') as Promise<Asset[]>)
   .then((all) => {
     all.forEach((asset) => {
@@ -51,6 +51,8 @@ async function shrink(file: File): Promise<string> {
 }
 
 export const assets = {
+  /** 저장해 둔 이미지를 다 읽었을 때(못 읽어도 끝난다) */
+  ready: loaded,
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => {

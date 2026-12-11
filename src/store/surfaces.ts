@@ -69,7 +69,7 @@ export const store = {
 
   /** 어느 날에 글이 있는지 알 수 있게 처음에 모두 불러온다. */
   loadAll() {
-    database
+    return database
       .then((db) => db.getAll('surfaces') as Promise<SurfaceRecord[]>)
       .then((records) => {
         for (const record of records) if (!cache.has(record.id)) cache.set(record.id, record.items);

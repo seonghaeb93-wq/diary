@@ -2015,7 +2015,7 @@ header .update {
 
 /* 다크 모드: 속지와 표지는 그대로, 바깥과 창만 어둡게 */
 html.dark {
-  --ui: #2c2c2e;
+  --ui: #5a5a61;
 }
 
 html.dark :is(.toolbar, .zoom-reset, .picker, .tool-popover, .settings, .selection-menu, .decor-menu) {
@@ -2028,7 +2028,7 @@ html.dark :is(.toolbar, .picker, .tool-popover, .settings) button[aria-pressed='
 }
 
 html.dark .settings .mode button[aria-pressed='true'] {
-  background: #5a5a5e;
+  background: #7a7a82;
 }
 
 html.dark :is(.settings h3, .size-slider, .popover-name) {
@@ -2045,7 +2045,7 @@ html.dark .toolbar .dot {
 }
 
 html.dark .decor-menu {
-  background: #2c2c2e;
+  background: var(--ui);
 }
 
 html.dark .decor-menu :is(span, button) {
