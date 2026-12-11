@@ -1,6 +1,16 @@
 package app.ducklog.diary;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.view.MotionEvent;
 import android.webkit.JavascriptInterface;
 import androidx.core.view.WindowCompat;
@@ -35,10 +45,84 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    /** 문서/DUCKLOG 폴더에 백업을 두 개(최신·바로 앞)만 두고 덮어쓴다. 저장 권한이 필요 없는 방식이다. */
+    private class Files {
+        private static final String DIR = "Documents/DUCKLOG/";
+        private static final String LATEST = "DUCKLOG-backup.json";
+        private static final String PREVIOUS = "DUCKLOG-backup-prev.json";
+
+        private Uri collection() {
+            return MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        }
+
+        /** 이 앱이 만든 같은 이름의 파일. 없으면 null */
+        private Uri find(String name) {
+            ContentResolver resolver = getContentResolver();
+            try (Cursor cursor = resolver.query(collection(), new String[] {MediaStore.MediaColumns._ID}, MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?", new String[] {name, DIR}, null)) {
+                if (cursor != null && cursor.moveToFirst()) return Uri.withAppendedPath(collection(), String.valueOf(cursor.getLong(0)));
+            }
+            return null;
+        }
+
+        private byte[] readBytes(String name) throws Exception {
+            Uri uri = find(name);
+            if (uri == null) return null;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) return null;
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[65536];
+                int n;
+                while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+                return out.toByteArray();
+            }
+        }
+
+        private void write(String name, byte[] data) throws Exception {
+            Uri uri = find(name);
+            if (uri == null) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, DIR);
+                uri = getContentResolver().insert(collection(), values);
+            }
+            if (uri == null) throw new Exception("파일을 만들지 못했습니다.");
+            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new Exception("파일을 열지 못했습니다.");
+                out.write(data);
+            }
+        }
+
+        @JavascriptInterface
+        public String save(String text) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "이 안드로이드 버전에서는 폴더 백업을 지원하지 않습니다.";
+            try {
+                byte[] before = readBytes(LATEST);
+                if (before != null && before.length > 0) write(PREVIOUS, before);
+                write(LATEST, text.getBytes(StandardCharsets.UTF_8));
+                return "";
+            } catch (Exception e) {
+                return "백업을 저장하지 못했습니다. " + e.getMessage();
+            }
+        }
+
+        @JavascriptInterface
+        public String read(String which) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "";
+            try {
+                byte[] data = readBytes("previous".equals(which) ? PREVIOUS : LATEST);
+                return data == null ? "" : new String(data, StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                return "";
+            }
+        }
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getBridge().getWebView().addJavascriptInterface(new Bars(), "DuckBars");
+        getBridge().getWebView().addJavascriptInterface(new Files(), "DuckFiles");
     }
 
     @Override

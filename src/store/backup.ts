@@ -5,6 +5,19 @@ import { penColors } from './penColors';
 import { assets } from './assets';
 import { prefs } from './prefs';
 import { store } from './surfaces';
+import { isNative } from './standalone';
+
+/** 안드로이드 앱이 문서/DUCKLOG 폴더에 백업을 쓰고 읽는 길 */
+interface Files {
+  /** 직전 백업을 따로 남기고 새 백업으로 덮어쓴다. 잘 됐으면 빈 글, 아니면 까닭 */
+  save(text: string): string;
+  /** 'latest' 또는 'previous'. 없으면 빈 글 */
+  read(which: string): string;
+}
+const files = (): Files | undefined => (isNative ? (window as unknown as { DuckFiles?: Files }).DuckFiles : undefined);
+
+/** 앱이 폴더에 저장하는 백업이 있는지 알아볼 수 있는 길이 있는지 */
+export const hasBackupFolder = () => !!files();
 
 const COLORS = 'diary.customColors';
 
@@ -23,6 +36,12 @@ const two = (n: number) => String(n).padStart(2, '0');
 export async function exportBackup(): Promise<string> {
   const now = new Date();
   const backup = makeBackup(await store.all(), savedColors(), now, assets.all(), prefs.get());
+  const folder = files();
+  if (folder) {
+    const problem = folder.save(JSON.stringify(backup));
+    if (problem) throw new Error(problem);
+    return `백업했습니다. 문서/DUCKLOG 폴더의 DUCKLOG-backup.json입니다. 바로 앞 백업은 DUCKLOG-backup-prev.json으로 남았어요. (필기·꾸미기가 있는 곳 ${backup.surfaces.length}곳)`;
+  }
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
@@ -34,8 +53,19 @@ export async function exportBackup(): Promise<string> {
   return `백업 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요. (필기·꾸미기가 있는 곳 ${backup.surfaces.length}곳)`;
 }
 
+/** 폴더에 저장해 둔 백업(최신 또는 바로 앞 것)을 합친다. */
+export async function importSaved(which: 'latest' | 'previous'): Promise<string> {
+  const text = files()?.read(which);
+  if (!text) return which === 'latest' ? '문서/DUCKLOG 폴더에 백업이 없습니다.' : '바로 앞 백업이 없습니다.';
+  return importText(text);
+}
+
 export async function importBackup(file: File): Promise<string> {
-  const backup = parseBackup(await file.text());
+  return importText(await file.text());
+}
+
+async function importText(text: string): Promise<string> {
+  const backup = parseBackup(text);
   // 아직 아무것도 안 쓴 새 앱이면 표지·테마 같은 설정까지 옮긴다. 쓰던 곳이면 없는 인덱스만 더한다.
   const fresh = !(await store.all()).some((surface) => surface.items.length);
   await assets.restore(backup.assets);

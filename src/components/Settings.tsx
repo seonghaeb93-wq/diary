@@ -3,7 +3,7 @@ import { FileDown, FileUp, ImageDown, ImagePlus, X } from 'lucide-react';
 import { useRef, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { cutAuto, openPicture, toData } from '../decor/cutImage';
-import { chooseBackup, exportBackup } from '../store/backup';
+import { chooseBackup, exportBackup, hasBackupFolder, importSaved } from '../store/backup';
 import { knobPicture } from '../decor/knob';
 import { sheetColor } from '../ink/night';
 import { assets } from '../store/assets';
@@ -177,12 +177,24 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             }
           >
             <FileDown size={16} aria-hidden />
-            백업 파일 받기
+            {hasBackupFolder() ? '지금 백업하기' : '백업 파일 받기'}
           </button>
           <button className="chip" onClick={() => (picking.current = chooseBackup(onError))}>
             <FileUp size={16} aria-hidden />
-            백업 불러오기
+            {hasBackupFolder() ? '파일 골라 불러오기' : '백업 불러오기'}
           </button>
+          {hasBackupFolder() && (
+            <>
+              <button className="chip" onClick={() => importSaved('latest').then(onError, () => onError('백업을 불러오지 못했습니다.'))}>
+                <FileUp size={16} aria-hidden />
+                저장된 백업 불러오기
+              </button>
+              <button className="chip" onClick={() => importSaved('previous').then(onError, () => onError('백업을 불러오지 못했습니다.'))}>
+                <FileUp size={16} aria-hidden />
+                바로 앞 백업 불러오기
+              </button>
+            </>
+          )}
         </div>
         <h3>하루 일기 속지</h3>
         <div className="row">
