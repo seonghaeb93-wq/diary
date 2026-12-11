@@ -366,6 +366,10 @@ export function App() {
 
           {/* 책 옆의 월 인덱스 */}
           <nav className="month-tabs" aria-label="월 인덱스" style={{ marginLeft: leaf < LAST_LEAF ? (LAST_LEAF - leaf) * 1.2 : 0 }}>
+            {/* 0번은 맨 앞의 연간 달력 */}
+            <a href={leafHash(config.year, 1)} aria-label="연간 달력" aria-current={leaf === 1 ? 'page' : undefined}>
+              0
+            </a>
             {Array.from({ length: 12 }, (_, i) => (
               <a key={i} href={leafHash(config.year, leafOfMonth(i + 1))} aria-current={leaf === leafOfMonth(i + 1) ? 'page' : undefined}>
                 {i + 1}

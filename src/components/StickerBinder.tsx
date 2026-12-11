@@ -27,15 +27,23 @@ const Rings = () => (
   </div>
 );
 
-/** 다이어리 밖으로 튀어나온 인덱스. 끌어서 위치를 바꾼다. */
+/** 다이어리 밖으로 튀어나온 인덱스. 끌어서 위·오른쪽·아래 변으로 옮긴다. */
 function Tabs({ marks, onMove, onOpen }: { marks: Prefs['bookmarks']; onMove(page: string, mark: Mark): void; onOpen(page: number): void }) {
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
-  return Object.entries(marks).map(([page, mark]) => (
+  // 붙인 순서와 상관없이, 앞 장의 인덱스가 변의 앞쪽(위·왼쪽)에 온다.
+  const sorted = Object.entries(marks).sort(([a], [b]) => Number(a) - Number(b));
+  const place = (page: string, side: Mark['side']) => {
+    const same = sorted.filter(([, mark]) => mark.side === side);
+    return same.findIndex(([other]) => other === page) / Math.max(5, same.length - 1);
+  };
+
+  return sorted.map(([page, mark]) => (
     <button
       key={page}
       className={`tab ${mark.side}`}
-      style={{ background: mark.color, [mark.side === 'right' ? 'top' : 'left']: `${3 + mark.at * 82}%` }}
+      // 겹칠 만큼 많으면 앞 장 것이 위에 보인다.
+      style={{ background: mark.color, zIndex: TITLES.length - Number(page), [mark.side === 'right' ? 'top' : 'left']: `${3 + place(page, mark.side) * 82}%` }}
       title={TITLES[Number(page)]}
       aria-label={`${TITLES[Number(page)]} 인덱스`}
       onPointerDown={(event) => {
@@ -57,8 +65,8 @@ function Tabs({ marks, onMove, onOpen }: { marks: Prefs['bookmarks']; onMove(pag
           ['bottom', Math.abs(1 - y) * book.height],
         ] as const;
         const side = [...distances].sort((a, b) => a[1] - b[1])[0][0];
-        const along = side === 'right' ? y : x;
-        onMove(page, { ...mark, side, at: Math.max(0, Math.min(1, (along - 0.03) / 0.82)) });
+        // 변만 고른다. 변 안의 자리는 장 순서가 정한다.
+        if (side !== mark.side) onMove(page, { ...mark, side });
       }}
       onClick={() => {
         if (!drag.current?.moved) onOpen(Number(page));
@@ -195,7 +203,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
             title="인덱스 붙이기"
             aria-label="인덱스 붙이기"
             aria-pressed={!!mark}
-            onClick={() => setMark(String(index), mark ? null : { color: MARK_COLORS[index % MARK_COLORS.length], side: 'right', at: (index % 6) / 5 })}
+            onClick={() => setMark(String(index), mark ? null : { color: MARK_COLORS[index % MARK_COLORS.length], side: 'right', at: 0 })}
           >
             <Bookmark size={18} fill={mark?.color ?? 'none'} aria-hidden />
           </button>

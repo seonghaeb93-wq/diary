@@ -1,5 +1,5 @@
 import { lunarLabel } from '../calendar/lunar';
-import { CALENDAR, MINI, calendarCells, miniCells, monthKey, type DayCell } from '../calendar/grid';
+import { CALENDAR, MINI, calendarCells, calendarRows, miniCells, monthKey, type DayCell } from '../calendar/grid';
 import type { Holidays } from '../holidays';
 import type { Theme } from '../themes';
 
@@ -22,6 +22,7 @@ export function MonthBackground({ year, month, selected, holidays, theme, today,
   const color = (cell: DayCell) =>
     cell.weekday === 0 || holidays[cell.date] ? theme.sunday : cell.weekday === 6 ? theme.saturday : theme.subtext;
   const [, mm] = monthKey(year, month).split('-');
+  const rows = calendarRows(year, month);
 
   return (
     <g>
@@ -41,23 +42,19 @@ export function MonthBackground({ year, month, selected, holidays, theme, today,
           {name}
         </text>
       ))}
-      {Array.from({ length: 35 }, (_, i) => (
+      {Array.from({ length: rows * 7 }, (_, i) => (
         <rect
           key={i}
           x={CALENDAR.x + (i % 7) * (CALENDAR.width / 7)}
-          y={CALENDAR.y + Math.floor(i / 7) * (CALENDAR.height / 5)}
+          y={CALENDAR.y + Math.floor(i / 7) * (CALENDAR.height / rows)}
           width={CALENDAR.width / 7}
-          height={CALENDAR.height / 5}
+          height={CALENDAR.height / rows}
           fill="none"
           stroke={theme.line}
         />
       ))}
       {calendarCells(year, month).map((cell) => (
         <g key={cell.date}>
-          {/* 6주째 칸의 가운데 선 */}
-          {cell.rect.height < CALENDAR.height / 5 && (
-            <rect {...cell.rect} fill="none" stroke={theme.line} />
-          )}
           {cell.date === selected && (
             <rect {...cell.rect} fill={theme.accent} fillOpacity={0.07} stroke={theme.accent} strokeWidth={2} />
           )}

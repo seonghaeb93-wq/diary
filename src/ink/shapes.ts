@@ -1,4 +1,4 @@
-// 손으로 그린 획이 직선·원·삼각형·사각형·별이면 반듯한 점 목록으로 바꾼다.
+// 손으로 그린 획이 직선·물결선·원·삼각형·사각형·별이면 반듯한 점 목록으로 바꾼다.
 import type { Point } from '../tools/types';
 
 type XY = { x: number; y: number };
@@ -235,6 +235,79 @@ function closedShape(points: XY[]): XY[] | null {
   }
 }
 
+/**
+ * 물결 밑줄(~~~). 한 방향으로 나아가며 위아래로 고르게 세 번 이상 꺾이면
+ * 같은 높이와 간격의 물결로 바꾼다. 아니면 null
+ */
+function fitWave(points: XY[]): XY[] | null {
+  const n = points.length;
+  const center = { x: points.reduce((s, p) => s + p.x, 0) / n, y: points.reduce((s, p) => s + p.y, 0) / n };
+  // 점들이 가장 길게 퍼진 방향을 밑줄의 방향으로 본다.
+  let xx = 0;
+  let yy = 0;
+  let xy = 0;
+  for (const p of points) {
+    xx += (p.x - center.x) ** 2;
+    yy += (p.y - center.y) ** 2;
+    xy += (p.x - center.x) * (p.y - center.y);
+  }
+  let angle = Math.atan2(2 * xy, xx - yy) / 2;
+  const [first, last] = [points[0], points[n - 1]];
+  if ((last.x - first.x) * Math.cos(angle) + (last.y - first.y) * Math.sin(angle) < 0) angle += Math.PI;
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const local = points.map((p) => ({ u: (p.x - center.x) * c + (p.y - center.y) * s, v: -(p.x - center.x) * s + (p.y - center.y) * c }));
+
+  const from = local[0].u;
+  const length = local[n - 1].u - from;
+  if (length < 60) return null;
+  // 되돌아가며 그린 것(글씨, 고리)은 밑줄이 아니다.
+  const back = local.reduce((sum, p, i) => (i ? sum + Math.max(0, local[i - 1].u - p.u) : 0), 0);
+  if (back > length * 0.12) return null;
+
+  const vs = local.map((p) => p.v);
+  const delta = Math.max(3, (Math.max(...vs) - Math.min(...vs)) * 0.35);
+  const turns: { u: number; v: number }[] = [];
+  let mark = local[0];
+  let direction = 0;
+  for (const p of local) {
+    if (!direction) {
+      if (Math.abs(p.v - mark.v) > delta) [direction, mark] = [Math.sign(p.v - mark.v), p];
+    } else if ((p.v - mark.v) * direction > 0) mark = p;
+    else if (Math.abs(p.v - mark.v) > delta) {
+      turns.push(mark);
+      [direction, mark] = [-direction, p];
+    }
+  }
+  if (turns.length < 2) return null;
+
+  const halves = turns.slice(1).map((t, i) => t.u - turns[i].u);
+  const heights = turns.slice(1).map((t, i) => Math.abs(t.v - turns[i].v));
+  const mean = (list: number[]) => list.reduce((sum, value) => sum + value, 0) / list.length;
+  const [half, height] = [mean(halves), mean(heights)];
+  const even = (list: number[], average: number) => list.every((value) => value > average * 0.4 && value < average * 1.9);
+  // 두 번만 꺾인 것은 높낮이가 뚜렷할 때만. 살짝 휜 직선까지 물결로 만들지 않는다.
+  if (turns.length === 2 && height < 16) return null;
+  // 손 떨림 정도의 흔들림, 너무 큰 지그재그, 들쭉날쭉한 것은 물결이 아니다.
+  if (height < 8 || height > length * 0.25 || height > half * 2.2 || !even(halves, half) || !even(heights, height)) return null;
+
+  const middle = mean(turns.slice(1).map((t, i) => (t.v + turns[i].v) / 2));
+  const sign = Math.sign(turns[0].v - middle) || 1;
+  const phase = mean(turns.map((t, i) => t.u - i * half));
+  // 거의 수평·수직이면 맞춰 준다.
+  const square = Math.round(angle / (Math.PI / 2)) * (Math.PI / 2);
+  const level = Math.abs(angle - square) < 0.07 ? square : angle;
+  const [lc, ls] = [Math.cos(level), Math.sin(level)];
+  const middleU = from + length / 2;
+  const origin = { x: center.x + middleU * c - middle * s, y: center.y + middleU * s + middle * c };
+
+  const steps = Math.ceil(length / (half / 12));
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const u = from + (length * i) / steps;
+    const v = sign * (height / 2) * Math.cos((Math.PI * (u - phase)) / half);
+    return { x: origin.x + (u - middleU) * lc - v * ls, y: origin.y + (u - middleU) * ls + v * lc };
+  });
+}
+
 /** 도형으로 알아보면 꼭짓점 목록, 아니면 null */
 export function recognizeShape(raw: Point[]): Point[] | null {
   const points = raw.map(([x, y]) => ({ x, y }));
@@ -259,6 +332,10 @@ export function recognizeShape(raw: Point[]): Point[] | null {
 
   const pressure = 0.5;
   const output = (shape: XY[]) => shape.map((p): Point => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, pressure]);
+
+  // 작은 물결은 직선으로도 보이므로 먼저 살핀다.
+  const wave = fitWave(even);
+  if (wave) return output(wave);
 
   const chord = dist(first, last);
   if (chord > length * 0.88 && even.every((p) => offLine(p, first, last) < chord * 0.1)) {

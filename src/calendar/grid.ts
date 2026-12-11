@@ -26,29 +26,22 @@ export const dateKey = (year: number, month: number, day: number) => `${monthKey
 const firstWeekday = (year: number, month: number) => new Date(year, month - 1, 1).getDay();
 export const daysInMonth = (year: number, month: number) => new Date(year, month, 0).getDate();
 
-/** 큰 달력: 항상 5줄. 6주째 날짜는 윗줄 칸의 아래 절반을 쓴다. */
+/** 큰 달력의 줄 수. 5줄이 기본이고, 6주가 걸리는 달은 6줄 */
+export const calendarRows = (year: number, month: number) => Math.max(5, Math.ceil((firstWeekday(year, month) + daysInMonth(year, month)) / 7));
+
+/** 큰 달력: 날짜마다 한 칸 */
 export function calendarCells(year: number, month: number): DayCell[] {
   const first = firstWeekday(year, month);
-  const days = daysInMonth(year, month);
   const width = CALENDAR.width / 7;
-  const height = CALENDAR.height / 5;
+  const height = CALENDAR.height / calendarRows(year, month);
 
-  return Array.from({ length: days }, (_, i) => {
-    const day = i + 1;
+  return Array.from({ length: daysInMonth(year, month) }, (_, i) => {
     const index = first + i;
-    const overflow = index >= 35;
-    const slot = overflow ? index - 7 : index;
-    const shared = overflow || (index >= 28 && index + 7 < first + days);
     return {
-      date: dateKey(year, month, day),
-      day,
+      date: dateKey(year, month, i + 1),
+      day: i + 1,
       weekday: index % 7,
-      rect: {
-        x: CALENDAR.x + (slot % 7) * width,
-        y: CALENDAR.y + Math.floor(slot / 7) * height + (overflow ? height / 2 : 0),
-        width,
-        height: shared ? height / 2 : height,
-      },
+      rect: { x: CALENDAR.x + (index % 7) * width, y: CALENDAR.y + Math.floor(index / 7) * height, width, height },
     };
   });
 }

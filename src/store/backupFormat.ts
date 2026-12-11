@@ -1,11 +1,12 @@
 // 백업 파일의 형식과 합치는 규칙. 저장소를 건드리지 않아 따로 검사할 수 있다.
+import { toSixRows } from '../calendar/migrate';
 import { isCap } from '../decor/caps';
 import type { Item } from '../tools/types';
 import type { SurfaceRecord } from './surfaces';
 
 const APP = 'handwriting-diary';
-/** 1: 필기만, 2: 꾸미기·내 이미지·설정 포함 */
-const VERSION = 2;
+/** 1: 필기만, 2: 꾸미기·내 이미지·설정 포함, 3: 6주 달이 6줄 */
+const VERSION = 3;
 const SURFACE_ID = /^((month|check):\d{4}-\d{2}|day:\d{4}-\d{2}-\d{2}|(year|cover):\d{4})$/;
 
 export interface Asset {
@@ -133,7 +134,7 @@ export function parseBackup(text: string): Backup {
     throw new Error('다이어리 백업 파일이 아닙니다.');
   }
   if (data?.app !== APP || !Array.isArray(data.surfaces)) throw new Error('다이어리 백업 파일이 아닙니다.');
-  if (data.version !== 1 && data.version !== VERSION) throw new Error('이 앱보다 새로운 버전의 백업입니다. 앱을 새로 열어 주세요.');
+  if (![1, 2, VERSION].includes(data.version)) throw new Error('이 앱보다 새로운 버전의 백업입니다. 앱을 새로 열어 주세요.');
   if (!data.surfaces.every((s) => SURFACE_ID.test(s?.id) && Array.isArray(s.items) && s.items.every(isItem))) {
     throw new Error('백업 파일의 일부가 망가져 있어 가져오지 않았습니다.');
   }
@@ -141,7 +142,9 @@ export function parseBackup(text: string): Backup {
   const assets = (Array.isArray(data.assets) ? data.assets : []).filter(
     (a) => isName(a?.id) && ['sticker', 'cover', 'tape'].includes(a.kind) && isImageData(a.data),
   );
-  return { ...data, customColors: colors.map((c) => (isColor(c) ? c : null)), assets, prefs: cleanPrefs(data.prefs) };
+  // 전 버전의 백업은 5줄 달력에 쓴 것이라 새 칸 자리로 옮긴다.
+  const surfaces = data.version < 3 ? data.surfaces.map((s) => ({ ...s, items: toSixRows(s.id, s.items) })) : data.surfaces;
+  return { ...data, surfaces, customColors: colors.map((c) => (isColor(c) ? c : null)), assets, prefs: cleanPrefs(data.prefs) };
 }
 
 const DAY = 86_400_000;

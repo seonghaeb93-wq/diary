@@ -10,6 +10,7 @@ import { erase, erasePartial } from './tools/eraser';
 import { recognizeShape } from './ink/shapes';
 import { follow, type Ends, type Trail } from './components/barrel';
 import { nibPoints } from './ink/fountain';
+import { toSixRows } from './calendar/migrate';
 import { makeBackup, mergeColors, mergeItems, parseBackup } from './store/backupFormat';
 import type { Point } from './tools/types';
 import { isDoubleTap } from './ink/doubletap';
@@ -28,13 +29,31 @@ describe('달력 배치', () => {
     }
   });
 
-  it('2027년 1월은 31일이 24일 칸의 아래 절반을 쓴다', () => {
-    const cells = calendarCells(2027, 1);
+  it('6주가 걸리는 달은 6줄이고 마지막 날짜도 제 칸을 갖는다', () => {
+    const cells = calendarCells(2027, 5);
     const [d24, d31] = [cells[23], cells[30]];
-    expect(d31.rect.x).toBe(d24.rect.x);
+    expect(d31.rect.height).toBe(CALENDAR.height / 6);
     expect(d31.rect.y).toBe(d24.rect.y + d24.rect.height);
-    expect(d31.rect.height).toBe(d24.rect.height);
-    expect(cells[0].weekday).toBe(5);
+    expect(calendarCells(2027, 2)[0].rect.height).toBe(CALENDAR.height / 5);
+  });
+
+  it('5줄 때 쓴 것은 같은 날짜 칸으로 옮긴다', () => {
+    const at = (date: number, dx: number, dy: number) => {
+      const { rect } = calendarCells(2027, 5)[date - 1];
+      return { type: 'sticker' as const, id: `d${date}`, art: 'sun', x: rect.x + dx, y: rect.y + dy, size: 40, rotation: 0 };
+    };
+    // 예전 배치: 5월 1일은 첫 줄 7번째, 31일은 24일 칸(다섯째 줄 둘째)의 아래 절반
+    const column = CALENDAR.width / 7;
+    const old1 = { ...at(1, 0, 0), x: CALENDAR.x + 6 * column + 50, y: CALENDAR.y + 60 };
+    const old31 = { ...at(31, 0, 0), x: CALENDAR.x + column + 50, y: CALENDAR.y + (CALENDAR.height / 5) * 4.5 + 20 };
+    const outside = { ...old1, id: 'side', x: 1300, y: 700 };
+    const [a, b, c] = toSixRows('month:2027-05', [old1, old31, outside]) as (typeof old1)[];
+    expect(a).toMatchObject({ x: old1.x, y: CALENDAR.y + 50 });
+    expect(b.y).toBeCloseTo(calendarCells(2027, 5)[30].rect.y + 20, 0);
+    expect(c).toBe(outside);
+    const list = [old1];
+    expect(toSixRows('month:2027-02', list)).toBe(list);
+    expect(toSixRows('check:2027-05', list)).toBe(list);
   });
 
   it('윤년 2월', () => {
@@ -226,6 +245,22 @@ describe('도형 보정', () => {
     const over: [number, number][] = [[100, 100], [420, 100], [420, 320], [100, 320], [100, 100], [150, 98]];
     expect(recognizeShape(draw(over, 2))).toHaveLength(5);
     expect(recognizeShape(draw([[100, 100], [420, 100], [420, 320], [100, 320], [100, 135]], 2))).toHaveLength(5);
+  });
+
+  it('물결 밑줄은 고른 물결로', () => {
+    // 높이와 간격이 들쭉날쭉한 ~~~
+    const rough = Array.from({ length: 121 }, (_, i): [number, number] => [100 + i * 3, 300 + Math.sin(i / 6) * (9 + (i % 40) / 12) + (i % 3)]);
+    const wave = recognizeShape(draw(rough, 1))!;
+    expect(wave.length).toBeGreaterThan(30);
+    const ys = wave.map((p) => p[1]);
+    const swing = Math.max(...ys) - Math.min(...ys);
+    expect(swing).toBeGreaterThan(14);
+    expect(swing).toBeLessThan(30);
+  });
+
+  it('손이 조금 떨린 직선은 물결이 아니라 직선', () => {
+    expect(recognizeShape(draw([[100, 200], [460, 203]], 2))).toHaveLength(2);
+    expect(recognizeShape(draw([[100, 200], [460, 260]], 1))).toHaveLength(2);
   });
 
   it('작은 획과 구불구불한 선은 그대로 둔다', () => {
