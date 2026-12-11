@@ -165,9 +165,9 @@ button:disabled {
 }
 
 .lock-switch input::-webkit-slider-thumb {
-  width: 10px;
-  height: 10px;
-  margin-top: -4px;
+  width: 7px;
+  height: 7px;
+  margin-top: -2.5px;
   border-radius: 50%;
   background: var(--accent);
   appearance: none;
