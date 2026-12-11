@@ -7,6 +7,12 @@ const STORAGE = 'diary.customColors';
 const SLOTS = 4;
 const SIZE = 180;
 
+/** 저장한 색 칸을 어디에 둘지. 주지 않으면 펜 색 칸 */
+export interface Slots {
+  load(): (string | null)[];
+  save(next: (string | null)[]): void;
+}
+
 function loadSlots(): (string | null)[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(STORAGE) ?? '[]');
@@ -18,6 +24,17 @@ function loadSlots(): (string | null)[] {
   }
   return Array(SLOTS).fill(null);
 }
+
+const penSlots: Slots = {
+  load: loadSlots,
+  save(next) {
+    try {
+      localStorage.setItem(STORAGE, JSON.stringify(next));
+    } catch (cause) {
+      console.error('색을 저장하지 못했습니다.', cause);
+    }
+  },
+};
 
 function Wheel({ hsv, onChange }: { hsv: Hsv; onChange(next: Hsv): void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -72,10 +89,10 @@ function Wheel({ hsv, onChange }: { hsv: Hsv; onChange(next: Hsv): void }) {
   );
 }
 
-function Panel({ color, onColor, onPick }: { color: string; onColor(color: string): void; onPick(): void }) {
+function Panel({ color, onColor, onPick, kept }: { color: string; onColor(color: string): void; onPick(): void; kept: Slots }) {
   const [hsv, setHsv] = useState(() => hexToHsv(color));
   const [code, setCode] = useState(color);
-  const [slots, setSlots] = useState(loadSlots);
+  const [slots, setSlots] = useState(kept.load);
   const hold = useRef<{ timer: number; done: boolean }>({ timer: 0, done: false });
 
   // 색이 밖에서 바뀌면 맞춘다. 휠에서 바꾼 경우에는 색상각을 잃지 않게 그대로 둔다.
@@ -93,11 +110,7 @@ function Panel({ color, onColor, onPick }: { color: string; onColor(color: strin
   const save = (index: number) => {
     const next = slots.map((slot, i) => (i === index ? color : slot));
     setSlots(next);
-    try {
-      localStorage.setItem(STORAGE, JSON.stringify(next));
-    } catch (cause) {
-      console.error('색을 저장하지 못했습니다.', cause);
-    }
+    kept.save(next);
   };
 
   return (
@@ -173,7 +186,7 @@ function Panel({ color, onColor, onPick }: { color: string; onColor(color: strin
 }
 
 /** 색 목록 맨 오른쪽의 버튼과, 누르면 열리는 색 선택창 */
-export function ColorPicker({ color, custom, onColor }: { color: string; custom: boolean; onColor(color: string): void }) {
+export function ColorPicker({ color, custom, onColor, kept = penSlots }: { color: string; custom: boolean; onColor(color: string): void; kept?: Slots }) {
   const [state, setState] = useState<'closed' | 'open' | 'picking'>('closed');
   const [at, setAt] = useState({ top: 0, left: 0 });
   const trigger = useRef<HTMLButtonElement>(null);
@@ -194,7 +207,7 @@ export function ColorPicker({ color, custom, onColor }: { color: string; custom:
         <>
           <div className="backdrop" onClick={() => setState('closed')} />
           <div className="picker" role="dialog" aria-label="색 고르기" style={{ ...at, maxHeight: `calc(100dvh - ${at.top + 8}px)` }}>
-            <Panel color={color} onColor={onColor} onPick={() => setState('picking')} />
+            <Panel color={color} onColor={onColor} onPick={() => setState('picking')} kept={kept} />
           </div>
         </>
       )}

@@ -12,11 +12,13 @@ export const THEMES = Object.entries(files).map(([path, theme]) => {
   return { id, name: NAMES[id] ?? id, theme };
 });
 
-/** 인쇄 글씨색 후보. 빈 값은 테마 색 */
-export const INKS = ['', '#2b2b2b', '#6b4f3a', '#2f4a73', '#3f5f4a'];
+/** '#rrggbb'를 어둡게 */
+const darker = (color: string, by: number) =>
+  `#${[1, 3, 5].map((at) => Math.round(parseInt(color.slice(at, at + 2), 16) * (1 - by)).toString(16).padStart(2, '0')).join('')}`;
 
-/** 고른 테마에 인쇄 글씨색을 덮어쓴 것 */
-export function themeFor(id: string, ink: string): Theme {
-  const chosen = files[`./${id || config.theme}.json`] ?? files['./classic.json'];
-  return ink ? { ...chosen, text: ink, subtext: `${ink}b3` } : chosen;
+/** id는 테마 이름이거나, 색 휠에서 고른 '#rrggbb'. 고른 색은 흰 속지에 강조색만 바꾼다. */
+export function themeFor(id: string): Theme {
+  const classic = files['./classic.json'];
+  if (/^#[0-9a-f]{6}$/i.test(id)) return { ...classic, accent: id, sunday: darker(id, 0.15), saturday: darker(id, 0.35) };
+  return files[`./${id || config.theme}.json`] ?? classic;
 }

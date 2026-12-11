@@ -66,8 +66,9 @@ describe('백업 2판', () => {
   });
 
   it('위험하거나 모양이 틀린 값은 버린다', () => {
-    const dirty = cleanPrefs({ ink: 'url(javascript:1)', paper: 'x', bookmarks: { a: { color: 'red;', side: 'left', at: 9 } } });
-    expect(dirty.ink).toBe('');
+    const dirty = cleanPrefs({ theme: 'url(javascript:1)', paper: 'x', bookmarks: { a: { color: 'red;', side: 'left', at: 9 } } });
+    expect(dirty.theme).toBe('');
+    expect(cleanPrefs({ theme: '#ffc4d6', themeColors: ['#abcdef', 'red;'] })).toMatchObject({ theme: '#ffc4d6', themeColors: ['#abcdef', null, null, null] });
     expect(dirty.paper).toBe('lined');
     expect(Object.keys(dirty.bookmarks)).toHaveLength(0);
     const back = parseBackup(

@@ -1,11 +1,12 @@
-// 꾸밈 설정 창: 테마, 글씨색, 속지, 가운데 선, 책 표지, 그림으로 저장
+// 꾸밈 설정 창: 테마, 속지, 가운데 선, 책 표지, 그림으로 저장
 import { ImageDown, ImagePlus, X } from 'lucide-react';
 import { useRef, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { cutAuto, openPicture, toData } from '../decor/cutImage';
 import { assets } from '../store/assets';
 import type { Prefs } from '../store/backupFormat';
-import { INKS, THEMES, themeFor } from '../themes';
+import { THEMES, themeFor } from '../themes';
+import { ColorPicker } from './ColorPicker';
 
 const PAPERS: [Prefs['paper'], string][] = [
   ['lined', '줄'],
@@ -25,7 +26,8 @@ interface Props {
 export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Props) {
   const picking = useRef<HTMLInputElement | null>(null);
   useSyncExternalStore(assets.subscribe, assets.version);
-  const theme = themeFor(prefs.theme, '');
+  const theme = themeFor(prefs.theme);
+  const custom = prefs.theme.startsWith('#');
 
   const addCover = () => {
     const input = document.createElement('input');
@@ -72,19 +74,23 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
         <h3>테마</h3>
         <div className="row">
           {THEMES.map((option) => (
-            <button key={option.id} className="chip theme" aria-pressed={option.theme === theme} onClick={() => onChange({ theme: option.id })}>
+            <button
+              key={option.id}
+              className="theme-dot"
+              title={option.name}
+              aria-label={`${option.name} 테마`}
+              aria-pressed={!custom && option.theme === theme}
+              onClick={() => onChange({ theme: option.id })}
+            >
               <span style={{ background: option.theme.accent }} />
-              {option.name}
             </button>
           ))}
-        </div>
-        <h3>인쇄 글씨색</h3>
-        <div className="row">
-          {INKS.map((ink) => (
-            <button key={ink} className="chip" aria-label={ink ? `글씨색 ${ink}` : '테마 글씨색'} aria-pressed={ink === prefs.ink} onClick={() => onChange({ ink })}>
-              {ink ? <span className="dot" style={{ width: 20, height: 20, background: ink }} /> : '기본'}
-            </button>
-          ))}
+          <ColorPicker
+            color={theme.accent}
+            custom={custom}
+            onColor={(color) => onChange({ theme: color })}
+            kept={{ load: () => prefs.themeColors, save: (themeColors) => onChange({ themeColors }) }}
+          />
         </div>
         <h3>하루 칸 속지</h3>
         <div className="row">

@@ -38,7 +38,7 @@ const MARGIN = 175;
 const toolDefaults = Object.fromEntries(
   [...pointerTools, tape, sticker].map((tool) => [
     tool.id,
-    { color: tool.palette ? themeFor(prefs.get().theme, '')[tool.palette][0] : '', size: tool.defaultSize, variant: tool.variants?.[0].id },
+    { color: tool.palette ? themeFor(prefs.get().theme)[tool.palette][0] : '', size: tool.defaultSize, variant: tool.variants?.[0].id },
   ]),
 );
 
@@ -69,7 +69,7 @@ export function App() {
   useSyncExternalStore(store.subscribe, store.version);
   const canInstall = useSyncExternalStore(install.subscribe, install.available);
   const look = useSyncExternalStore(prefs.subscribe, prefs.get);
-  const theme = themeFor(look.theme, look.ink);
+  const theme = themeFor(look.theme);
   useEffect(() => store.loadAll(), []);
   useEffect(() => {
     backupReminder().then(

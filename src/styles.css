@@ -1283,9 +1283,9 @@ main.rack-left .stage {
   right: 8px;
 }
 
-.chip.theme span {
-  width: 14px;
-  height: 14px;
+.theme-dot span {
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
 }
 

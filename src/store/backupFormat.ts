@@ -33,8 +33,8 @@ export interface Spot {
 
 export interface Prefs {
   theme: string;
-  /** 인쇄 글씨색. 빈 값이면 테마 색 */
-  ink: string;
+  /** 테마 색 휠에서 저장한 색. 펜의 저장한 색과는 따로 */
+  themeColors: (string | null)[];
   paper: 'lined' | 'grid' | 'dot' | 'plain';
   gutter: boolean;
   /** 달력에 음력 초하루·보름 적기 */
@@ -139,8 +139,8 @@ export function cleanPrefs(value: unknown): Prefs {
     if (PAGE_KEY.test(group) && Array.isArray(ids)) order[group] = ids.filter(isName).slice(0, 500);
   }
   return {
-    theme: isName(p.theme) ? p.theme : '',
-    ink: isColor(p.ink) ? p.ink : '',
+    theme: isName(p.theme) || isColor(p.theme) ? p.theme! : '',
+    themeColors: Array.from({ length: 4 }, (_, i) => (isColor(p.themeColors?.[i]) ? p.themeColors![i] : null)),
     paper: ['lined', 'grid', 'dot', 'plain'].includes(p.paper!) ? p.paper! : 'lined',
     gutter: p.gutter !== false,
     lunar: p.lunar === true,
