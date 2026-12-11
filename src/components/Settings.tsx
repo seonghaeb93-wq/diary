@@ -119,12 +119,12 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
         <h3>속지 색상</h3>
         <div className="row">
           {SHEETS.map(([id, name]) => (
-            <button key={id} className="chip" aria-pressed={id === prefs.sheet} onClick={() => onChange({ sheet: id })}>
-              <span className="sheet-dot" style={{ background: sheetColor(id) || '#fff' }} />
-              {name}
+            <button key={id} className="theme-dot sheet-dot" title={name} aria-label={`${name} 속지 색`} aria-pressed={id === prefs.sheet} onClick={() => onChange({ sheet: id })}>
+              <span style={{ background: sheetColor(id) || '#fff' }} />
             </button>
           ))}
           <ColorPicker
+            palette
             color={sheetColor(prefs.sheet) || theme.paper}
             custom={prefs.sheet.startsWith('#')}
             onColor={(color) => onChange({ sheet: color })}

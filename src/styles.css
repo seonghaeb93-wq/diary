@@ -1314,7 +1314,8 @@ main.rack-left .stage {
   min-width: 28px;
   height: 28px;
   padding: 0;
-  background: #fff;
+  /* 뒤가 비치는 흰색 */
+  background: #ffffff99;
   color: #333;
 }
 
@@ -1539,11 +1540,24 @@ main.rack-left .stage {
   color: #888;
 }
 
-.sheet-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
+/* 흰색 점도 보이게 */
+.sheet-dot span {
   box-shadow: 0 0 0 1px #0003;
+}
+
+/* 옅은 색을 골라도 색 고르기 아이콘이 보이게 */
+.settings [aria-label='색 고르기'] svg {
+  filter: drop-shadow(0 0 1px #0008);
+}
+
+/* 칸이 눌려 숨지 않고, 설정창 전체가 아래로 밀린다. */
+.settings {
+  grid-auto-rows: max-content;
+}
+
+.settings .covers {
+  min-height: auto;
+  overflow: visible;
 }
 
 .settings h3 {
