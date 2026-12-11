@@ -1458,6 +1458,23 @@ body {
   cursor: crosshair;
 }
 
+.maker-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.maker-pages button {
+  border: 1px solid #0002;
+}
+
+.maker-pages button[aria-pressed='true'] {
+  border-color: #555;
+  background: #0000001a;
+}
+
 .maker-range {
   display: flex;
   align-items: center;

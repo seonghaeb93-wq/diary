@@ -507,8 +507,8 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
           onClose={() => setMaking(null)}
           onMake={async (pieces, name) => {
             await assets.addPieces(pieces, name);
-            // 만든 장을 펼친다.
-            setSpread(Math.floor(leaves(order).findIndex((leaf) => leaf.key === `c:${name}`) / 2));
+            // 새 스티커가 놓인 장(그 이름의 마지막 장)을 펼친다.
+            setSpread(Math.floor(leaves(order).map((leaf) => leaf.group).lastIndexOf(`c:${name}`) / 2));
           }}
         />
       )}

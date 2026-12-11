@@ -236,14 +236,19 @@ export function StickerMaker({ pages, initial, onMake, onClose }: Props) {
                 <img key={i} src={piece.toDataURL()} alt="" />
               ))}
             </div>
-            <input className="maker-name" aria-label="장 이름" placeholder="장 이름 (예: 곰돌이)" maxLength={20} list="maker-pages" value={name} onChange={(event) => setName(event.target.value)} />
-            <datalist id="maker-pages">
-              {pages.map((page) => (
-                <option key={page} value={page} />
-              ))}
-            </datalist>
+            {pages.length > 0 && (
+              <div className="maker-pages" role="group" aria-label="저장한 장">
+                <span>저장한 장에 넣기</span>
+                {pages.map((page) => (
+                  <button key={page} aria-pressed={page === name.trim()} onClick={() => setName(page)}>
+                    {page}
+                  </button>
+                ))}
+              </div>
+            )}
+            <input className="maker-name" aria-label="장 이름" placeholder={pages.length ? '또는 새 장 이름' : '장 이름 (예: 곰돌이)'} maxLength={20} value={name} onChange={(event) => setName(event.target.value)} />
             <button className="maker-make" disabled={busy || !pieces.length || !name.trim()} onClick={make}>
-              {busy ? '만드는 중' : '이 이름의 장에 넣기'}
+              {busy ? '만드는 중' : pages.includes(name.trim()) ? `'${name.trim()}' 장에 추가하기` : '새 장 만들어 넣기'}
             </button>
           </>
         )}
