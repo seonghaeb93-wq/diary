@@ -33,6 +33,9 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
               context.draft(context.items.slice(0, -4));
             }
             const shape = star ?? recognizeShape(stroke.points);
+            // ?pen 진단 화면에서 보정이 시도됐는지 확인할 수 있게 알린다.
+            const detail = shape ? `성공 (점 ${shape.length}개)` : '도형 아님';
+            document.dispatchEvent(new CustomEvent('diary:shape', { detail }));
             if (!shape) return;
             stroke.points = shape;
             stroke.shape = true;

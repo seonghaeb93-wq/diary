@@ -46,7 +46,8 @@ function corners(points: XY[], center: XY, size: number): XY[] {
   return apart.filter((p, i) => Math.abs(turn(apart[(i + apart.length - 1) % apart.length], p, apart[(i + 1) % apart.length])) > 0.4);
 }
 
-function star(center: XY, radius: number, angle: number, inner: number): XY[] {
+/** 테두리를 따라 그린 별 */
+function outlineStar(center: XY, radius: number, angle: number, inner: number): XY[] {
   return Array.from({ length: 10 }, (_, i) => {
     const r = i % 2 ? radius * inner : radius;
     const a = angle + (i * Math.PI) / 5;
@@ -182,12 +183,74 @@ export function recognizeStarFromLines(strokes: Point[][]): Point[] | null {
   return [...shape, shape[0]].map((p): Point => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, 0.5]);
 }
 
+/**
+ * 별은 중심에서의 거리가 다섯 번 튀어나왔다 깊이 들어간다.
+ * 중심을 두 바퀴 돌면 한붓그리기 별, 한 바퀴면 테두리 별이다.
+ */
+function fitStar(points: XY[]): XY[] | null {
+  const n = points.length;
+  const center = { x: points.reduce((s, p) => s + p.x, 0) / n, y: points.reduce((s, p) => s + p.y, 0) / n };
+  const radii = points.map((p) => dist(p, center));
+  const delta = Math.max(...radii) * 0.18;
+  const lowest = radii.indexOf(Math.min(...radii));
+
+  const peaks: number[] = [];
+  const dips: number[] = [radii[lowest]];
+  let rising = true;
+  let mark = lowest;
+  for (let k = 1; k <= n; k++) {
+    const i = (lowest + k) % n;
+    if (rising ? radii[i] > radii[mark] : radii[i] < radii[mark]) mark = i;
+    else if (Math.abs(radii[i] - radii[mark]) > delta) {
+      if (rising) peaks.push(mark);
+      else dips.push(radii[mark]);
+      rising = !rising;
+      mark = i;
+    }
+  }
+  if (peaks.length !== 5) return null;
+  const radius = peaks.reduce((s, i) => s + radii[i], 0) / 5;
+  if (peaks.some((i) => Math.abs(radii[i] - radius) > radius * 0.3)) return null;
+  if (dips.some((r) => r > radius * 0.68)) return null;
+
+  const angle = (p: XY) => Math.atan2(p.y - center.y, p.x - center.x);
+  const winding = points.reduce((s, p, i) => {
+    const d = angle(points[(i + 1) % n]) - angle(p);
+    return s + Math.atan2(Math.sin(d), Math.cos(d));
+  }, 0);
+  const direction = Math.sign(winding) || 1;
+  const twice = Math.abs(winding) > 3 * Math.PI;
+
+  // 다섯 꼭짓점이 고른 간격이 되도록 시작 각도를 평균 낸다.
+  const tips = peaks.map((i) => angle(points[i])).sort((a, b) => a - b);
+  let sin = 0;
+  let cos = 0;
+  tips.forEach((a, i) => {
+    sin += Math.sin(a - (i * 2 * Math.PI) / 5);
+    cos += Math.cos(a - (i * 2 * Math.PI) / 5);
+  });
+  const start = Math.atan2(sin, cos);
+
+  let shape: XY[];
+  if (twice) {
+    shape = pentagram(center, radius, start);
+    // 그린 방향이 반대면 꼭짓점 순서를 뒤집는다.
+    if (direction < 0) shape = [shape[0], ...shape.slice(1).reverse()];
+  } else {
+    const inner = dips.reduce((s, r) => s + r, 0) / dips.length / radius;
+    shape = outlineStar(center, radius, start, inner);
+  }
+  return [...shape, shape[0]];
+}
+
 function closedShape(points: XY[]): XY[] | null {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const box = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
   const size = Math.hypot(maxX - minX, maxY - minY);
+  const star = fitStar(points);
+  if (star) return star;
   const found = corners(points, box, size);
   const n = found.length;
   const close = (shape: XY[]) => [...shape, shape[0]];
@@ -198,29 +261,6 @@ function closedShape(points: XY[]): XY[] | null {
 
   const center = { x: found.reduce((s, p) => s + p.x, 0) / n, y: found.reduce((s, p) => s + p.y, 0) / n };
   const radii = found.map((p) => dist(p, center));
-  const outer = Math.max(...radii);
-  const angleOf = (p: XY) => Math.atan2(p.y - center.y, p.x - center.x);
-
-  // 다섯 꼭짓점을 건너뛰며 이은 별은 두 바퀴를 돈다.
-  const turning = found.reduce((s, p, i) => s + turn(found[(i + n - 1) % n], p, found[(i + 1) % n]), 0);
-  if (n === 5 && Math.abs(turning) > 3 * Math.PI) {
-    const direction = Math.sign(turning);
-    const shape = pentagram(center, radii.reduce((s, r) => s + r, 0) / n, angleOf(found[0]));
-    // 그린 방향이 반대면 꼭짓점 순서를 뒤집는다.
-    return close(direction > 0 ? shape : [shape[0], ...shape.slice(1).reverse()]);
-  }
-
-  // 테두리를 따라 그린 별: 바깥 점과 안쪽 점이 번갈아 나온다.
-  if (n >= 8 && n <= 12) {
-    const tips = found.filter((_, i) => radii[i] > outer * 0.72);
-    const dips = radii.filter((r) => r <= outer * 0.72);
-    if (tips.length === 5 && dips.length >= 4) {
-      const radius = tips.reduce((s, p) => s + dist(p, center), 0) / 5;
-      const inner = dips.reduce((s, r) => s + r, 0) / dips.length / radius;
-      return close(star(center, radius, angleOf(tips[0]), inner));
-    }
-  }
-
   // 모서리가 더 잡혔거나 둔각이 있어도, 세 변으로 설명되면 그 모양 그대로의 삼각형이다.
   const triangle = fitTriangle(points, size);
   if (triangle) return close(triangle);
@@ -267,7 +307,7 @@ export function recognizeShape(raw: Point[]): Point[] | null {
   const output = (shape: XY[]) => shape.map((p): Point => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, pressure]);
 
   const chord = dist(first, last);
-  if (chord > length * 0.92 && even.every((p) => offLine(p, first, last) < chord * 0.07)) {
+  if (chord > length * 0.88 && even.every((p) => offLine(p, first, last) < chord * 0.1)) {
     const end = { ...last };
     // 거의 수평·수직인 선은 맞춰 준다.
     if (Math.abs(end.y - first.y) < chord * 0.07) end.y = first.y;
@@ -275,7 +315,25 @@ export function recognizeShape(raw: Point[]): Point[] | null {
     return output([first, end]);
   }
 
-  if (chord > Math.max(30, length * 0.12)) return null;
-  const shape = closedShape(even);
+  const loop = closedPart(even, length);
+  const shape = loop && closedShape(loop);
   return shape && output(shape);
+}
+
+/**
+ * 닫힌 도형이면 시작과 끝이 가장 가까이 만나는 구간만 남긴다.
+ * 지나쳐 그린 부분과 끝의 삐침이 모서리로 잡히지 않게 한다.
+ */
+function closedPart(points: XY[], length: number): XY[] | null {
+  const span = Math.floor(points.length * 0.22);
+  let best = Infinity;
+  let from = 0;
+  let to = points.length - 1;
+  for (let i = 0; i <= span; i++) {
+    for (let j = points.length - 1 - span; j < points.length; j++) {
+      const gap = dist(points[i], points[j]);
+      if (gap < best) [best, from, to] = [gap, i, j];
+    }
+  }
+  return best <= Math.max(35, length * 0.18) ? points.slice(from, to + 1) : null;
 }

@@ -12,6 +12,7 @@ const TYPES = [
   'mousedown',
   'selectstart',
   'selectionchange',
+  'diary:shape',
 ] as const;
 
 export function PenDebug() {
@@ -24,6 +25,7 @@ export function PenDebug() {
         const contact = event.pressure > 0 ? '닿음' : '떠 있음';
         text += ` ${event.pointerType} button=${event.button} buttons=${event.buttons} ${contact}`;
       }
+      if (event instanceof CustomEvent) text += ` ${event.detail}`;
       if (event.type === 'selectionchange') text += ` 글자 ${getSelection()?.toString().length ?? 0}`;
       // 같은 신호가 이어지면 횟수만 센다.
       setLines((all) =>

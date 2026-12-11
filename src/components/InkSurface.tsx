@@ -39,7 +39,11 @@ interface Props {
 const MAX_PIXELS = 9_000_000;
 
 /** 선을 긋고 이만큼(ms) 멈춰 있으면 도형으로 보정한다 */
-const HOLD = 550;
+const HOLD = 500;
+/** 멈춘 것을 못 알아챘어도, 이만큼 멈췄다가 펜을 떼면 보정한다 */
+const HOLD_ON_LIFT = 300;
+/** 이 거리(px) 안의 움직임은 손 떨림으로 보고 멈춘 것으로 친다 */
+const STILL = 12;
 
 /** 직전의 펜 톡. added는 그 톡이 남긴 저장 상태(점)이다. */
 let lastTap: (Stroke & { id: string; added: Item[] | null }) | null = null;
@@ -51,7 +55,7 @@ interface Writing {
   pen: boolean;
   before: Item[];
   /** 멈춤을 재는 기준 위치 */
-  rest: { x: number; y: number; timer: number };
+  rest: { x: number; y: number; time: number; timer: number };
 }
 
 export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, isTapZone, className, style, children }: Props) {
@@ -198,7 +202,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
       pen: pointerType === 'pen',
       before: items,
       stroke: { x: event.clientX, y: event.clientY, time: performance.now(), duration: 0, travel: 0 },
-      rest: { x: event.clientX, y: event.clientY, timer: 0 },
+      rest: { x: event.clientX, y: event.clientY, time: performance.now(), timer: 0 },
     };
   }
 
@@ -224,9 +228,10 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
     const coalesced = native.getCoalescedEvents?.() ?? [];
     session.move((coalesced.length ? coalesced : [native]).map(toPoint));
 
-    if (session.snap && Math.hypot(event.clientX - rest.x, event.clientY - rest.y) > 6) {
+    if (session.snap && Math.hypot(event.clientX - rest.x, event.clientY - rest.y) > STILL) {
       clearTimeout(rest.timer);
-      active.rest = { x: event.clientX, y: event.clientY, timer: window.setTimeout(() => session.snap?.(), HOLD) };
+      const timer = window.setTimeout(() => session.snap?.(), HOLD);
+      active.rest = { x: event.clientX, y: event.clientY, time: performance.now(), timer };
     }
   }
 
@@ -244,6 +249,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
       onUndo();
       return;
     }
+    if (performance.now() - rest.time >= HOLD_ON_LIFT) session.snap?.();
     session.end();
     const after = store.items(id)!;
     lastTap = pen && lifted && isTap(stroke) ? { ...stroke, id, added: after === before ? null : after } : null;

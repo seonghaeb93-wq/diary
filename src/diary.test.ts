@@ -228,6 +228,15 @@ describe('도형 보정', () => {
     expect(recognizeStarFromLines(lines(2).slice(1))).toBeNull();
   });
 
+  it('지나쳐 그리거나 덜 닫은 도형도 알아본다', () => {
+    const over: [number, number][] = [[100, 100], [420, 100], [420, 320], [100, 320], [100, 100], [150, 98]];
+    expect(recognizeShape(draw(over, 2))).toHaveLength(5);
+    expect(recognizeShape(draw([[100, 100], [420, 100], [420, 320], [100, 320], [100, 135]], 2))).toHaveLength(5);
+    const tips = ring(5, () => 150);
+    const star = [0, 2, 4, 1, 3, 0].map((i) => tips[i]);
+    expect(recognizeShape(draw([...star, [star[0][0] + 12, star[0][1] + 34]], 3))).toHaveLength(6);
+  });
+
   it('작은 획과 구불구불한 선은 그대로 둔다', () => {
     expect(recognizeShape(draw([[10, 10], [25, 12]]))).toBeNull();
     expect(recognizeShape(draw([[100, 100], [150, 200], [200, 100], [250, 200], [300, 100]]))).toBeNull();
