@@ -29,10 +29,14 @@ export function useZoom(gestures: Gestures) {
   const apply = useCallback((next: View) => {
     const box = stage.current!;
     const sheet = page.current!;
+    // 확대한 페이지는 화면 전체를 쓴다. 위의 도구 모음이나 옆의 선반은 페이지 위에 떠 있다.
+    const bounds = box.getBoundingClientRect();
+    const [cx, cy] = [bounds.left + box.clientLeft + sheet.offsetLeft + sheet.offsetWidth / 2, bounds.top + box.clientTop + sheet.offsetTop + sheet.offsetHeight / 2];
     current.current = clampView(
       next,
       { width: sheet.offsetWidth, height: sheet.offsetHeight },
       { width: box.clientWidth, height: box.clientHeight },
+      { left: -cx, right: window.innerWidth - cx, top: -cy, bottom: window.innerHeight - cy },
     );
     setView(current.current);
   }, []);

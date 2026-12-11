@@ -138,6 +138,15 @@ describe('확대', () => {
     expect(clampView({ scale: 2, x: 9999, y: -9999 }, page, stage)).toEqual({ scale: 2, x: 400, y: -200 });
   });
 
+  it('화면 전체를 네모로 주면 그 가장자리까지 옮길 수 있다', () => {
+    // 페이지 가운데가 화면 가운데에서 왼쪽 위로 치우쳐 있을 때: 화면은 가운데 기준 [-300, 500] × [-200, 400]
+    const frame = { left: -300, right: 500, top: -200, bottom: 400 };
+    const far = clampView({ scale: 2, x: 9999, y: 9999 }, page, stage, frame);
+    // 확대한 페이지 왼쪽 가장자리(-800+x)가 화면 왼쪽(-300) 밖에 있도록: x ≤ 500
+    expect(far).toEqual({ scale: 2, x: 500, y: 300 });
+    expect(clampView({ scale: 2, x: -9999, y: -9999 }, page, stage, frame)).toEqual({ scale: 2, x: -300, y: -100 });
+  });
+
   it('손가락 아래 지점이 그대로 있다', () => {
     const at = { x: 100, y: 40 };
     expect(zoomAt(HOME, 2, at, at)).toEqual({ scale: 2, x: -100, y: -40 });

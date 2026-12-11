@@ -308,9 +308,19 @@ nav a[aria-current='page'] {
   font-size: 14px;
 }
 
-.stage {
+/* 확대한 페이지는 네모 칸에서 잘리지 않고 화면 끝까지 간다. 도구들은 그 위에 뜬다. */
+main {
   position: relative;
   overflow: hidden;
+}
+
+header {
+  position: relative;
+  z-index: 12;
+}
+
+.stage {
+  position: relative;
   /* 확대는 직접 처리한다 */
   touch-action: none;
   flex: 1;
