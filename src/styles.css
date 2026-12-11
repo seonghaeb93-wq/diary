@@ -247,25 +247,26 @@ button:disabled {
 
 .settings .row .swatch {
   flex: 0 0 auto;
-  width: 68px;
-  height: 78px;
+  width: 66px;
+  height: 69px;
   aspect-ratio: auto;
 }
 
 .settings .row .swatch .paper-sample {
-  width: 58px;
-  height: 66px;
+  /* 하루 일기 장(350:380)에 여백을 더한 비율 */
+  width: 60px;
+  height: 63px;
   background: #fff;
   border-radius: 6px;
 }
 
 .paper-sample line {
-  stroke: #c4c4c4;
-  stroke-width: 2.5;
+  stroke: #bdbdbd;
+  stroke-width: 5;
 }
 
 .paper-sample circle {
-  r: 3.5px;
+  r: 8px;
 }
 
 .divider {

@@ -92,6 +92,7 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             </button>
           ))}
           <ColorPicker
+            palette
             color={theme.accent}
             custom={custom}
             onColor={(color) => onChange({ theme: color })}
@@ -125,8 +126,8 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
         <div className="row">
           {PAPERS.map(([id, name]) => (
             <button key={id} className="swatch" title={name} aria-label={`${name} 속지`} aria-pressed={id === prefs.paper} onClick={() => onChange({ paper: id })}>
-              {/* 하루 일기 장의 왼쪽 위를 그대로 줄여 보여 준다. */}
-              <svg className="paper-sample" viewBox="-12 -8 200 230" aria-hidden>
+              {/* 하루 일기 장 전체를 같은 비율로 줄여 보여 준다. */}
+              <svg className="paper-sample" viewBox="-14 4 378 396" aria-hidden>
                 <PanelBackground title="" theme={theme} paper={id} />
               </svg>
             </button>

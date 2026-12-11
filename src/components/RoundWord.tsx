@@ -29,9 +29,11 @@ interface Props {
   y: number;
   height: number;
   color: string;
+  /** 기울기(도) */
+  slant?: number;
 }
 
-export function RoundWord({ text, x, y, height, color }: Props) {
+export function RoundWord({ text, x, y, height, color, slant = 11 }: Props) {
   let at = 0;
   const letters = [...text].map((letter, i) => {
     const [width, path] = GLYPHS[letter];
@@ -42,7 +44,7 @@ export function RoundWord({ text, x, y, height, color }: Props) {
   const scale = height / 14;
   // 기울인 만큼 왼쪽으로 밀리므로 조금 오른쪽에서 시작한다.
   return (
-    <g transform={`translate(${x - ((at - GAP) / 2 - 1.5) * scale} ${y}) scale(${scale}) skewX(-11)`} fill="none" stroke={color} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+    <g transform={`translate(${x - ((at - GAP) / 2 - slant * 0.14) * scale} ${y}) scale(${scale}) skewX(${-slant})`} fill="none" stroke={color} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
       {letters}
     </g>
   );
