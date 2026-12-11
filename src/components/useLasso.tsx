@@ -1,0 +1,268 @@
+// 올가미: 둘러서 고르고, 끌어 옮기고, 손잡이로 키우고 돌린다. 빈 곳을 꾹 누르면 붙여넣기.
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { boundsOf, frameOf, gripsOf, pickInside, pull, reshapeStrokes, shiftStrokes, strokesOf, type Grip } from '../ink/lasso';
+import { clipboard } from '../store/clipboard';
+import { store } from '../store/surfaces';
+import { setGrabbing } from '../ink/input';
+import type { Item, Point, StrokeItem } from '../tools/types';
+import { SelectionMenu } from './SelectionMenu';
+
+const LONG_PRESS = 550;
+/** 이만큼(화면 px) 움직이면 누르고 있는 것이 아니다 */
+const STILL = 12;
+
+interface Options {
+  id: string;
+  width: number;
+  height: number;
+  pad: number;
+  /** 화면 1px이 페이지 좌표로 얼마인지 */
+  unit: number;
+  active: boolean;
+  /** 도구가 바뀌면 고른 것을 놓는다 */
+  tool: unknown;
+  box: RefObject<HTMLDivElement | null>;
+  items: Item[] | undefined;
+  draft: Item[] | null;
+  setDraft(items: Item[] | null): void;
+  toPoint(event: { clientX: number; clientY: number }): Point;
+  /** 꾹 누른 곳에 붙인 것이 있으면 그것을 고르고 true */
+  onHoldDecor(pointerId: number, point: Point): boolean;
+}
+
+interface Dragging {
+  pointerId: number;
+  mode: 'loop' | 'move' | Grip;
+  from: Point;
+  points: Point[];
+  items: Item[];
+  ids: string[];
+  next: Item[] | null;
+}
+
+export function useLasso({ id, width, height, pad, unit, active, tool, box, items, draft, setDraft, toPoint, onHoldDecor }: Options) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [loop, setLoop] = useState<Point[] | null>(null);
+  /** 돌리는 동안의 각과, 돌리기 전의 네모 */
+  const [turn, setTurn] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  /** 붙여넣기 창을 띄운 자리. list는 클립보드를 펼친 상태 */
+  const [paste, setPaste] = useState<{ at: Point; list: boolean } | null>(null);
+  const drag = useRef<Dragging | null>(null);
+  const hold = useRef<{ pointerId: number; x: number; y: number; timer: number } | null>(null);
+
+  const release = () => {
+    clearTimeout(hold.current?.timer);
+    hold.current = null;
+  };
+  const clear = () => {
+    setPicked([]);
+    setPaste(null);
+  };
+
+  useEffect(clear, [tool, id]);
+  useEffect(() => release, [id]);
+
+  // 다른 곳을 누르면 고른 것을 놓는다.
+  const open = picked.length > 0 || paste !== null;
+  useEffect(() => {
+    if (!open) return;
+    const drop = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (!box.current!.contains(target) && !target.closest?.('.selection-menu')) clear();
+    };
+    document.addEventListener('pointerdown', drop, true);
+    return () => document.removeEventListener('pointerdown', drop, true);
+  }, [open]);
+
+  /** 누르고 있으면 쓰던 선을 버리고, 붙인 것을 고르거나 붙여넣기 창을 띄운다 */
+  function startHold(event: React.PointerEvent, point: Point) {
+    const { pointerId, clientX, clientY } = event;
+    const timer = window.setTimeout(() => {
+      hold.current = null;
+      drag.current = null;
+      setLoop(null);
+      if (!onHoldDecor(pointerId, point)) setPaste({ at: point, list: false });
+    }, LONG_PRESS);
+    hold.current = { pointerId, x: clientX, y: clientY, timer };
+  }
+
+  /** 올가미의 누름이면 true. 펜은 두르고, 고른 것은 펜이나 손가락으로 만진다. */
+  function down(event: React.PointerEvent, point: Point): boolean {
+    release();
+    setPaste(null);
+    if (!active || !items) return false;
+    const [x, y] = point;
+    const area = boundsOf(items, picked);
+    const frame = area && frameOf(area, unit);
+    const grip = frame && gripsOf(frame, unit).find(([, gx, gy]) => Math.hypot(x - gx, y - gy) <= 13 * unit)?.[0];
+    const inFrame = !!frame && x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom;
+    const mode = grip ?? (inFrame ? 'move' : 'loop');
+
+    if (mode === 'loop' && event.pointerType !== 'pen') {
+      setPicked([]);
+      startHold(event, point);
+      return false;
+    }
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { pointerId: event.pointerId, mode, from: point, points: [point], items, ids: picked, next: null };
+    if (mode === 'loop') {
+      setPicked([]);
+      startHold(event, point);
+    } else {
+      setGrabbing(true);
+      setDragging(true);
+    }
+    return true;
+  }
+
+  function move(event: React.PointerEvent): boolean {
+    const held = hold.current;
+    if (held?.pointerId === event.pointerId && Math.hypot(event.clientX - held.x, event.clientY - held.y) > STILL) release();
+    const current = drag.current;
+    if (current?.pointerId !== event.pointerId) return false;
+    const coalesced = event.nativeEvent.getCoalescedEvents?.() ?? [];
+    const points = (coalesced.length ? coalesced : [event.nativeEvent]).map(toPoint);
+    if (current.mode === 'loop') {
+      current.points.push(...points);
+      setLoop([...current.points]);
+      return true;
+    }
+    const to = points[points.length - 1];
+    if (!current.next && Math.hypot(to[0] - current.from[0], to[1] - current.from[1]) < 3 * unit) return true;
+    const area = boundsOf(current.items, current.ids)!;
+    if (current.mode === 'move') {
+      // 고른 것이 장 밖으로 나가 잃어버리지 않게 가운데는 안에 남긴다.
+      const middle = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
+      const dx = Math.max(-pad - middle.x, Math.min(width + pad - middle.x, to[0] - current.from[0]));
+      const dy = Math.max(-middle.y, Math.min(height - middle.y, to[1] - current.from[1]));
+      current.next = shiftStrokes(current.items, current.ids, dx, dy);
+    } else {
+      const change = pull(area, current.mode, current.from, to);
+      current.next = reshapeStrokes(current.items, current.ids, change);
+      setTurn(change.turn);
+    }
+    setDraft(current.next);
+    return true;
+  }
+
+  function up(event: React.PointerEvent): boolean {
+    if (hold.current?.pointerId === event.pointerId) release();
+    const current = drag.current;
+    if (current?.pointerId !== event.pointerId) return false;
+    drag.current = null;
+    setGrabbing(false);
+    setDragging(false);
+    setTurn(0);
+    setLoop(null);
+    setDraft(null);
+    if (event.type !== 'pointerup') return true;
+    if (current.mode === 'loop') setPicked(pickInside(current.items, current.points));
+    else if (current.next) store.commit(id, current.next);
+    return true;
+  }
+
+  function remove() {
+    const current = store.items(id);
+    if (current) store.commit(id, current.filter((item) => !picked.includes(item.id)));
+    clear();
+  }
+  const copy = () => clipboard.copy(strokesOf(items ?? [], picked));
+
+  function put(strokes: StrokeItem[], [x, y]: Point) {
+    const current = store.items(id);
+    if (!current) return;
+    const added = clipboard.paste(strokes, x, y);
+    store.commit(id, [...current, ...added]);
+    setPaste(null);
+    setPicked(added.map((stroke) => stroke.id));
+  }
+
+  /** 페이지 좌표를 화면 좌표로 */
+  const screen = (x: number, y: number) => {
+    const bounds = box.current!.getBoundingClientRect();
+    return { x: bounds.left + ((x + pad) / (width + pad * 2)) * bounds.width, y: bounds.top + (y / height) * bounds.height };
+  };
+
+  const shown = boundsOf(draft ?? items ?? [], picked);
+  // 돌리는 동안에는 처음 네모를 같은 각만큼 돌려 보인다.
+  const frame = shown && frameOf(turn && drag.current ? boundsOf(drag.current.items, picked)! : shown, unit);
+  const dots = (points: Point[]) => points.map(([x, y]) => `${x},${y}`).join(' ');
+
+  const overlay = (
+    <>
+      {(loop || frame) && (
+        <svg className="lasso-layer" viewBox={`${-pad} 0 ${width + pad * 2} ${height}`} strokeWidth={1.2 * unit}>
+          {loop && <polyline points={dots(loop)} strokeDasharray={`${5 * unit} ${4 * unit}`} />}
+          {frame && (
+            <g transform={`rotate(${turn} ${(frame.left + frame.right) / 2} ${(frame.top + frame.bottom) / 2})`}>
+              <rect x={frame.left} y={frame.top} width={frame.right - frame.left} height={frame.bottom - frame.top} />
+              <line x1={(frame.left + frame.right) / 2} x2={(frame.left + frame.right) / 2} y1={frame.top} y2={frame.top - 24 * unit} />
+              {gripsOf(frame, unit).map(([grip, x, y]) => (
+                <g key={grip} data-grip={grip} transform={`translate(${x} ${y}) scale(${unit})`} strokeWidth={1.2}>
+                  <circle r={grip === 'rotate' ? 8 : 4.5} />
+                  {grip === 'rotate' && <path d="M-3.5 -1A3.7 3.7 0 0 1 3 -2.2M3.2 -4.6v2.6h-2.6M3.5 1A3.7 3.7 0 0 1 -3 2.2M-3.2 4.6v-2.6h2.6" />}
+                </g>
+              ))}
+            </g>
+          )}
+        </svg>
+      )}
+      {frame && !dragging && (
+        <SelectionMenu
+          place={() => {
+            const top = screen((frame.left + frame.right) / 2, frame.top);
+            return { x: top.x, above: top.y - 40, below: screen(0, frame.bottom).y + 12 };
+          }}
+        >
+          <button
+            onClick={() => {
+              copy();
+              remove();
+            }}
+          >
+            잘라내기
+          </button>
+          <button onClick={copy}>복사</button>
+          <button onClick={remove}>삭제</button>
+        </SelectionMenu>
+      )}
+      {paste && (
+        <SelectionMenu
+          place={() => {
+            const at = screen(paste.at[0], paste.at[1]);
+            return { x: at.x, above: at.y - 16, below: at.y + 16 };
+          }}
+        >
+          {paste.list ? (
+            clipboard.list().map((strokes, i) => {
+              const ids = strokes.map((stroke) => stroke.id);
+              const area = boundsOf(strokes, ids)!;
+              return (
+                <button key={i} className="clip" aria-label={`클립보드 ${i + 1}`} onClick={() => put(strokes, paste.at)}>
+                  <svg viewBox={`${area.left} ${area.top} ${area.right - area.left} ${area.bottom - area.top}`}>
+                    {strokes.map((stroke) => (
+                      <polyline key={stroke.id} points={dots(stroke.points)} stroke={stroke.color} strokeWidth={stroke.size} />
+                    ))}
+                  </svg>
+                </button>
+              );
+            })
+          ) : (
+            <>
+              <button disabled={!clipboard.list().length} onClick={() => put(clipboard.list()[0], paste.at)}>
+                붙여넣기
+              </button>
+              <button disabled={!clipboard.list().length} onClick={() => setPaste({ ...paste, list: true })}>
+                클립보드
+              </button>
+            </>
+          )}
+        </SelectionMenu>
+      )}
+    </>
+  );
+
+  return { down, move, up, overlay };
+}

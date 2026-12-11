@@ -103,8 +103,10 @@ function Selection({ item, unit }: { item: DecorItem; unit: number }) {
   const { remove, resize, edit, flip } = handles(item, unit);
   const knob = (at: { x: number; y: number }, color: string, mark: string) => (
     <g transform={`translate(${at.x} ${at.y}) scale(${unit})`}>
-      <circle r={13} fill="#fff" stroke={color} strokeWidth={2.5} />
-      <path d={mark} stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <g transform="scale(0.7)">
+        <circle r={13} fill="#fff" stroke={color} strokeWidth={2.2} />
+        <path d={mark} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </g>
     </g>
   );
   return (
