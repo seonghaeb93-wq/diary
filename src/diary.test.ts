@@ -138,13 +138,12 @@ describe('확대', () => {
     expect(clampView({ scale: 2, x: 9999, y: -9999 }, page, stage)).toEqual({ scale: 2, x: 400, y: -200 });
   });
 
-  it('화면 전체를 네모로 주면 그 가장자리까지 옮길 수 있다', () => {
-    // 페이지 가운데가 화면 가운데에서 왼쪽 위로 치우쳐 있을 때: 화면은 가운데 기준 [-300, 500] × [-200, 400]
-    const frame = { left: -300, right: 500, top: -200, bottom: 400 };
-    const far = clampView({ scale: 2, x: 9999, y: 9999 }, page, stage, frame);
-    // 확대한 페이지 왼쪽 가장자리(-800+x)가 화면 왼쪽(-300) 밖에 있도록: x ≤ 500
-    expect(far).toEqual({ scale: 2, x: 500, y: 300 });
-    expect(clampView({ scale: 2, x: -9999, y: -9999 }, page, stage, frame)).toEqual({ scale: 2, x: -300, y: -100 });
+  it('화면 가운데 점을 주면 페이지의 어느 가장자리든 그 점까지 가져올 수 있다', () => {
+    // 화면 가운데가 확대 전 페이지 가운데에서 (100, 50) 만큼 떨어져 있을 때
+    const middle = { left: 100, right: 100, top: 50, bottom: 50 };
+    // 확대한 페이지의 폭 1600, 높이 1000. 왼쪽 가장자리(x-800)가 점 100까지, 오른쪽(x+800)이 점 100까지 올 수 있다.
+    expect(clampView({ scale: 2, x: 9999, y: 9999 }, page, stage, middle)).toEqual({ scale: 2, x: 900, y: 550 });
+    expect(clampView({ scale: 2, x: -9999, y: -9999 }, page, stage, middle)).toEqual({ scale: 2, x: -700, y: -450 });
   });
 
   it('손가락 아래 지점이 그대로 있다', () => {

@@ -24,7 +24,7 @@ export interface Frame {
 
 /**
  * 페이지가 화면 밖으로 밀려 나가지 않게 한다.
- * frame을 주면 그 네모(보통 화면 전체)에 페이지 가장자리가 닿는 데까지 옮길 수 있고,
+ * frame을 주면 그 네모에 페이지가 계속 걸쳐 있는 데까지 옮길 수 있다. (점 하나로 주면 그 점이 페이지 안에 있는 데까지)
  * 없으면 stage 크기의 네모가 페이지 가운데에 놓인 것으로 본다.
  */
 export function clampView(view: View, page: Size, stage: Size, frame?: Frame): View {

@@ -29,14 +29,15 @@ export function useZoom(gestures: Gestures) {
   const apply = useCallback((next: View) => {
     const box = stage.current!;
     const sheet = page.current!;
-    // 확대한 페이지는 화면 전체를 쓴다. 위의 도구 모음이나 옆의 선반은 페이지 위에 떠 있다.
+    // 확대한 페이지는 책상 위의 노트처럼 어디로든 옮길 수 있다. 가장자리가 화면 한가운데에 올 때까지 끌 수 있어서,
+    // 오른쪽 끝을 확대해도 그 부분을 가운데로 가져와 쓸 수 있다. 도구 모음이나 선반은 페이지 위에 떠 있다.
     const bounds = box.getBoundingClientRect();
     const [cx, cy] = [bounds.left + box.clientLeft + sheet.offsetLeft + sheet.offsetWidth / 2, bounds.top + box.clientTop + sheet.offsetTop + sheet.offsetHeight / 2];
     current.current = clampView(
       next,
       { width: sheet.offsetWidth, height: sheet.offsetHeight },
       { width: box.clientWidth, height: box.clientHeight },
-      { left: -cx, right: window.innerWidth - cx, top: -cy, bottom: window.innerHeight - cy },
+      { left: window.innerWidth / 2 - cx, right: window.innerWidth / 2 - cx, top: window.innerHeight / 2 - cy, bottom: window.innerHeight / 2 - cy },
     );
     setView(current.current);
   }, []);
