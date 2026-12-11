@@ -1,6 +1,6 @@
 import { Palette as PaletteIcon, Pipette, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { hexToHsv, hsvToHex, parseHex, type Hsv } from '../ink/color';
+import { alphaOf, faded, hexToHsv, hsvToHex, parseHex, tinted, type Hsv } from '../ink/color';
 import { colorAt } from '../ink/eyedropper';
 import { penColors } from '../store/penColors';
 
@@ -65,22 +65,28 @@ function Wheel({ hsv, onChange }: { hsv: Hsv; onChange(next: Hsv): void }) {
   );
 }
 
-function Panel({ color, onColor, onPick, kept }: { color: string; onColor(color: string): void; onPick(): void; kept: Slots }) {
+function Panel({ color, onColor, onPick, kept, ink }: { color: string; onColor(color: string): void; onPick(): void; kept: Slots; ink: boolean }) {
   const [hsv, setHsv] = useState(() => hexToHsv(color));
+  const [strength, setStrength] = useState(() => alphaOf(color));
+  const mix = ink ? faded : tinted;
   const [code, setCode] = useState(color);
   const [slots, setSlots] = useState(kept.load);
   const hold = useRef<{ timer: number; done: boolean }>({ timer: 0, done: false });
 
   // 색이 밖에서 바뀌면 맞춘다. 휠에서 바꾼 경우에는 색상각을 잃지 않게 그대로 둔다.
   useEffect(() => {
-    setHsv((current) => (hsvToHex(current) === color ? current : hexToHsv(color)));
+    if (mix(hsvToHex(hsv), strength) !== color) {
+      setHsv(hexToHsv(color));
+      setStrength(alphaOf(color));
+    }
     setCode((current) => (parseHex(current) === color ? current : color));
   }, [color]);
   useEffect(() => () => clearTimeout(hold.current.timer), []);
 
-  const choose = (next: Hsv) => {
+  const choose = (next: Hsv, level = strength) => {
     setHsv(next);
-    onColor(hsvToHex(next));
+    setStrength(level);
+    onColor(mix(hsvToHex(next), level));
   };
 
   const save = (index: number) => {
@@ -91,7 +97,7 @@ function Panel({ color, onColor, onPick, kept }: { color: string; onColor(color:
 
   return (
     <>
-      <Wheel hsv={hsv} onChange={choose} />
+      <Wheel hsv={hsv} onChange={(next) => choose(next)} />
       <input
         type="range"
         aria-label="밝기"
@@ -101,6 +107,18 @@ function Panel({ color, onColor, onPick, kept }: { color: string; onColor(color:
         onChange={(event) => choose({ ...hsv, v: Number(event.target.value) / 100 })}
         style={{ background: `linear-gradient(to right, #000, ${hsvToHex({ ...hsv, v: 1 })})` }}
       />
+      <label className="strength">
+        진하기 {Math.round(strength * 100)}%
+        <input
+          type="range"
+          aria-label="진하기"
+          min={10}
+          max={100}
+          value={Math.round(strength * 100)}
+          onChange={(event) => choose(hsv, Number(event.target.value) / 100)}
+          style={{ background: `linear-gradient(to right, ${mix(hsvToHex(hsv), 0.1)}, ${hsvToHex(hsv)})` }}
+        />
+      </label>
 
       <div className="slots">
         {slots.map((slot, i) => (
@@ -139,7 +157,7 @@ function Panel({ color, onColor, onPick, kept }: { color: string; onColor(color:
         색 코드
         <input
           value={code}
-          maxLength={7}
+          maxLength={9}
           spellCheck={false}
           autoCapitalize="off"
           onChange={(event) => {
@@ -162,7 +180,7 @@ function Panel({ color, onColor, onPick, kept }: { color: string; onColor(color:
 }
 
 /** 색 목록 맨 오른쪽의 버튼과, 누르면 열리는 색 선택창 */
-export function ColorPicker({ color, custom, onColor, kept = penColors, palette = false }: { color: string; custom: boolean; onColor(color: string): void; kept?: Slots; palette?: boolean }) {
+export function ColorPicker({ color, custom, onColor, kept = penColors, palette = false, ink = false }: { color: string; custom: boolean; onColor(color: string): void; kept?: Slots; palette?: boolean; ink?: boolean }) {
   const [state, setState] = useState<'closed' | 'open' | 'picking'>('closed');
   const [at, setAt] = useState({ top: 0, left: 0 });
   const trigger = useRef<HTMLButtonElement>(null);
@@ -188,7 +206,7 @@ export function ColorPicker({ color, custom, onColor, kept = penColors, palette 
         <>
           <div className="backdrop" onClick={() => setState('closed')} />
           <div className="picker" role="dialog" aria-label="색 고르기" style={{ ...at, maxHeight: `calc(100dvh - ${at.top + 8}px)` }}>
-            <Panel color={color} onColor={onColor} onPick={() => setState('picking')} kept={kept} />
+            <Panel color={color} onColor={onColor} onPick={() => setState('picking')} kept={kept} ink={ink} />
           </div>
         </>
       )}

@@ -131,7 +131,7 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
         )}
         {palette.length > 0 && <span className="divider" />}
         {palette.length > 0 && <Palette palette={palette} color={color} onColor={onColor} />}
-        {palette.length > 0 && <ColorPicker palette color={color} custom={!palette.includes(color)} onColor={onColor} />}
+        {palette.length > 0 && <ColorPicker palette ink color={color} custom={!palette.includes(color)} onColor={onColor} />}
       </div>
 
       {menu && current.popover && (

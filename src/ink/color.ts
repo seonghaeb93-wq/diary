@@ -4,12 +4,25 @@ export interface Hsv {
   v: number; // 0~1
 }
 
-/** "#abc", "abc", "#aabbcc" → "#aabbcc". 색 코드가 아니면 null */
+/** "#abc", "abc", "#aabbcc" → "#aabbcc". 8자리는 뒤 두 자리가 진하기(투명도). 색 코드가 아니면 null */
 export function parseHex(text: string): string | null {
   const body = text.trim().replace(/^#/, '').toLowerCase();
   if (/^[0-9a-f]{3}$/.test(body)) return `#${[...body].map((c) => c + c).join('')}`;
+  if (/^[0-9a-f]{8}$/.test(body)) return `#${body.endsWith('ff') ? body.slice(0, 6) : body}`;
   return /^[0-9a-f]{6}$/.test(body) ? `#${body}` : null;
 }
+
+/** 진하기(0~1). 6자리 색은 1 */
+export const alphaOf = (hex: string) => (hex.length === 9 ? parseInt(hex.slice(7), 16) / 255 : 1);
+
+/** 펜 색: 진하기만큼 비치게 */
+export const faded = (hex: string, strength: number) => (strength >= 1 ? hex : hex + Math.round(strength * 255).toString(16).padStart(2, '0'));
+
+/** 속지·테마 색: 비칠 수 없으니 흰색을 섞어 연하게 */
+export const tinted = (hex: string, strength: number) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) * strength + 255 * (1 - strength));
+  return toHex(r, g, b);
+};
 
 export const toHex = (r: number, g: number, b: number) =>
   `#${[r, g, b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('')}`;

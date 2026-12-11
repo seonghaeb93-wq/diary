@@ -17,4 +17,4 @@ export function isDarkSheet(sheet: string): boolean {
 export const INK = '#2b2b2b';
 export const NIGHT_INK = '#f4f4f4';
 
-export const inkFor = (color: string, night: boolean) => (night && color.toLowerCase() === INK ? NIGHT_INK : color);
+export const inkFor = (color: string, night: boolean) => (night && color.slice(0, 7).toLowerCase() === INK ? NIGHT_INK + color.slice(7) : color);
