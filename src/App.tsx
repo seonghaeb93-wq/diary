@@ -8,6 +8,7 @@ import { CoverBackground } from './components/CoverBackground';
 import { saveImage } from './components/exportImage';
 import { clonePage, coverWith, finishFlip, flip } from './components/flip';
 import { InkSurface, type Brush } from './components/InkSurface';
+import { UpdateButton } from './components/UpdateButton';
 import { MonthBackground } from './components/MonthBackground';
 import { PanelBackground } from './components/PanelBackground';
 import { PenDebug } from './components/PenDebug';
@@ -275,6 +276,7 @@ export function App() {
     <main className={isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : undefined} style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
       <header>
         {toolbar}
+        <UpdateButton />
       </header>
 
       {store.error() && <p role="alert">{store.error()}</p>}

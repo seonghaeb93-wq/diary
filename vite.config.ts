@@ -32,8 +32,9 @@ export default defineConfig({
   plugins: [
     react(),
     securityPolicy(),
-    // 홈 화면 설치와 오프라인 사용. 새 버전은 앱을 모두 닫았다 열면 적용된다(필기 중 새로고침 방지).
+    // 홈 화면 설치와 오프라인 사용. 새 버전은 오른쪽 위 '업데이트'를 누르면 적용된다(필기 중 새로고침 방지).
     VitePWA({
+      registerType: 'prompt',
       manifest: {
         name: '손글씨 다이어리',
         short_name: '다이어리',
