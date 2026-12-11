@@ -19,9 +19,9 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
   let merged = 0;
 
   return {
-    // 연필을 뺀 펜과 형광펜만 도형 보정을 한다.
+    // 만년필은 글씨용이라 보정하지 않는다.
     snap:
-      tool === 'pencil'
+      tool === 'pen'
         ? undefined
         : () => {
             if (stroke.shape) return;

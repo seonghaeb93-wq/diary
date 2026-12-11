@@ -9,4 +9,4 @@ import type { PointerTool, Tool } from './types';
 export const tools: Tool[] = [pen, pencil, highlighter, eraser, undo, redo, mouseWrite, installApp];
 
 export const pointerTools = tools.filter((tool): tool is PointerTool => tool.kind === 'pointer');
-export { eraser, pen };
+export { eraser, pencil };

@@ -5,7 +5,7 @@ import type { PointerTool } from './types';
 export const pen: PointerTool = {
   kind: 'pointer',
   id: 'pen',
-  label: '펜',
+  label: '만년필',
   icon: PenTool,
   group: 'write',
   palette: 'penColors',

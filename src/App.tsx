@@ -14,7 +14,7 @@ import { holidaysFor } from './holidays';
 import { install } from './store/install';
 import { store } from './store/surfaces';
 import { theme } from './themes';
-import { eraser, pen, pointerTools } from './tools';
+import { eraser, pencil, pointerTools } from './tools';
 import type { AppActions, PointerTool } from './tools/types';
 
 const holidays = holidaysFor(config.country, config.year);
@@ -36,7 +36,7 @@ export function App() {
   const [month, setMonth] = useState(monthFromHash);
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [tool, setTool] = useState<PointerTool>(pen);
+  const [tool, setTool] = useState<PointerTool>(pencil);
   const [settings, setSettings] = useState(toolDefaults);
   const [mouseWrites, setMouseWrites] = useState(false);
   useSyncExternalStore(store.subscribe, store.version);
