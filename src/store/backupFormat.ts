@@ -57,7 +57,7 @@ export interface Prefs {
   lockOn: boolean;
   /** 잠근 달("2027-01") */
   locked: string[];
-  /** 굵기 밀대의 손잡이 그림. 빈 값이면 동그라미 */
+  /** 굵기 밀대의 손잡이 그림. 빈 값이면 오리, 'circle'이면 동그라미 */
   knob: string;
   /** 스티커북에서 사용자가 옮긴 순서. 장 묶음 이름표 → 스티커 id */
   order: Record<string, string[]>;
@@ -161,7 +161,7 @@ export function cleanPrefs(value: unknown): Prefs {
     arranged: 1,
     lockOn: p.lockOn !== false,
     locked: Array.isArray(p.locked) ? [...new Set(p.locked.filter((month) => typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)))] : [],
-    knob: isImageData(p.knob) && p.knob.length < 200_000 ? p.knob : '',
+    knob: p.knob === 'circle' || (isImageData(p.knob) && p.knob.length < 200_000) ? p.knob : '',
     order,
     rack: spot(p.rack),
     favorites: Array.isArray(p.favorites) ? p.favorites.filter(isName).slice(0, 100) : [],

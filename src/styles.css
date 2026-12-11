@@ -1456,6 +1456,11 @@ main.rack-left .stage {
   border-radius: 16px;
 }
 
+.settings .hint {
+  font-size: 12px;
+  color: #888;
+}
+
 .settings h3 {
   font-size: 13px;
   color: #777;

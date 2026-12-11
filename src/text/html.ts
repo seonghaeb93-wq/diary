@@ -78,5 +78,5 @@ export function sanitize(html: string): string {
 /** 글자도 목록도 없으면 빈 상자 */
 export function isBlank(html: string): boolean {
   const body = new DOMParser().parseFromString(html, 'text/html').body;
-  return !body.textContent?.trim() && !body.querySelector('li');
+  return !body.textContent?.replace(/\u200B/g, '').trim() && !body.querySelector('li');
 }

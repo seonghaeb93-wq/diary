@@ -1,8 +1,10 @@
 // 꾸밈 설정 창: 테마, 속지, 가운데 선, 책 표지, 그림으로 저장
-import { ImageDown, ImagePlus, X } from 'lucide-react';
+import { FileDown, FileUp, ImageDown, ImagePlus, X } from 'lucide-react';
 import { useRef, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { cutAuto, openPicture, toData } from '../decor/cutImage';
+import { chooseBackup, exportBackup } from '../store/backup';
+import { knobPicture } from '../decor/knob';
 import { assets } from '../store/assets';
 import { PanelBackground } from './PanelBackground';
 import type { Prefs } from '../store/backupFormat';
@@ -130,6 +132,26 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             지금 장을 그림으로 저장
           </button>
         </div>
+        <h3>백업</h3>
+        <p className="hint">필기는 지금처럼 자동으로 저장됩니다. 다른 기기나 새 앱으로 옮길 때 파일로 받아 불러오세요.</p>
+        <div className="row">
+          <button
+            className="chip"
+            onClick={() =>
+              exportBackup().then(onError, (cause: unknown) => {
+                console.error('백업을 만들지 못했습니다.', cause);
+                onError('백업을 만들지 못했습니다.');
+              })
+            }
+          >
+            <FileDown size={16} aria-hidden />
+            백업 파일 받기
+          </button>
+          <button className="chip" onClick={() => (picking.current = chooseBackup(onError))}>
+            <FileUp size={16} aria-hidden />
+            백업 불러오기
+          </button>
+        </div>
         <h3>하루 일기 속지</h3>
         <div className="row">
           {PAPERS.map(([id, name]) => (
@@ -143,13 +165,16 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
         </div>
         <h3>손잡이</h3>
         <div className="row">
-          {prefs.knob && <img className="knob-preview" src={prefs.knob} alt="지금 손잡이 그림" />}
+          {knobPicture(prefs.knob) && <img className="knob-preview" src={knobPicture(prefs.knob)} alt="지금 손잡이 그림" />}
           <button className="chip" onClick={addKnob}>
             <ImagePlus size={16} aria-hidden />
             사진에서 누끼 따기
           </button>
           <button className="chip" aria-pressed={!prefs.knob} onClick={() => onChange({ knob: '' })}>
-            기본 동그라미
+            오리
+          </button>
+          <button className="chip" aria-pressed={prefs.knob === 'circle'} onClick={() => onChange({ knob: 'circle' })}>
+            동그라미
           </button>
         </div>
         <h3>다이어리 표지</h3>

@@ -1,5 +1,7 @@
-// 화면이 깨졌을 때 필기를 파일 하나로 내려받는다.
-import { isColor, makeBackup } from './backupFormat';
+// 필기를 파일 하나로 내보내고 다시 가져온다.
+// 가져오기는 합치기만 한다. 지금 있는 필기는 지우거나 덮어쓰지 않는다.
+import { isColor, makeBackup, mergeColors, mergeItems, parseBackup } from './backupFormat';
+import { penColors } from './penColors';
 import { assets } from './assets';
 import { prefs } from './prefs';
 import { store } from './surfaces';
@@ -30,4 +32,31 @@ export async function exportBackup(): Promise<string> {
   // 앱 안의 브라우저는 파일 저장을 막는 경우가 있다.
   if (/KAKAOTALK/i.test(navigator.userAgent)) return '카카오톡 안에서는 파일이 저장되지 않을 수 있어요. 크롬이나 설치한 앱에서 열어 주세요.';
   return `백업 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요. (필기·꾸미기가 있는 곳 ${backup.surfaces.length}곳)`;
+}
+
+export async function importBackup(file: File): Promise<string> {
+  const backup = parseBackup(await file.text());
+  // 아직 아무것도 안 쓴 새 앱이면 표지·테마 같은 설정까지 옮긴다. 쓰던 곳이면 없는 인덱스만 더한다.
+  const fresh = !(await store.all()).some((surface) => surface.items.length);
+  await assets.restore(backup.assets);
+  const added = await store.merge(backup.surfaces, mergeItems);
+  prefs.set(fresh ? backup.prefs : { bookmarks: { ...backup.prefs.bookmarks, ...prefs.get().bookmarks } });
+  penColors.save(mergeColors(savedColors(), backup.customColors));
+  return added ? `백업에서 획·꾸미기·글 ${added}개를 가져왔습니다.` : '새로 가져올 필기가 없습니다. 이미 모두 있어요.';
+}
+
+/** 파일 고르기 창을 연다. 버튼을 누른 순간에 불러야 열린다. */
+export function chooseBackup(done: (message: string) => void): HTMLInputElement {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.onchange = () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    importBackup(file).then(done, (cause: unknown) => {
+      console.error('백업을 가져오지 못했습니다.', cause);
+      done(cause instanceof Error ? cause.message : '백업을 가져오지 못했습니다.');
+    });
+  };
+  input.click();
+  return input;
 }

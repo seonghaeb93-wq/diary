@@ -19,6 +19,7 @@ import { StickerBinder } from './components/StickerBinder';
 import { TapeRack, isDocked } from './components/TapeRack';
 import { Toolbar } from './components/Toolbar';
 import { useZoom } from './components/useZoom';
+import { knobPicture } from './decor/knob';
 import { YearBackground } from './components/YearBackground';
 import { holidaysFor } from './holidays';
 import { assets } from './store/assets';
@@ -216,7 +217,7 @@ export function App() {
       onTool={choose}
       onColor={(color) => set({ color })}
       onSize={(size) => set({ size })}
-      knob={look.knob}
+      knob={knobPicture(look.knob)}
     />
   );
 
