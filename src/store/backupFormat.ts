@@ -38,6 +38,8 @@ export interface Prefs {
   paper: 'lined' | 'grid' | 'dot' | 'plain';
   /** 다이어리 모양: 기본, 종이 질감 */
   skin: 'basic' | 'paper';
+  /** 다크 모드. 속지는 그대로 두고 바깥과 창만 어둡게 */
+  dark: boolean;
   gutter: boolean;
   /** 달력에 음력 초하루·보름 적기 */
   lunar: boolean;
@@ -145,6 +147,7 @@ export function cleanPrefs(value: unknown): Prefs {
     themeColors: Array.from({ length: 4 }, (_, i) => (isColor(p.themeColors?.[i]) ? p.themeColors![i] : null)),
     paper: ['lined', 'grid', 'dot', 'plain'].includes(p.paper!) ? p.paper! : 'lined',
     skin: p.skin === 'paper' ? 'paper' : 'basic',
+    dark: p.dark === true,
     gutter: p.gutter !== false,
     lunar: p.lunar === true,
     cover: isName(p.cover) ? p.cover : 'sky',

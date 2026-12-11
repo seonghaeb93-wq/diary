@@ -22,7 +22,6 @@ import { useZoom } from './components/useZoom';
 import { YearBackground } from './components/YearBackground';
 import { holidaysFor } from './holidays';
 import { assets } from './store/assets';
-import { install } from './store/install';
 import { prefs } from './store/prefs';
 import { store } from './store/surfaces';
 import { themeFor } from './themes';
@@ -67,7 +66,6 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
   useSyncExternalStore(store.subscribe, store.version);
-  const canInstall = useSyncExternalStore(install.subscribe, install.available);
   const look = useSyncExternalStore(prefs.subscribe, prefs.get);
   const theme = themeFor(look.theme);
   const textured = look.skin === 'paper';
@@ -160,13 +158,16 @@ export function App() {
   };
   const stopDecorating = () => setTool(lastWritingTool.current);
 
+  // 따로 띄우는 창(메뉴)도 같이 어두워지게 문서 맨 위에 표시한다.
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', look.dark);
+  }, [look.dark]);
+
   const actions: AppActions = {
     undo: () => store.undo(visible),
     redo: () => store.redo(visible),
     canUndo: store.canUndo(visible),
     canRedo: store.canRedo(visible),
-    canInstall,
-    install: install.run,
     openSettings: () => setSettingsOpen(true),
   };
 
@@ -264,7 +265,7 @@ export function App() {
   return (
     <main
       className={[isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : '', textured ? 'textured' : ''].join(' ').trim() || undefined}
-      style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent, '--grain': grainImage } as CSSProperties}
+      style={{ background: look.dark ? '#18181a' : theme.desk, '--paper': theme.paper, '--accent': theme.accent, '--grain': grainImage } as CSSProperties}
     >
       <header>
         {toolbar}

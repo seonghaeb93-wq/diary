@@ -77,6 +77,14 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
         <button className="shut" aria-label="설정 닫기" onClick={onClose}>
           <X size={18} aria-hidden />
         </button>
+        <div className="mode" role="group" aria-label="화면 밝기">
+          <button aria-pressed={!prefs.dark} onClick={() => onChange({ dark: false })}>
+            White
+          </button>
+          <button aria-pressed={prefs.dark} onClick={() => onChange({ dark: true })}>
+            Dark
+          </button>
+        </div>
         <h3>테마</h3>
         <div className="row">
           {THEMES.map((option) => (

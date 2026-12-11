@@ -127,8 +127,6 @@ export interface AppActions {
   redo(): void;
   canUndo: boolean;
   canRedo: boolean;
-  canInstall: boolean;
-  install(): void;
   openSettings(): void;
 }
 
