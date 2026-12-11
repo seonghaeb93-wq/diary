@@ -76,3 +76,12 @@ describe('백업 2판', () => {
     expect(back.assets).toHaveLength(0);
   });
 });
+
+describe('기본 순서를 새로 정한 장', () => {
+  it('옛 순서를 한 번만 버리고, 그 뒤에 옮긴 순서는 지킨다', () => {
+    const order = { 'a:12': ['c-bow'], 'a:0': ['w-sun'] };
+    const first = cleanPrefs({ layout: 3, order });
+    expect(first.order).toEqual({ 'a:0': ['w-sun'] });
+    expect(cleanPrefs({ ...first, order }).order).toEqual(order);
+  });
+});

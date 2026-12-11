@@ -45,6 +45,8 @@ export interface Prefs {
   bookmarks: Record<string, Bookmark>;
   /** 스티커 다이어리의 장 구성 */
   layout: 3;
+  /** 기본 순서를 새로 정한 횟수. 낮게 저장된 기기는 그 장들의 옛 순서를 한 번 버린다. */
+  arranged: 1;
   /** 스티커북에서 사용자가 옮긴 순서. 장 묶음 이름표 → 스티커 id */
   order: Record<string, string[]>;
   /** 도구함 위치(화면 비율). 없으면 기본 자리 */
@@ -110,6 +112,9 @@ function renamed(page: number, layout: number | undefined): string {
   return page === sheets ? 'mine' : page === sheets + 1 ? 'cover' : '';
 }
 
+/** 사용자가 보내 준 순서를 기본으로 삼은 장: 메모, 메모지, 도장, 클립·리본, 계획 */
+const REARRANGED = ['a:5', 'a:8', 'a:9', 'a:12', 'a:17'];
+
 /** 모르는 값이나 이상한 값은 기본값으로 바꾼다. */
 export function cleanPrefs(value: unknown): Prefs {
   const p = (value && typeof value === 'object' ? value : {}) as Partial<Prefs>;
@@ -122,7 +127,9 @@ export function cleanPrefs(value: unknown): Prefs {
     }
   }
   const order: Prefs['order'] = {};
+  const stale = (p as { arranged?: number }).arranged !== 1;
   for (const [group, ids] of Object.entries(p.order ?? {})) {
+    if (stale && REARRANGED.includes(group)) continue;
     if (PAGE_KEY.test(group) && Array.isArray(ids)) order[group] = ids.filter(isName).slice(0, 500);
   }
   return {
@@ -135,6 +142,7 @@ export function cleanPrefs(value: unknown): Prefs {
     binderCover: isName(p.binderCover) ? p.binderCover : 'gingham',
     bookmarks,
     layout: 3,
+    arranged: 1,
     order,
     rack: spot(p.rack),
     favorites: Array.isArray(p.favorites) ? p.favorites.filter(isName).slice(0, 100) : [],
