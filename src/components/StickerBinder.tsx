@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { COVERS, CoverFill } from '../covers';
 import { ALL_PAGES } from '../decor/catalog';
 import { StickerArt } from '../decor/DecorShapes';
+import { arranged, moveTo } from '../decor/geometry';
 import { assets } from '../store/assets';
 import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
 import { clonePage, coverWith, finishFlip, flip } from './flip';
@@ -27,6 +28,10 @@ interface Leaf {
   kind: 'cover' | 'mine' | 'art' | 'custom';
   /** 이 장에 놓이는 것: 스티커나 표지의 id */
   ids: string[];
+  /** 순서를 함께 쓰는 장들의 이름표("점"과 "점 2") */
+  group: string;
+  /** 그 묶음의 전체 순서 */
+  all: string[];
 }
 
 /** 넘치는 것은 다음 장으로. 비어 있어도 한 장은 있다. */
@@ -36,6 +41,8 @@ function split(key: string, title: string, kind: Leaf['kind'], ids: string[], pe
     title: i ? `${title} ${i + 1}` : title,
     kind,
     ids: ids.slice(i * per, (i + 1) * per),
+    group: key,
+    all: ids,
   }));
 }
 
@@ -43,14 +50,17 @@ function split(key: string, title: string, kind: Leaf['kind'], ids: string[], pe
 const ADD = '+';
 
 /** 장 순서: 표지, 내 이미지·스티커 만들기, 기본 스티커, 내가 만든 장 */
-function leaves(): Leaf[] {
+function leaves(order: Prefs['order']): Leaf[] {
   const own = assets.list('sticker');
   const covers = [...COVERS.map((cover) => cover.id), ...assets.list('cover').map((asset) => asset.id), ADD];
   return [
     ...split('cover', '표지', 'cover', covers, PER_COVER),
-    ...split('mine', '내 이미지', 'mine', own.filter((asset) => !asset.page).map((asset) => asset.id), PER_MINE),
-    ...ALL_PAGES.map((page, i): Leaf => ({ key: `a:${i}`, title: page.title, kind: 'art', ids: page.arts.map((art) => art.id) })),
-    ...assets.pages().flatMap((name) => split(`c:${name}`, name, 'custom', own.filter((asset) => asset.page === name).map((asset) => asset.id), PER_PAGE)),
+    ...split('mine', '내 이미지', 'mine', arranged(own.filter((asset) => !asset.page).map((asset) => asset.id), order.mine), PER_MINE),
+    ...ALL_PAGES.map((page, i): Leaf => {
+      const ids = arranged(page.arts.map((art) => art.id), order[`a:${i}`]);
+      return { key: `a:${i}`, title: page.title, kind: 'art', ids, group: `a:${i}`, all: ids };
+    }),
+    ...assets.pages().flatMap((name) => split(`c:${name}`, name, 'custom', arranged(own.filter((asset) => asset.page === name).map((asset) => asset.id), order[`c:${name}`]), PER_PAGE)),
   ];
 }
 /** 이만큼(px) 옆으로 밀면 넘긴다 */
@@ -124,11 +134,13 @@ interface Props {
   onCover(cover: string): void;
   marks: Prefs['bookmarks'];
   onMarks(marks: Prefs['bookmarks']): void;
+  order: Prefs['order'];
+  onOrder(order: Prefs['order']): void;
   onPick(art: string): void;
   onError(message: string): void;
 }
 
-export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, onPick, onError }: Props) {
+export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, order, onOrder, onPick, onError }: Props) {
   const [open, setOpen] = useState(false);
   const [spread, setSpread] = useState(0);
   /** 꾹 눌러 지우기 단추가 뜬 스티커 */
@@ -143,7 +155,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
   /** 스티커 만들기 창. 값은 처음에 적어 둘 장 이름 */
   const [making, setMaking] = useState<string | null>(null);
 
-  const book = leaves();
+  const book = leaves(order);
   const spreads = Math.ceil(book.length / 2);
   const shown = Math.min(spread, spreads - 1);
 
@@ -176,11 +188,14 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
 
   /** 펼친 장 위에서 옆으로 밀면 넘긴다. 책 밖에 놓으면 스티커 끌어다 붙이기다. */
   const swipe = (event: React.PointerEvent) => {
+    if (!(event.target as Element).closest('.pick')) held.current = false;
     const { pointerId, clientX, clientY } = event;
     const end = (next: PointerEvent) => {
       if (next.pointerId !== pointerId) return;
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
+      // 꾹 눌러 옮기는 중이면 넘기지 않는다.
+      if (held.current) return;
       const bounds = paper.current?.getBoundingClientRect();
       if (next.type !== 'pointerup' || !bounds) return;
       const [dx, dy] = [next.clientX - clientX, next.clientY - clientY];
@@ -217,25 +232,55 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
     input.click();
   };
 
-  /** 누른 채 가만히 있으면 지우기 단추를 띄운다 */
-  const hold = (event: React.PointerEvent, asset: string) => {
+  /**
+   * 누른 채 가만히 있으면 스티커가 들린다. 그대로 끌면 자리를 바꾸고,
+   * 끌지 않고 떼면 내 스티커(asset)에는 지우기 단추가 뜬다.
+   */
+  const hold = (event: React.PointerEvent<HTMLElement>, asset: string | undefined) => {
     const { pointerId, clientX, clientY } = event;
+    const button = event.currentTarget;
+    let moved = false;
     held.current = false;
     const timer = window.setTimeout(() => {
+      if (moved) return;
       held.current = true;
-      setDoomed(asset);
+      button.classList.add('lifted');
     }, HOLD);
-    const stop = (next: PointerEvent) => {
-      if (next.pointerId !== pointerId) return;
-      if (next.type === 'pointermove' && Math.hypot(next.clientX - clientX, next.clientY - clientY) < 10) return;
-      clearTimeout(timer);
-      for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) window.removeEventListener(type, stop);
+    // 들린 동안에는 손가락 끌기가 장 스크롤이 되지 않게 한다.
+    const still = (next: TouchEvent) => {
+      if (held.current && next.cancelable) next.preventDefault();
     };
-    for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, stop);
+    const move = (next: PointerEvent) => {
+      if (next.pointerId === pointerId && Math.hypot(next.clientX - clientX, next.clientY - clientY) >= 10) moved = true;
+    };
+    const end = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
+      clearTimeout(timer);
+      button.classList.remove('lifted');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('touchmove', still);
+      // 뒤따르는 click이 끝난 뒤에 단추를 바꾼다.
+      if (asset && held.current && !moved && next.type === 'pointerup') window.setTimeout(() => setDoomed(asset), 0);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('touchmove', still, { passive: false });
+  };
+
+  /** 끌어온 스티커를 같은 묶음의 다른 스티커 위에 놓으면 그 자리로 옮긴다 */
+  const place = (leaf: Leaf, id: string, x: number, y: number) => {
+    const under = document.elementFromPoint(x, y);
+    const target = under?.closest<HTMLElement>('[data-pick]');
+    if (target?.dataset.group === leaf.group && target.dataset.pick) onOrder({ ...order, [leaf.group]: moveTo(leaf.all, id, target.dataset.pick) });
+    // 책 위에 놓은 것은 다이어리에 붙이지 않는다.
+    return !!under?.closest('.binder-open');
   };
 
   /** asset이 있으면 내 스티커라서 꾹 눌러 지울 수 있다 */
-  const sticker = (art: string, name: string, asset?: string) => {
+  const sticker = (leaf: Leaf, id: string, art: string, name: string, asset?: string) => {
     const picture = (
       <svg viewBox="-8 -8 116 116" aria-hidden>
         <StickerArt art={art} />
@@ -262,14 +307,15 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
       <button
         key={art}
         className="pick"
+        data-pick={id}
+        data-group={leaf.group}
         title={name}
         aria-label={`${name} 스티커`}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
           setDoomed(null);
-          held.current = false;
-          if (asset) hold(event, asset);
-          startPull(event, event.currentTarget.querySelector('svg')!, { type: 'sticker', art });
+          hold(event, asset);
+          startPull(event, event.currentTarget.querySelector('svg')!, { type: 'sticker', art }, { held: () => held.current, onDrop: (x, y) => place(leaf, id, x, y) });
         }}
         onClick={(event) => {
           if (!didPull(event) && !held.current) onPick(art);
@@ -344,7 +390,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
         ) : (
           <div className="stickers">
             {leaf.ids.map((id) =>
-              leaf.kind === 'art' ? sticker(id, names.get(id)!) : sticker(leaf.kind === 'mine' && framed ? `frame:${id}` : id, leaf.title, id),
+              leaf.kind === 'art' ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, leaf.kind === 'mine' && framed ? `frame:${id}` : id, leaf.title, id),
             )}
           </div>
         )}
@@ -411,7 +457,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
           onMake={async (pieces, name) => {
             await assets.addPieces(pieces, name);
             // 만든 장을 펼친다.
-            setSpread(Math.floor(leaves().findIndex((leaf) => leaf.key === `c:${name}`) / 2));
+            setSpread(Math.floor(leaves(order).findIndex((leaf) => leaf.key === `c:${name}`) / 2));
           }}
         />
       )}

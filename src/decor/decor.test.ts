@@ -5,16 +5,22 @@ import { ALL_PAGES, ART } from './catalog';
 import { cleanPrefs } from '../store/backupFormat';
 import { CAPS, tapePath } from './caps';
 import { backgroundMask, findPieces } from './cutout';
+import { arranged, moveTo } from './geometry';
+import { RETIRED } from './trackers';
 import { handles, inside, reorder } from './geometry';
 
 describe('스티커 목록', () => {
   const arts = ALL_PAGES.flatMap((page) => page.arts);
   it('이름표가 겹치지 않고 저장 형식에 맞는다', () => {
-    expect(ART.size).toBe(arts.length);
+    expect(new Set(arts.map((art) => art.id)).size).toBe(arts.length);
+    expect(ART.size).toBe(arts.length + RETIRED.length);
     expect(arts.every((art) => /^[\w:.-]{1,80}$/.test(art.id))).toBe(true);
   });
-  it('장마다 스물다섯 개씩이다', () => {
-    expect(ALL_PAGES.map((page) => [page.title, page.arts.length])).toEqual(ALL_PAGES.map((page) => [page.title, 25]));
+  it('계획 장은 아홉 개, 나머지는 스물다섯 개씩이다', () => {
+    expect(ALL_PAGES.map((page) => [page.title, page.arts.length])).toEqual(ALL_PAGES.map((page) => [page.title, page.title === '계획' ? 9 : 25]));
+  });
+  it('스티커북에서 뺀 그림도 붙여 둔 곳에는 남는다', () => {
+    expect(RETIRED.every((art) => ART.has(art.id))).toBe(true);
   });
 });
 
@@ -155,5 +161,15 @@ describe('스티커북 장 구성이 바뀌어도 인덱스는 같은 그림을 
     const second = cleanPrefs({ layout: 2, bookmarks: { 1: mark, 6: mark, 7: mark } });
     expect(Object.keys(second.bookmarks)).toEqual(['a:3', 'mine', 'cover']);
     expect(Object.keys(cleanPrefs({ layout: 3, bookmarks: { 'c:곰돌이#2': mark, bad: mark } }).bookmarks)).toEqual(['c:곰돌이#2']);
+  });
+});
+
+describe('스티커북 자리 바꾸기', () => {
+  it('저장한 순서를 따르고 새로 넣은 것은 뒤에', () => {
+    expect(arranged(['a', 'b', 'c', 'd'], ['c', 'gone', 'a'])).toEqual(['c', 'a', 'b', 'd']);
+  });
+  it('놓은 자리로 옮긴다', () => {
+    expect(moveTo(['a', 'b', 'c', 'd'], 'a', 'c')).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveTo(['a', 'b', 'c', 'd'], 'd', 'b')).toEqual(['a', 'd', 'b', 'c']);
   });
 });

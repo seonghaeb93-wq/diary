@@ -416,6 +416,8 @@ export function App() {
         onCover={(binderCover) => prefs.set({ binderCover })}
         marks={look.bookmarks}
         onMarks={(bookmarks) => prefs.set({ bookmarks })}
+        order={look.order}
+        onOrder={(order) => prefs.set({ order })}
         onPick={(art) => decorate(sticker, art)}
         onError={setNotice}
       />

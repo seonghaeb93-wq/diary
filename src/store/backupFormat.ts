@@ -45,6 +45,8 @@ export interface Prefs {
   bookmarks: Record<string, Bookmark>;
   /** 스티커 다이어리의 장 구성 */
   layout: 3;
+  /** 스티커북에서 사용자가 옮긴 순서. 장 묶음 이름표 → 스티커 id */
+  order: Record<string, string[]>;
   /** 도구함 위치(화면 비율). 없으면 기본 자리 */
   rack: Spot | null;
   /** 걸이 맨 위에 고정한 테이프 */
@@ -119,6 +121,10 @@ export function cleanPrefs(value: unknown): Prefs {
       bookmarks[page] ??= { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
     }
   }
+  const order: Prefs['order'] = {};
+  for (const [group, ids] of Object.entries(p.order ?? {})) {
+    if (PAGE_KEY.test(group) && Array.isArray(ids)) order[group] = ids.filter(isName).slice(0, 500);
+  }
   return {
     theme: isName(p.theme) ? p.theme : '',
     ink: isColor(p.ink) ? p.ink : '',
@@ -129,6 +135,7 @@ export function cleanPrefs(value: unknown): Prefs {
     binderCover: isName(p.binderCover) ? p.binderCover : 'gingham',
     bookmarks,
     layout: 3,
+    order,
     rack: spot(p.rack),
     favorites: Array.isArray(p.favorites) ? p.favorites.filter(isName).slice(0, 100) : [],
     binder: spot(p.binder),

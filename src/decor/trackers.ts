@@ -119,7 +119,11 @@ export const TRACKERS: ArtPage[] = [
       sheet('k-sleep', '수면 기록', [...paper('#f1f0fb'), ...head('SLEEP', '#8186c9'), ...days(7, 8, 24, 12, 13), line(rows(8, 92, 37, 13, 5), RULE, 0.7)]),
       sheet('k-meal', '식단', [...paper('#fffaf0'), ...head('MEAL', '#e3a75a'), word('아침', 18, 36, 6), word('점심', 18, 57, 6), word('저녁', 18, 78, 6), line('M8 45H92M8 66H92M30 22V93', RULE, 0.8)], 2.8),
       sheet('k-photo', '네 컷 칸', [fill(box(18, 3, 64, 94, 3), '#3f3a37'), fill([9, 30, 51, 72].map((y) => box(23, y, 54, 19, 1)).join(''), '#f4f0e8'), fill(oval(50, 93, 3, 1.5), '#8d857a')], 3),
-      ...LISTS,
+      // 목록 모양은 모두 비슷해서 하나만 둔다.
+      LISTS[0],
     ],
   },
 ];
+
+/** 스티커북에서는 뺐지만 이미 붙인 것은 계속 보여야 하는 그림 */
+export const RETIRED = LISTS.slice(1);

@@ -34,7 +34,14 @@ let pulledLast = false;
 /** 키보드로 누른 것(detail 0)은 끌기와 상관이 없다. */
 export const didPull = (event: React.MouseEvent) => event.detail > 0 && pulledLast;
 
-export function startPull(event: React.PointerEvent, ghost: Element, pulled: Pulled) {
+/** 꾹 누른 뒤 끌면 스티커북 안에서 자리를 바꿀 수도 있다 */
+export interface Arrange {
+  held(): boolean;
+  /** 책 안의 자리에 놓았으면 처리하고 true */
+  onDrop(x: number, y: number): boolean;
+}
+
+export function startPull(event: React.PointerEvent, ghost: Element, pulled: Pulled, arrange?: Arrange) {
   const { pointerId, clientX, clientY } = event;
   let copy: HTMLElement | null = null;
   pulledLast = false;
@@ -50,7 +57,7 @@ export function startPull(event: React.PointerEvent, ghost: Element, pulled: Pul
       document.body.appendChild(copy);
     }
     // 스티커북 위에서는 책장 넘기기일 수 있으니 따라오는 그림을 감춘다.
-    copy.style.visibility = document.elementFromPoint(next.clientX, next.clientY)?.closest('.binder-open') ? 'hidden' : '';
+    copy.style.visibility = !arrange?.held() && document.elementFromPoint(next.clientX, next.clientY)?.closest('.binder-open') ? 'hidden' : '';
     copy.style.transform = `translate(${next.clientX}px, ${next.clientY}px) translate(-50%, -50%)`;
   };
   const end = (next: PointerEvent) => {
@@ -60,7 +67,9 @@ export function startPull(event: React.PointerEvent, ghost: Element, pulled: Pul
     window.removeEventListener('pointercancel', end);
     if (!copy) return;
     copy.remove();
-    if (next.type === 'pointerup') drop(pulled, next.clientX, next.clientY);
+    if (next.type !== 'pointerup') return;
+    if (arrange?.held() && arrange.onDrop(next.clientX, next.clientY)) return;
+    drop(pulled, next.clientX, next.clientY);
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', end);

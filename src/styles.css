@@ -1508,3 +1508,9 @@ header .update {
   font-weight: 700;
   box-shadow: 0 2px 8px #0003;
 }
+
+.stickers .pick.lifted {
+  background: #0001;
+  border-radius: 10px;
+  transform: scale(1.2);
+}

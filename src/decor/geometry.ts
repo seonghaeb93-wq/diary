@@ -3,6 +3,20 @@ import type { DecorItem, Item } from '../tools/types';
 
 type XY = { x: number; y: number };
 
+/** 저장해 둔 순서대로. 순서에 없는 것(새로 넣은 것)은 뒤에 원래 순서로 */
+export function arranged(ids: string[], order: string[] = []): string[] {
+  const kept = order.filter((id) => ids.includes(id));
+  return [...kept, ...ids.filter((id) => !kept.includes(id))];
+}
+
+/** id를 target이 있던 자리로 옮긴다 */
+export function moveTo(ids: string[], id: string, target: string): string[] {
+  const to = ids.indexOf(target);
+  if (to < 0 || !ids.includes(id) || id === target) return ids;
+  const rest = ids.filter((other) => other !== id);
+  return [...rest.slice(0, to), id, ...rest.slice(to)];
+}
+
 export const isDecor = (item: Item): item is DecorItem => item.type !== 'stroke';
 
 const rotate = (x: number, y: number, degrees: number): XY => {
