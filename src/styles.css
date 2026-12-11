@@ -1159,3 +1159,33 @@ main.rack-left .stage {
   border-radius: 10px;
   background: #fff;
 }
+
+/* 크게 보기: 좁은 화면에서 도구줄이 창을 밀어 넓히지 않게, 걸이와 겹치지 않게 */
+.sheet {
+  grid-template-columns: minmax(0, auto);
+  max-width: calc(100% - 16px);
+}
+
+.surface.large {
+  max-width: 100%;
+}
+
+main.rack-left .overlay {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding-left: 122px;
+}
+
+main.rack-bottom .overlay {
+  padding-bottom: 70px;
+}
+
+main.rack-bottom .surface.large {
+  width: min(88vw, calc((100dvh - 260px) * 350 / 380));
+}
+
+@media (max-width: 900px) {
+  .sheet {
+    padding: 56px 10px 12px;
+  }
+}
