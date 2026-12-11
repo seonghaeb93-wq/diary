@@ -194,7 +194,7 @@ export function App() {
   if (selected) {
     const [, m, d] = selected.split('-').map(Number);
     const weekday = WEEKDAYS[new Date(config.year, m - 1, d).getDay()];
-    panelTitle = `${m}월 ${d}일 (${weekday}) ${holidays?.[selected] ?? ''}`;
+    panelTitle = `하루일기 ${m}월 ${d}일 (${weekday}) ${holidays?.[selected] ?? ''}`;
   }
 
   const toolbar = (
