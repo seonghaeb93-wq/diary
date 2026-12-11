@@ -7,6 +7,8 @@ import { decorAt, handles, inside, isDecor, moved, reorder, resized } from '../d
 import { assets } from '../store/assets';
 import { store } from '../store/surfaces';
 import { lasso } from '../tools/lasso';
+import { text } from '../tools/text';
+import { TextLayer } from './TextLayer';
 import { useLasso } from './useLasso';
 import { eraser } from '../tools';
 import { tapeWidth } from '../tools/decor';
@@ -36,6 +38,8 @@ interface Props {
   onPlaced?(): void;
   /** 펜으로 톡톡 쳤을 때 */
   onUndo(): void;
+  /** 손가락으로도 쓰기 */
+  finger?: boolean;
   /** 손가락(또는 마우스 클릭)으로 누른 위치 */
   onTap?(x: number, y: number): void;
   className?: string;
@@ -68,7 +72,7 @@ interface Writing {
   rest: { x: number; y: number; time: number; timer: number };
 }
 
-export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo, onPlaced, onTap, className, style, children }: Props) {
+export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, onPlaced, onTap, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
@@ -366,8 +370,16 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     // 손바닥이 닿은 것은 꾸미기를 붙이거나 옮기지 않는다.
     const palm = pointerType === 'touch' && penRecent();
     const placing = !!brush.tool.anyPointer && !palm && (pointerType !== 'mouse' || event.button === 0);
-    const writes =
-      placing || (pointerType === 'pen' && !brush.tool.anyPointer);
+    const fingerWrites = finger && pointerType === 'touch' && !palm;
+    const writes = placing || ((pointerType === 'pen' || fingerWrites) && !brush.tool.anyPointer);
+    // 손바닥이 먼저 닿아 그리던 것이 있어도 펜이 먼저다.
+    if (pointerType === 'pen' && writing.current && !writing.current.pen) {
+      endPress();
+      clearTimeout(writing.current.rest.timer);
+      writing.current.session.cancel();
+      writing.current = null;
+      setGrabbing(false);
+    }
 
     // 두 번째 손가락이 닿으면 두 손가락 확대다. 하던 붙이기·옮기기는 없던 일로 한다.
     if (pointerType === 'touch' && !palm) {
@@ -376,7 +388,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
         return;
       }
       const placingNow = writing.current;
-      if (brush.tool.anyPointer && placingNow && !placingNow.pen && placingNow.pointerId !== event.pointerId) {
+      if ((brush.tool.anyPointer || finger) && placingNow && !placingNow.pen && placingNow.pointerId !== event.pointerId) {
         endPress();
         writing.current = null;
         clearTimeout(placingNow.rest.timer);
@@ -403,7 +415,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
 
     // 버튼(또는 지우개 끝)을 접촉 신호로 알려 주는 기기에서는 바로 지우개
     const penButton = hasBarrel(event);
-    if (brush.tool.anyPointer) setGrabbing(true);
+    if (brush.tool.anyPointer || fingerWrites) setGrabbing(true);
     const session = startSession(penButton ? eraser : brush.tool, point, pointerType !== 'pen', items);
     writing.current = {
       pointerId: event.pointerId,
@@ -459,6 +471,13 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     stroke.duration = performance.now() - stroke.time;
 
     setGrabbing(false);
+    // 손가락으로 쓸 때도 날짜를 톡 누르면 고른다.
+    if (!pen && finger && lifted && onTap && !brush.tool.anyPointer && isTap(stroke)) {
+      session.cancel();
+      const [tx, ty] = toPoint({ clientX: stroke.x, clientY: stroke.y });
+      onTap(tx, ty);
+      return;
+    }
     if (pen && lifted && !brush.tool.anyPointer && lastTap?.id === id && isDoubleTap(lastTap, stroke)) {
       session.cancel();
       // 첫 번째 톡이 남긴 점은 흔적 없이 없애고, 그 전 작업을 되돌린다.
@@ -504,6 +523,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     pad,
     unit,
     active: brush.tool === lasso,
+    finger,
     tool: brush.tool,
     box,
     items,
@@ -556,6 +576,20 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
       <canvas ref={inkCanvas} width={pixels.width} height={pixels.height} />
       <canvas ref={liveCanvas} width={pixels.width} height={pixels.height} />
       {lassoed.overlay}
+      <TextLayer
+        items={draft ?? items}
+        editable={brush.tool === text && !!items}
+        scale={1 / pixel}
+        width={width}
+        height={height}
+        pad={pad}
+        onChange={(change) => {
+          const current = store.items(id);
+          if (!current) return;
+          const next = change(current);
+          if (next !== current) store.commit(id, next);
+        }}
+      />
       {/* S펜 버튼을 누른 채 대면 안드로이드가 이 글자를 선택한다 */}
       {!isApple() && (
         <div ref={grid} className="barrel-grid" aria-hidden>

@@ -17,7 +17,7 @@ export function moveTo(ids: string[], id: string, target: string): string[] {
   return [...rest.slice(0, to), id, ...rest.slice(to)];
 }
 
-export const isDecor = (item: Item): item is DecorItem => item.type !== 'stroke';
+export const isDecor = (item: Item): item is DecorItem => item.type === 'tape' || item.type === 'sticker';
 
 const rotate = (x: number, y: number, degrees: number): XY => {
   const a = (degrees * Math.PI) / 180;

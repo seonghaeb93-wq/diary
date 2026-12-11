@@ -38,8 +38,8 @@ export default defineConfig({
       // 그림 스티커도 인터넷 없이 보이게 함께 저장한다.
       workbox: { globPatterns: ['**/*.{js,css,html,png,webp}'] },
       manifest: {
-        name: '손글씨 다이어리',
-        short_name: '다이어리',
+        name: 'DUCKLOG',
+        short_name: 'DUCKLOG',
         lang: 'ko',
         start_url: './',
         scope: './',
@@ -50,7 +50,7 @@ export default defineConfig({
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),

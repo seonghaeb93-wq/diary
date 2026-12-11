@@ -19,6 +19,8 @@ interface Options {
   /** 화면 1px이 페이지 좌표로 얼마인지 */
   unit: number;
   active: boolean;
+  /** 손가락도 펜처럼 두를지 */
+  finger: boolean;
   /** 도구가 바뀌면 고른 것을 놓는다 */
   tool: unknown;
   box: RefObject<HTMLDivElement | null>;
@@ -40,7 +42,7 @@ interface Dragging {
   next: Item[] | null;
 }
 
-export function useLasso({ id, width, height, pad, unit, active, tool, box, items, draft, setDraft, toPoint, onHoldDecor }: Options) {
+export function useLasso({ id, width, height, pad, unit, active, finger, tool, box, items, draft, setDraft, toPoint, onHoldDecor }: Options) {
   const [picked, setPicked] = useState<string[]>([]);
   const [loop, setLoop] = useState<Point[] | null>(null);
   /** 돌리는 동안의 각과, 돌리기 전의 네모 */
@@ -99,13 +101,15 @@ export function useLasso({ id, width, height, pad, unit, active, tool, box, item
     const inFrame = !!frame && x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom;
     const mode = grip ?? (inFrame ? 'move' : 'loop');
 
-    if (mode === 'loop' && event.pointerType !== 'pen') {
+    if (mode === 'loop' && event.pointerType !== 'pen' && !finger) {
       setPicked([]);
       startHold(event, point);
       return false;
     }
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    // 손가락으로 두를 때 화면이 같이 밀리지 않게
+    if (finger) setGrabbing(true);
     drag.current = { pointerId: event.pointerId, mode, from: point, points: [point], items, ids: picked, next: null };
     if (mode === 'loop') {
       setPicked([]);

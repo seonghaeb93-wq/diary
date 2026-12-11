@@ -2065,3 +2065,123 @@ html.dark .settings .shut {
   background: #ffffff22;
   color: #eee;
 }
+
+/* 글상자 층: 페이지 좌표 크기로 만들고 화면 크기로 줄인다 */
+.text-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.text-layer.editable {
+  z-index: 3;
+  pointer-events: auto;
+}
+
+.text-box {
+  position: absolute;
+}
+
+.text-content {
+  min-height: 1.45em;
+  outline: none;
+  text-align: left;
+}
+
+.editable .text-box {
+  border: calc(1px * var(--k)) dashed #0003;
+}
+
+.editable .text-box.active {
+  border-color: #3b82f6;
+}
+
+.editable .text-content {
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+  cursor: text;
+}
+
+.text-layer .text-grip {
+  position: absolute;
+  width: calc(24px * var(--k));
+  min-width: 0;
+  height: calc(24px * var(--k));
+  border-radius: 50%;
+  background: #fff;
+  color: #3b82f6;
+  box-shadow: 0 0 calc(3px * var(--k)) #0005;
+  touch-action: none;
+}
+
+.text-grip svg {
+  width: calc(14px * var(--k));
+  height: calc(14px * var(--k));
+}
+
+.text-grip.move {
+  left: calc(-12px * var(--k));
+  top: calc(-26px * var(--k));
+}
+
+.text-layer .text-grip.trash {
+  right: calc(-12px * var(--k));
+  top: calc(-26px * var(--k));
+  color: #e05260;
+}
+
+.text-grip.width {
+  right: calc(-26px * var(--k));
+  top: calc(50% - 12px * var(--k));
+}
+
+.text-bar {
+  position: fixed;
+  z-index: 25;
+  top: 54px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  transform: translateX(-50%);
+}
+
+.text-row {
+  display: flex;
+  gap: 2px;
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  padding: 3px 8px;
+  background: var(--ui, #fff);
+  color: #333;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px #0003;
+}
+
+.text-row button {
+  flex-shrink: 0;
+  min-width: 32px;
+  height: 32px;
+  color: inherit;
+  font-size: 13px;
+}
+
+.chip-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0003;
+}
+
+.chip-dot.none {
+  background: linear-gradient(45deg, #fff 45%, #e05260 45% 55%, #fff 55%) !important;
+}
+
+html.dark .text-row {
+  color: #eee;
+}

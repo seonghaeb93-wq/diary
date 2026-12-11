@@ -53,8 +53,18 @@ export interface StickerItem {
 
 export type DecorItem = TapeItem | StickerItem;
 
+/** 글상자. html은 서식 있는 글(text/html.ts의 규칙) */
+export interface TextItem {
+  type: 'text';
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  html: string;
+}
+
 /** 저장되는 모든 항목. 새 종류는 type 값을 달리해 여기에 더한다. */
-export type Item = StrokeItem | DecorItem;
+export type Item = StrokeItem | DecorItem | TextItem;
 
 export interface ToolContext {
   /** 시작 시점의 항목 */
@@ -128,6 +138,9 @@ export interface AppActions {
   canUndo: boolean;
   canRedo: boolean;
   openSettings(): void;
+  /** 손가락으로도 쓰는지 */
+  finger: boolean;
+  toggleFinger(): void;
 }
 
 export type Tool = PointerTool | ActionTool;

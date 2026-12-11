@@ -1,3 +1,4 @@
+import { TEXT_CSS } from '../text/html';
 // 지금 펼친 장을 PNG 파일로 저장한다. 페이지의 SVG와 필기 캔버스를 겹쳐 그린다.
 const SCALE = 2;
 
@@ -32,6 +33,24 @@ async function loadSvg(svg: SVGSVGElement, width: number, height: number): Promi
   });
 }
 
+/** 글상자 층은 HTML이라 SVG 안에 담아 그린다 */
+function loadText(layer: HTMLElement, width: number, height: number): Promise<HTMLImageElement> {
+  const [w, h] = [parseFloat(layer.style.width), parseFloat(layer.style.height)];
+  const boxes = [...layer.querySelectorAll<HTMLElement>('.text-box')]
+    .map((box) => {
+      const content = new XMLSerializer().serializeToString(box.querySelector('.text-content')!);
+      return `<div style="position:absolute;left:${box.style.left};top:${box.style.top};width:${box.style.width};text-align:left">${content}</div>`;
+    })
+    .join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative"><style>${TEXT_CSS}</style>${boxes}</div></foreignObject></svg>`;
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('글을 그림으로 바꾸지 못했습니다.'));
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  });
+}
+
 export async function saveImage(page: HTMLElement, paper: string, name: string, texture?: HTMLCanvasElement) {
   const [width, height] = [page.offsetWidth, page.offsetHeight];
   const canvas = document.createElement('canvas');
@@ -60,6 +79,8 @@ export async function saveImage(page: HTMLElement, paper: string, name: string, 
         context.drawImage(await loadSvg(layer, w * SCALE, h * SCALE), x, y, w, h);
       } else if (layer instanceof HTMLCanvasElement && layer.width && layer.height) {
         context.drawImage(layer, x, y, w, h);
+      } else if (layer.classList.contains('text-layer')) {
+        context.drawImage(await loadText(layer as HTMLElement, w * SCALE, h * SCALE), x, y, w, h);
       }
     }
   }

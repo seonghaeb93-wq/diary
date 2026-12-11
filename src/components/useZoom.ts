@@ -79,7 +79,7 @@ export function useZoom(gestures: Gestures) {
     const down = (event: PointerEvent) => {
       if (event.pointerType !== 'touch' || penRecent()) return;
       // 잠금 밀대를 미는 것은 달 넘기기가 아니다.
-      if ((event.target as Element).closest('.lock-switch')) return;
+      if ((event.target as Element).closest('.lock-switch, .text-box')) return;
       if (!fingers.size) session = { count: 0, travel: 0, mode: 'idle' };
       const at = spot(event);
       fingers.set(event.pointerId, { now: at, origin: at });
@@ -100,13 +100,11 @@ export function useZoom(gestures: Gestures) {
         abort();
         return;
       }
-      if (isGrabbing()) {
-        abort();
-        return;
-      }
       const finger = fingers.get(event.pointerId);
       if (!finger || !start) return;
       finger.now = spot(event);
+      // 쓰거나 옮기는 중에는 화면을 움직이지 않는다. 손가락 위치는 계속 따라가야 두 손가락 확대가 된다.
+      if (isGrabbing()) return;
       const dx = finger.now.x - finger.origin.x;
       const dy = finger.now.y - finger.origin.y;
       session.travel = Math.max(session.travel, Math.hypot(dx, dy));

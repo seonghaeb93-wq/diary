@@ -115,7 +115,7 @@ export function App() {
   // PC: 화살표로 책장 넘기기, Esc로 창 닫기
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || (event.target as HTMLElement).isContentEditable) return;
       if (event.key === 'Escape') {
         setSettingsOpen(false);
         setExpanded(false);
@@ -169,6 +169,8 @@ export function App() {
     canUndo: store.canUndo(visible),
     canRedo: store.canRedo(visible),
     openSettings: () => setSettingsOpen(true),
+    finger: look.finger,
+    toggleFinger: () => prefs.set({ finger: !look.finger }),
   };
 
   const saveCurrent = () => {
@@ -227,7 +229,7 @@ export function App() {
   };
 
   /** 어느 장의 표면에나 같은 것 */
-  const common = { brush, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
+  const common = { brush, finger: look.finger, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
 
   const panel = (className: string, style?: CSSProperties) => {
     const large = className === 'large';

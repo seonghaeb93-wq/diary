@@ -25,6 +25,7 @@ const contains = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.widt
 function center(item: Item): [number, number] {
   if (item.type === 'sticker') return [item.x, item.y];
   if (item.type === 'tape') return [(item.x1 + item.x2) / 2, (item.y1 + item.y2) / 2];
+  if (item.type === 'text') return [item.x, item.y];
   const xs = item.points.map((p) => p[0]);
   const ys = item.points.map((p) => p[1]);
   return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
@@ -54,7 +55,7 @@ export function toSixRows(id: string, items: Item[]): Item[] {
     const scale = day < 0 ? shrink : Math.min(1, to.height / from.height);
     const move = (value: number) => Math.round((to.y + (value - from.y) * scale) * 10) / 10;
 
-    if (item.type === 'sticker') return { ...item, y: move(item.y) };
+    if (item.type === 'sticker' || item.type === 'text') return { ...item, y: move(item.y) };
     if (item.type === 'tape') return { ...item, y1: move(item.y1), y2: move(item.y2) };
     return { ...item, points: item.points.map(([px, py, p]): [number, number, number] => [px, move(py), p]) };
   });

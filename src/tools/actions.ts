@@ -1,4 +1,4 @@
-import { Settings, Redo2, Undo2 } from 'lucide-react';
+import { Pointer, Settings, Redo2, Undo2 } from 'lucide-react';
 import type { ActionTool } from './types';
 
 export const undo: ActionTool = {
@@ -19,6 +19,16 @@ export const redo: ActionTool = {
   group: 'history',
   run: (app) => app.redo(),
   disabled: (app) => !app.canRedo,
+};
+
+export const finger: ActionTool = {
+  kind: 'action',
+  id: 'finger',
+  label: '손가락 필기',
+  icon: Pointer,
+  group: 'write',
+  run: (app) => app.toggleFinger(),
+  active: (app) => app.finger,
 };
 
 export const decorate: ActionTool = {

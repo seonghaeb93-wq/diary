@@ -38,6 +38,8 @@ export interface Prefs {
   paper: 'lined' | 'grid' | 'dot' | 'plain';
   /** 다이어리 모양: 기본, 종이 질감 */
   skin: 'basic' | 'paper';
+  /** 손가락으로도 쓰기. 기본은 끔 */
+  finger: boolean;
   /** 다크 모드. 속지는 그대로 두고 바깥과 창만 어둡게 */
   dark: boolean;
   gutter: boolean;
@@ -92,6 +94,7 @@ function isItem(value: unknown): value is Item {
     const caps = [item.cap1, item.cap2].every((cap) => cap === undefined || isCap(cap));
     return caps && isName(item.pattern) && numbers(item.x1, item.y1, item.x2, item.y2, item.width);
   }
+  if (item.type === 'text') return typeof item.html === 'string' && item.html.length < 50_000 && numbers(item.x, item.y, item.w);
   if (item.type === 'sticker') return isName(item.art) && numbers(item.x, item.y, item.size, item.rotation);
   return (
     item.type === 'stroke' &&
@@ -148,6 +151,7 @@ export function cleanPrefs(value: unknown): Prefs {
     paper: ['lined', 'grid', 'dot', 'plain'].includes(p.paper!) ? p.paper! : 'lined',
     skin: p.skin === 'paper' ? 'paper' : 'basic',
     dark: p.dark === true,
+    finger: p.finger === true,
     gutter: p.gutter !== false,
     lunar: p.lunar === true,
     cover: isName(p.cover) ? p.cover : 'sky',
