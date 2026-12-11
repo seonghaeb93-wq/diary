@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { backupAge, parseBackup, makeBackup } from '../store/backupFormat';
 import { lunarLabel, lunarOf } from '../calendar/lunar';
 import { ALL_PAGES, ART } from './catalog';
+import { cleanPrefs } from '../store/backupFormat';
 import { CAPS, tapePath } from './caps';
+import { backgroundMask, findPieces } from './cutout';
 import { handles, inside, reorder } from './geometry';
 
 describe('스티커 목록', () => {
@@ -112,5 +114,43 @@ describe('백업의 끝 모양', () => {
     const tape = { type: 'tape' as const, id: 't', pattern: 'sky', x1: 0, y1: 0, x2: 9, y2: 0, width: 34, cap1: 'evil' as never };
     const text = JSON.stringify(makeBackup([{ id: 'month:2027-01', items: [tape], updatedAt: 0 }], [], new Date(0)));
     expect(() => parseBackup(text)).toThrow();
+  });
+});
+
+describe('누끼', () => {
+  // 흰 바탕에 빨간 네모 둘
+  const sheet = (alpha: number) => {
+    const data = new Uint8ClampedArray(200 * 100 * 4);
+    for (let y = 0; y < 100; y++) {
+      for (let x = 0; x < 200; x++) {
+        const red = y >= 20 && y < 60 && ((x >= 20 && x < 60) || (x >= 120 && x < 170));
+        data.set(red ? [220, 30, 40, 255] : [255, 255, 255, alpha], (y * 200 + x) * 4);
+      }
+    }
+    return data;
+  };
+
+  it.each([255, 0])('배경(불투명도 %i)을 지우고 그림마다 나눈다', (alpha) => {
+    const pieces = findPieces(backgroundMask(sheet(alpha), 200, 100, 20), 200, 100);
+    expect(pieces.map((p) => [p.x, p.y, p.width, p.height])).toEqual([
+      [20, 20, 40, 40],
+      [120, 20, 50, 40],
+    ]);
+    expect(pieces[0].alpha.every((a) => a === 1)).toBe(true);
+  });
+
+  it('그림 안의 흰 곳은 남긴다', () => {
+    const data = sheet(255);
+    for (let y = 35; y < 45; y++) for (let x = 35; x < 45; x++) data.set([255, 255, 255, 255], (y * 200 + x) * 4);
+    expect(findPieces(backgroundMask(data, 200, 100, 20), 200, 100)[0].alpha.every((a) => a === 1)).toBe(true);
+  });
+});
+
+describe('스티커북 장 구성이 바뀌어도 인덱스는 같은 그림을 가리킨다', () => {
+  const mark = { color: '#ff8fa8', side: 'right', at: 0 };
+  it('예전 설정만 한 번 옮긴다', () => {
+    const next = cleanPrefs({ bookmarks: { 4: mark, 18: mark, 19: mark } });
+    expect(Object.keys(next.bookmarks)).toEqual(['1', '6', '7']);
+    expect(cleanPrefs(next).bookmarks).toEqual(next.bookmarks);
   });
 });

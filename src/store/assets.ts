@@ -75,6 +75,26 @@ export const assets = {
     return asset.id;
   },
 
+  /** 누끼 딴 스티커들을 이름 붙인 장에 넣는다. */
+  async addPieces(pieces: string[], page: string) {
+    if (!pieces.every(isImageData)) throw new Error('이 이미지는 읽을 수 없어요.');
+    const db = await database;
+    const stamp = Date.now().toString(36);
+    // 한 거래로 넣어, 중간에 실패하면 아무것도 남지 않게 한다. 번호는 넣은 순서를 지킨다.
+    const added = pieces.map((data, i): Asset => ({ id: `sticker-${stamp}-${String(i).padStart(3, '0')}`, kind: 'sticker', data, page }));
+    const transaction = db.transaction('assets', 'readwrite');
+    await Promise.all([...added.map((asset) => transaction.store.put(asset)), transaction.done]);
+    added.forEach((asset) => cache.set(asset.id, asset));
+    emit();
+  },
+
+  /** 내가 만든 장 이름. 처음 만든 순서 */
+  pages(): string[] {
+    const sorted = [...cache.values()].filter((asset) => asset.kind === 'sticker' && asset.page).sort((a, b) => a.id.localeCompare(b.id));
+    const shown = new Set(sorted.filter((asset) => !asset.hidden).map((asset) => asset.page));
+    return [...new Set(sorted.map((asset) => asset.page!))].filter((page) => shown.has(page));
+  },
+
   /** 목록에서만 뺀다. 데이터는 남겨 붙여 둔 곳이 비지 않게 한다. */
   async hide(id: string) {
     const asset = cache.get(id);

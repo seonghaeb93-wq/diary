@@ -15,6 +15,8 @@ export interface Asset {
   data: string;
   /** 목록에서 뺀 것. 이미 붙인 곳에는 계속 보인다. */
   hidden?: boolean;
+  /** 내가 만든 스티커 장의 이름 */
+  page?: string;
 }
 
 export interface Bookmark {
@@ -41,6 +43,8 @@ export interface Prefs {
   binderCover: string;
   /** 스티커 다이어리의 장 번호 → 인덱스 */
   bookmarks: Record<string, Bookmark>;
+  /** 스티커 다이어리의 장 구성. 2: 한 장에 세 묶음 */
+  layout: 2;
   /** 도구함 위치(화면 비율). 없으면 기본 자리 */
   rack: Spot | null;
   /** 걸이 맨 위에 고정한 테이프 */
@@ -63,6 +67,7 @@ export const isColor = (value: unknown): value is string => typeof value === 'st
 export const isImageData = (value: unknown): value is string =>
   typeof value === 'string' && value.length < 4_000_000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value);
 
+const isPageName = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 20;
 const isName = (value: unknown): value is string => typeof value === 'string' && /^[\w:.-]{1,80}$/.test(value);
 const numbers = (...values: unknown[]) => values.every(Number.isFinite);
 
@@ -97,7 +102,9 @@ export function cleanPrefs(value: unknown): Prefs {
   const bookmarks: Prefs['bookmarks'] = {};
   for (const [page, mark] of Object.entries(p.bookmarks ?? {})) {
     if (/^\d{1,2}$/.test(page) && isColor(mark?.color) && ['top', 'right', 'bottom'].includes(mark.side) && Number.isFinite(mark.at)) {
-      bookmarks[page] = { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
+      // 전에는 묶음마다 한 장이었다(0~17, 내 이미지 18, 표지 19). 같은 그림이 있는 새 장으로 옮긴다.
+      const now = p.layout === 2 ? page : String(Number(page) < 18 ? Math.floor(Number(page) / 3) : Number(page) - 12);
+      bookmarks[now] ??= { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
     }
   }
   return {
@@ -109,6 +116,7 @@ export function cleanPrefs(value: unknown): Prefs {
     cover: isName(p.cover) ? p.cover : 'sky',
     binderCover: isName(p.binderCover) ? p.binderCover : 'gingham',
     bookmarks,
+    layout: 2,
     rack: spot(p.rack),
     favorites: Array.isArray(p.favorites) ? p.favorites.filter(isName).slice(0, 100) : [],
     binder: spot(p.binder),
@@ -140,7 +148,7 @@ export function parseBackup(text: string): Backup {
   }
   const colors = Array.isArray(data.customColors) ? data.customColors : [];
   const assets = (Array.isArray(data.assets) ? data.assets : []).filter(
-    (a) => isName(a?.id) && ['sticker', 'cover', 'tape'].includes(a.kind) && isImageData(a.data),
+    (a) => isName(a?.id) && ['sticker', 'cover', 'tape'].includes(a.kind) && isImageData(a.data) && (a.page === undefined || isPageName(a.page)),
   );
   // 전 버전의 백업은 5줄 달력에 쓴 것이라 새 칸 자리로 옮긴다.
   const surfaces = data.version < 3 ? data.surfaces.map((s) => ({ ...s, items: toSixRows(s.id, s.items) })) : data.surfaces;
