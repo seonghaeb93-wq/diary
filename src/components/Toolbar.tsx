@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import type { Grain } from '../ink/grain';
 import { tools } from '../tools';
+import { ColorPicker } from './ColorPicker';
 import type { AppActions, PointerTool } from '../tools/types';
 
 interface Props {
@@ -58,6 +59,7 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
           <span className="dot" style={{ width: 18, height: 18, background: option }} />
         </button>
       ))}
+      {palette.length > 0 && <ColorPicker color={color} custom={!palette.includes(color)} onColor={onColor} />}
     </div>
   );
 }

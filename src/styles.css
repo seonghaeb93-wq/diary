@@ -22,13 +22,14 @@ main {
 
 header {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
 .toolbar,
 nav {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -210,4 +211,178 @@ button.chip {
   color: #fff;
   border-radius: 8px;
   pointer-events: none;
+}
+
+.month-picker {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.month-picker .current {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.month-picker nav {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 11;
+  max-width: calc(100vw - 16px);
+  box-shadow: 0 4px 18px #0003;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+
+.picker {
+  position: fixed;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 220px;
+  padding: 14px 20px;
+  overflow-y: auto;
+  background: var(--paper);
+  border-radius: 16px;
+  box-shadow: 0 6px 28px #0004;
+}
+
+.picker > * {
+  flex-shrink: 0;
+}
+
+.rainbow {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: conic-gradient(from 90deg, red, yellow, lime, cyan, blue, magenta, red);
+}
+
+.rainbow span {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+.wheel {
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.wheel canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.knob {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 4px #0009;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.picker input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  border-radius: 7px;
+}
+
+.picker input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #888;
+  box-shadow: 0 0 4px #0009;
+}
+
+.slots {
+  display: flex;
+  gap: 10px;
+}
+
+.slots button {
+  border: 1px solid #0002;
+  border-radius: 50%;
+}
+
+.slots button[aria-pressed='true'] {
+  outline: 2px solid #555;
+  outline-offset: 2px;
+}
+
+.hint {
+  font-size: 11px;
+  color: #888;
+}
+
+.picker .wide {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  background: #0000000d;
+  font-size: 14px;
+}
+
+.code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 13px;
+}
+
+.code input {
+  width: 100px;
+  padding: 6px 8px;
+  border: 1px solid #0003;
+  border-radius: 8px;
+  font: 14px ui-monospace, monospace;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.picking {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.picking p {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  white-space: nowrap;
+  background: #000c;
+  color: #fff;
+  border-radius: 999px;
+  font-size: 14px;
 }

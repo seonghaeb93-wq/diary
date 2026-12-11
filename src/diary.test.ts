@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hexToHsv, hsvToHex, parseHex } from './ink/color';
 import { hasBarrel, hoverBarrel } from './ink/input';
 import { HOME, MAX_SCALE, clampView, zoomAt } from './ink/view';
 import { calendarCells, miniCells, CALENDAR } from './calendar/grid';
@@ -105,5 +106,20 @@ describe('확대', () => {
   it('손가락 아래 지점이 그대로 있다', () => {
     const at = { x: 100, y: 40 };
     expect(zoomAt(HOME, 2, at, at)).toEqual({ scale: 2, x: -100, y: -40 });
+  });
+});
+
+describe('색 코드', () => {
+  it('여러 형태를 받아들이고 잘못된 값은 거른다', () => {
+    expect(parseHex(' #ABC ')).toBe('#aabbcc');
+    expect(parseHex('1f5fbf')).toBe('#1f5fbf');
+    expect(parseHex('#12345')).toBeNull();
+    expect(parseHex('파랑')).toBeNull();
+  });
+
+  it('색상환 값으로 바꿨다가 되돌려도 같다', () => {
+    for (const hex of ['#000000', '#ffffff', '#2b2b2b', '#1f5fbf', '#d63c3c', '#ffd84d', '#8a4fbf']) {
+      expect(hsvToHex(hexToHsv(hex))).toBe(hex);
+    }
   });
 });

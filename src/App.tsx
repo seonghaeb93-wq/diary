@@ -4,6 +4,7 @@ import { config } from '../diary.config';
 import { PAGE, PANEL, calendarCells, cellAt, miniCells, monthKey } from './calendar/grid';
 import { InkSurface, type Brush } from './components/InkSurface';
 import { MonthBackground } from './components/MonthBackground';
+import { MonthPicker } from './components/MonthPicker';
 import { PanelBackground } from './components/PanelBackground';
 import { PenDebug } from './components/PenDebug';
 import { Toolbar } from './components/Toolbar';
@@ -126,13 +127,7 @@ export function App() {
     <main style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
       <header>
         {toolbar}
-        <nav aria-label="월 선택">
-          {Array.from({ length: 12 }, (_, i) => (
-            <a key={i} href={`#${monthKey(config.year, i + 1)}`} aria-current={month === i + 1 ? 'page' : undefined}>
-              {i + 1}월
-            </a>
-          ))}
-        </nav>
+        <MonthPicker year={config.year} month={month} />
       </header>
 
       {store.error() && <p role="alert">{store.error()}</p>}
