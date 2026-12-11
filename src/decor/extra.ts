@@ -421,7 +421,7 @@ export const EXTRA: Record<string, Art[]> = {
   음식: food,
   '꽃과 풀': greens,
   꾸밈: decos,
-  메모: tags,
+  상태: tags,
   동물: critters,
   일상: daily,
   메모지: [...memos, ...shapedMemos],

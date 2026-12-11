@@ -152,7 +152,7 @@ export const PAGE_NO: Record<string, number> = Object.fromEntries([...sources.ma
 
 /** 사용자가 다이어리에서 놓아 본 순서를 기본으로 한다 */
 const ARRANGED: Record<string, string> = {
-  메모: 'todo memo dday good birthday pay n-work n-off n-rest n-date n-meet n-exam n-due n-hospital n-gym n-trip n-anniv n-party n-delivery n-study n-plan n-check n-love done important',
+  상태: 'todo memo dday good birthday pay n-work n-off n-rest n-date n-meet n-exam n-due n-hospital n-gym n-trip n-anniv n-party n-delivery n-study n-plan n-check n-love done important',
   '클립·리본':
     'c-safety c-clip k2-safety c-wax c-wax2 k2-clip-p k2-clip-g k2-clip-y j-paperclip k2-pin-r k2-btn-r c-button k2-btn-y k2-btn-b k2-pin-b k2-bind-p k2-bind-b k2-bind-k c-bulldog k2-twine k2-bow-g k2-bow-y k2-bow-k k2-bow-i c-bow',
   메모지:

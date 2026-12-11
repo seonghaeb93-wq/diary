@@ -135,7 +135,7 @@ export const ART_PAGES: ArtPage[] = [
     ],
   },
   {
-    title: '메모',
+    title: '상태',
     arts: [
       a('todo', 'TO DO', label('TO DO', '#7ec8ff')),
       a('memo', 'MEMO', label('MEMO', '#ffab91')),
