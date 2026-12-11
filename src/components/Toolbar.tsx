@@ -3,6 +3,7 @@ import { tools } from '../tools';
 import { levelOf, sizeAt } from '../tools/sizes';
 import type { AppActions, PointerTool } from '../tools/types';
 import { ColorPicker } from './ColorPicker';
+import { Palette } from './Palette';
 
 interface Props {
   app: AppActions;
@@ -101,11 +102,7 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
           </>
         )}
         {palette.length > 0 && <span className="divider" />}
-        {palette.map((option) => (
-          <button key={option} aria-label={`색 ${option}`} aria-pressed={option === color} onClick={() => onColor(option)}>
-            <span className="dot" style={{ width: 18, height: 18, background: option }} />
-          </button>
-        ))}
+        {palette.length > 0 && <Palette palette={palette} color={color} onColor={onColor} />}
         {palette.length > 0 && <ColorPicker color={color} custom={!palette.includes(color)} onColor={onColor} />}
       </div>
 

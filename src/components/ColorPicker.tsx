@@ -2,9 +2,8 @@ import { Pipette, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { hexToHsv, hsvToHex, parseHex, type Hsv } from '../ink/color';
 import { colorAt } from '../ink/eyedropper';
+import { penColors } from '../store/penColors';
 
-const STORAGE = 'diary.customColors';
-const SLOTS = 4;
 const SIZE = 180;
 
 /** 저장한 색 칸을 어디에 둘지. 주지 않으면 펜 색 칸 */
@@ -12,29 +11,6 @@ export interface Slots {
   load(): (string | null)[];
   save(next: (string | null)[]): void;
 }
-
-function loadSlots(): (string | null)[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE) ?? '[]');
-    if (Array.isArray(saved)) {
-      return Array.from({ length: SLOTS }, (_, i) => (typeof saved[i] === 'string' ? parseHex(saved[i]) : null));
-    }
-  } catch (cause) {
-    console.error('저장한 색을 읽지 못했습니다.', cause);
-  }
-  return Array(SLOTS).fill(null);
-}
-
-const penSlots: Slots = {
-  load: loadSlots,
-  save(next) {
-    try {
-      localStorage.setItem(STORAGE, JSON.stringify(next));
-    } catch (cause) {
-      console.error('색을 저장하지 못했습니다.', cause);
-    }
-  },
-};
 
 function Wheel({ hsv, onChange }: { hsv: Hsv; onChange(next: Hsv): void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -186,7 +162,7 @@ function Panel({ color, onColor, onPick, kept }: { color: string; onColor(color:
 }
 
 /** 색 목록 맨 오른쪽의 버튼과, 누르면 열리는 색 선택창 */
-export function ColorPicker({ color, custom, onColor, kept = penSlots }: { color: string; custom: boolean; onColor(color: string): void; kept?: Slots }) {
+export function ColorPicker({ color, custom, onColor, kept = penColors }: { color: string; custom: boolean; onColor(color: string): void; kept?: Slots }) {
   const [state, setState] = useState<'closed' | 'open' | 'picking'>('closed');
   const [at, setAt] = useState({ top: 0, left: 0 });
   const trigger = useRef<HTMLButtonElement>(null);
