@@ -2,7 +2,7 @@
 import { Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { backgroundMask, findPieces, MAX_PIECES } from '../decor/cutout';
+import { cutSheet, MAX_PIECES } from '../decor/cutout';
 
 /** 누끼를 딸 때의 사진 크기 한도와 만든 스티커의 크기 한도(px) */
 const WORK_SIDE = 1600;
@@ -36,7 +36,7 @@ async function open(file: File): Promise<HTMLCanvasElement> {
 function cutAuto(source: HTMLCanvasElement, tolerance: number): HTMLCanvasElement[] {
   const { width, height } = source;
   const image = source.getContext('2d')!.getImageData(0, 0, width, height);
-  return findPieces(backgroundMask(image.data, width, height, tolerance), width, height).map((piece) => {
+  return cutSheet(image.data, width, height, tolerance).slice(0, MAX_PIECES).map((piece) => {
     const canvas = canvasOf(piece.width, piece.height);
     const context = canvas.getContext('2d')!;
     const out = context.createImageData(piece.width, piece.height);

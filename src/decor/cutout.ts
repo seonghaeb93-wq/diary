@@ -10,7 +10,7 @@ export interface Piece {
 }
 
 /** 한 번에 만드는 스티커 수의 한도 */
-export const MAX_PIECES = 60;
+export const MAX_PIECES = 120;
 
 /**
  * 배경인 화소를 1로. 이미 투명한 그림은 투명한 곳이 배경이고,
@@ -81,7 +81,7 @@ export function findPieces(background: Uint8Array, width: number, height: number
   const total = width * height;
   const solid = new Uint8Array(total);
   for (let i = 0; i < total; i++) solid[i] = background[i] ? 0 : 1;
-  const grown = grow(solid, width, height, Math.round(Math.max(width, height) * 0.004));
+  const grown = grow(solid, width, height, Math.round(Math.max(width, height) * 0.0018));
 
   const label = new Int32Array(total);
   const stack = new Int32Array(total);
@@ -137,5 +137,26 @@ export function findPieces(background: Uint8Array, width: number, height: number
       }
     }
     return { x: box.left, y: box.top, width: w, height: h, alpha };
+  });
+}
+
+/**
+ * 스티커를 모아 둔 장처럼, 바깥 테두리 안에 다시 바탕 종이가 있으면
+ * 거의 전체를 차지하는 덩어리가 나온다. 그 안쪽 색을 배경으로 삼아 한 번 더 나눈다.
+ */
+export function cutSheet(data: Uint8ClampedArray, width: number, height: number, tolerance: number, depth = 2): Piece[] {
+  const pieces = findPieces(backgroundMask(data, width, height, tolerance), width, height);
+  if (!depth) return pieces;
+  return pieces.flatMap((piece) => {
+    if (piece.width * piece.height < width * height * 0.5) return [piece];
+    const inner = new Uint8ClampedArray(piece.width * piece.height * 4);
+    for (let y = 0; y < piece.height; y++) {
+      const from = ((piece.y + y) * width + piece.x) * 4;
+      inner.set(data.subarray(from, from + piece.width * 4), y * piece.width * 4);
+    }
+    // 덩어리 바깥의 모서리는 안쪽 바탕과 같게 보이도록 투명 대신 그대로 둔다.
+    const parts = cutSheet(inner, piece.width, piece.height, tolerance, depth - 1);
+    // 서너 개도 안 나오면 원래 하나의 그림이다.
+    return parts.length < 4 ? [piece] : parts.map((part) => ({ ...part, x: part.x + piece.x, y: part.y + piece.y }));
   });
 }
