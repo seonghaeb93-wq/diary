@@ -20,7 +20,6 @@ import { useZoom } from './components/useZoom';
 import { YearBackground } from './components/YearBackground';
 import { holidaysFor } from './holidays';
 import { assets } from './store/assets';
-import { backupReminder, chooseBackup, exportBackup } from './store/backup';
 import { install } from './store/install';
 import { prefs } from './store/prefs';
 import { store } from './store/surfaces';
@@ -54,7 +53,6 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tool, setTool] = useState<PointerTool>(pencil);
   const [settings, setSettings] = useState(toolDefaults);
-  const [mouseWrites, setMouseWrites] = useState(false);
   /** 꾸미기를 고르기 전에 쓰던 도구. 붙이고 나면 돌아간다. */
   const lastWritingTool = useRef<PointerTool>(pencil);
   /** 사진 고르기 창이 닫힐 때까지 입력 요소를 붙잡아 둔다 */
@@ -71,12 +69,6 @@ export function App() {
   const look = useSyncExternalStore(prefs.subscribe, prefs.get);
   const theme = themeFor(look.theme);
   useEffect(() => store.loadAll(), []);
-  useEffect(() => {
-    backupReminder().then(
-      (message) => message && setNotice(message),
-      (cause) => console.warn('백업 시기를 확인하지 못했습니다.', cause),
-    );
-  }, []);
 
   const zoom = useZoom({
     canNext: leaf < LAST_LEAF,
@@ -150,7 +142,6 @@ export function App() {
     ...settings[tool.id],
     eraserSize: settings[eraser.id].size,
     eraserVariant: settings[eraser.id].variant,
-    mouseWrites,
   };
 
   const set = (change: Partial<{ color: string; size: number; variant: string }>) =>
@@ -170,17 +161,8 @@ export function App() {
     redo: () => store.redo(visible),
     canUndo: store.canUndo(visible),
     canRedo: store.canRedo(visible),
-    mouseWrites,
-    toggleMouseWrites: () => setMouseWrites((on) => !on),
     canInstall,
     install: install.run,
-    exportBackup: () => {
-      exportBackup().then(setNotice, (cause) => {
-        console.error('백업을 만들지 못했습니다.', cause);
-        setNotice('백업을 만들지 못했습니다.');
-      });
-    },
-    importBackup: () => chooseBackup(setNotice),
     openSettings: () => setSettingsOpen(true),
   };
 
@@ -336,10 +318,6 @@ export function App() {
                 onTap={(x, y) => {
                   const cell = cellAt(cells, x, y);
                   if (cell) select(cell.date);
-                }}
-                isTapZone={(x, y) => {
-                  const cell = cellAt(cells, x, y);
-                  return !!cell && y - cell.rect.y < 28 && x - cell.rect.x < 46;
                 }}
                 {...common}
               >

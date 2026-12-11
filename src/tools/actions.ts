@@ -1,4 +1,4 @@
-import { Download, FileDown, FileUp, Mouse, Palette, Redo2, Undo2 } from 'lucide-react';
+import { Download, Palette, Redo2, Undo2 } from 'lucide-react';
 import type { ActionTool } from './types';
 
 export const undo: ActionTool = {
@@ -19,34 +19,6 @@ export const redo: ActionTool = {
   group: 'history',
   run: (app) => app.redo(),
   disabled: (app) => !app.canRedo,
-};
-
-export const mouseWrite: ActionTool = {
-  kind: 'action',
-  id: 'mouse-write',
-  label: '마우스로 쓰기',
-  icon: Mouse,
-  group: 'settings',
-  run: (app) => app.toggleMouseWrites(),
-  active: (app) => app.mouseWrites,
-};
-
-export const backupSave: ActionTool = {
-  kind: 'action',
-  id: 'backup-save',
-  label: '백업 내보내기',
-  icon: FileDown,
-  group: 'file',
-  run: (app) => app.exportBackup(),
-};
-
-export const backupLoad: ActionTool = {
-  kind: 'action',
-  id: 'backup-load',
-  label: '백업 가져오기',
-  icon: FileUp,
-  group: 'file',
-  run: (app) => app.importBackup(),
 };
 
 export const decorate: ActionTool = {

@@ -125,12 +125,8 @@ export interface AppActions {
   redo(): void;
   canUndo: boolean;
   canRedo: boolean;
-  mouseWrites: boolean;
-  toggleMouseWrites(): void;
   canInstall: boolean;
   install(): void;
-  exportBackup(): void;
-  importBackup(): void;
   openSettings(): void;
 }
 

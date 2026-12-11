@@ -19,7 +19,6 @@ export interface Brush {
   variant?: string;
   eraserSize: number;
   eraserVariant?: string;
-  mouseWrites: boolean;
 }
 
 interface Props {
@@ -37,8 +36,6 @@ interface Props {
   onUndo(): void;
   /** 손가락(또는 마우스 클릭)으로 누른 위치 */
   onTap?(x: number, y: number): void;
-  /** 마우스로 쓰는 중에도 클릭을 선택으로 처리할 곳(날짜 숫자) */
-  isTapZone?(x: number, y: number): boolean;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
@@ -69,7 +66,7 @@ interface Writing {
   rest: { x: number; y: number; time: number; timer: number };
 }
 
-export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo, onPlaced, onTap, isTapZone, className, style, children }: Props) {
+export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo, onPlaced, onTap, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
@@ -363,9 +360,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     const palm = pointerType === 'touch' && penRecent();
     const placing = !!brush.tool.anyPointer && !palm && (pointerType !== 'mouse' || event.button === 0);
     const writes =
-      placing ||
-      (pointerType === 'pen' && !brush.tool.anyPointer) ||
-      (pointerType === 'mouse' && brush.mouseWrites && event.button === 0 && !isTapZone?.(point[0], point[1]));
+      placing || (pointerType === 'pen' && !brush.tool.anyPointer);
 
     // 두 번째 손가락이 닿으면 두 손가락 확대다. 하던 붙이기·옮기기는 없던 일로 한다.
     if (pointerType === 'touch' && !palm) {
