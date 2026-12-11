@@ -56,6 +56,8 @@ export type DecorItem = TapeItem | StickerItem;
 /** 글상자. html은 서식 있는 글(text/html.ts의 규칙) */
 export interface TextItem {
   type: 'text';
+  /** 줄 간격. 없으면 기본 */
+  line?: number;
   id: string;
   x: number;
   y: number;

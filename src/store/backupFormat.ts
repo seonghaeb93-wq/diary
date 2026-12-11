@@ -96,7 +96,7 @@ function isItem(value: unknown): value is Item {
     const caps = [item.cap1, item.cap2].every((cap) => cap === undefined || isCap(cap));
     return caps && isName(item.pattern) && numbers(item.x1, item.y1, item.x2, item.y2, item.width);
   }
-  if (item.type === 'text') return typeof item.html === 'string' && item.html.length < 50_000 && numbers(item.x, item.y, item.w);
+  if (item.type === 'text') return typeof item.html === 'string' && item.html.length < 50_000 && numbers(item.x, item.y, item.w) && (item.line === undefined || (numbers(item.line) && Number(item.line) >= 1 && Number(item.line) <= 4));
   if (item.type === 'sticker') return isName(item.art) && numbers(item.x, item.y, item.size, item.rotation);
   return (
     item.type === 'stroke' &&

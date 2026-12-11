@@ -41,7 +41,7 @@ export function TextLayer({ items, editable, scale, width, height, pad, onChange
   const save = (box: TextItem) =>
     onChange((current) => {
       const old = current.find((item) => item.id === box.id);
-      if (old?.type === 'text' && old.html === box.html && old.x === box.x && old.y === box.y && old.w === box.w) return current;
+      if (old?.type === 'text' && old.html === box.html && old.x === box.x && old.y === box.y && old.w === box.w && old.line === box.line) return current;
       return old ? current.map((item) => (item.id === box.id ? box : item)) : [...current, box];
     });
   const remove = (id: string) => {
@@ -64,6 +64,16 @@ export function TextLayer({ items, editable, scale, width, height, pad, onChange
   function focus(id: string) {
     const content = layer.current!.querySelector<HTMLElement>(`[data-box="${id}"] .text-content`);
     if (content && document.activeElement !== content) content.focus();
+  }
+
+  /** 쓰는 상자의 줄 간격을 바꾼다 */
+  function setLine(line: number) {
+    const box = boxes.find((item) => item.id === active);
+    const content = layer.current!.querySelector(`[data-box="${active}"] .text-content`);
+    if (!box || !content) return;
+    const next = { ...box, line, html: sanitize(content.innerHTML) };
+    if (fresh?.id === box.id) setFresh(next);
+    if (!isBlank(next.html)) save(next);
   }
 
   const point = (event: { clientX: number; clientY: number }) => {
@@ -133,7 +143,7 @@ export function TextLayer({ items, editable, scale, width, height, pad, onChange
           onRemove={() => remove(box.id)}
         />
       ))}
-      {editable && active && <TextBar onNewBox={() => add(width / 2 - WIDTH / 2, height / 3)} />}
+      {editable && active && <TextBar line={boxes.find((box) => box.id === active)?.line} onLine={setLine} onNewBox={() => add(width / 2 - WIDTH / 2, height / 3)} />}
     </div>
   );
 }
@@ -213,6 +223,7 @@ function TextBox({ box, pad, editable, active, point, onFocus, onSave, onLeave, 
       <div
         ref={content}
         className="text-content"
+        style={{ lineHeight: box.line }}
         contentEditable={editable}
         suppressContentEditableWarning
         onFocus={onFocus}

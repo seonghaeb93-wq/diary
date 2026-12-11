@@ -2131,8 +2131,9 @@ html.dark .settings .shut {
   text-align: left;
 }
 
+/* 다 쓴 글에는 테두리를 그리지 않는다. 쓰는 중인 상자만 보인다. */
 .editable .text-box {
-  border: calc(1px * var(--k)) dashed #0003;
+  border: calc(1px * var(--k)) dashed transparent;
 }
 
 .editable .text-box.active {
@@ -2202,6 +2203,29 @@ html.dark .settings .shut {
   color: #333;
   border-radius: 12px;
   box-shadow: 0 4px 12px #0003;
+}
+
+/* 지금 쓰고 있는 서식 */
+.text-row button[aria-pressed='true'] {
+  background: #3b82f6;
+  color: #fff;
+  border-radius: 8px;
+}
+
+.text-row button[aria-pressed='true'] .chip-dot {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.text-now {
+  display: grid;
+  justify-items: center;
+}
+
+.text-now i {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #0002;
 }
 
 .text-row button {
