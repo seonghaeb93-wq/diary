@@ -57,6 +57,9 @@ export const finishFlip = () => finishRunning?.();
 /** direction 1 = 다음 장(오른쪽 장이 왼쪽으로), -1 = 이전 장 */
 export function flip(old: HTMLElement, page: HTMLElement, direction: number) {
   finishFlip();
+  // 책을 덮거나 펼칠 때는 앞표지 한 장을 넘긴다.
+  if (old.classList.contains('closed')) return flipCover(old, clonePage(page), old, page, true);
+  if (page.classList.contains('closed')) return flipCover(clonePage(page), old, old, page, false);
   const stage = page.parentElement!;
   const [left, top, width, height] = [page.offsetLeft, page.offsetTop, page.offsetWidth, page.offsetHeight];
   const half = width / 2;
@@ -96,6 +99,68 @@ export function flip(old: HTMLElement, page: HTMLElement, direction: number) {
     finishRunning = null;
     turn.cancel();
     [...under, leaf].forEach((element) => element.remove());
+    page.style.visibility = '';
+  };
+  finishRunning = finish;
+  turn.onfinish = finish;
+}
+
+/** 책 둘레에 비어져 나온 표지와 종이까지 담는 여유(px) */
+const PAD = 32;
+
+/**
+ * 덮은 책(closed)과 펼친 책(opened) 사이를 잇는다. 앞표지가 책등을 축으로 넘어가고
+ * 그 뒷면이 펼친 책의 왼쪽 장이 되면서, 가운데 놓였던 책이 제자리로 옮겨 간다.
+ */
+function flipCover(closed: HTMLElement, opened: HTMLElement, old: HTMLElement, page: HTMLElement, opening: boolean) {
+  const stage = page.parentElement!;
+  const [left, top, width, height] = [page.offsetLeft, page.offsetTop, page.offsetWidth, page.offsetHeight];
+  const half = width / 2;
+  const front = closed.cloneNode(true) as HTMLElement;
+  // 들리는 것은 앞표지뿐이다. 뒤표지와 종이는 오른쪽에 남는다.
+  front.querySelectorAll('.closed-book, .month-tabs').forEach((element) => element.remove());
+  opened.querySelectorAll('.month-tabs').forEach((element) => element.remove());
+
+  /** 장의 복사본에서 x부터 width만큼만 보이는 조각. 위아래로는 PAD만큼 더 보인다. */
+  const piece = (source: HTMLElement, x: number, shown: number) => {
+    const frame = document.createElement('div');
+    frame.className = 'flip-half';
+    const copy = clonePage(source);
+    copy.style.translate = 'none';
+    frame.appendChild(place(copy, -x, PAD, width, height));
+    return place(frame, 0, -PAD, shown, height + PAD * 2);
+  };
+
+  const wrapper = place(document.createElement('div'), left, top, width, height);
+  wrapper.className = 'flip-cover';
+  const under = piece(opened, half, half + PAD);
+  under.style.left = `${half}px`;
+  const leaf = place(document.createElement('div'), half, 0, half, height);
+  leaf.className = 'flip-leaf';
+  leaf.style.transformOrigin = 'left center';
+  const face = piece(front, half, half);
+  face.classList.add('flip-face');
+  // 뒷면은 제자리에서 뒤집혀 있으므로, 왼쪽 여유만큼 밖에서 시작해야 넘긴 뒤 왼쪽 장과 맞는다.
+  const back = piece(opened, -PAD, half + PAD);
+  back.classList.add('flip-face', 'back');
+  leaf.append(face, back);
+  wrapper.append(under, leaf);
+
+  page.classList.add('covering');
+  page.style.visibility = 'hidden';
+  stage.append(wrapper);
+  old.remove();
+
+  const options: KeyframeAnimationOptions = { ...TIMING, duration: 900, direction: opening ? 'normal' : 'reverse' };
+  // 왼쪽으로 넘어갈수록 뒷면의 여유만큼 바깥으로 나가므로 축을 그대로 둔다.
+  const turn = leaf.animate([{ transform: 'perspective(2400px) rotateY(0deg)' }, { transform: 'perspective(2400px) rotateY(-180deg)' }], options);
+  const slide = wrapper.animate([{ transform: `translateX(${-width / 4}px)` }, { transform: 'translateX(0)' }], options);
+  const finish = () => {
+    finishRunning = null;
+    turn.cancel();
+    slide.cancel();
+    wrapper.remove();
+    page.classList.remove('covering');
     page.style.visibility = '';
   };
   finishRunning = finish;

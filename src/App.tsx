@@ -351,7 +351,7 @@ export function App() {
           {look.gutter && leaf > 0 && <div className="gutter" />}
 
           {/* 책 옆의 월 인덱스 */}
-          <nav className="month-tabs" aria-label="월 인덱스" style={{ marginLeft: (leaf < LAST_LEAF ? (LAST_LEAF - leaf) * 1.2 : 0) + (leaf === 0 ? 4 : 7) }}>
+          <nav className="month-tabs" aria-label="월 인덱스" style={{ marginLeft: (leaf < LAST_LEAF ? (LAST_LEAF - leaf) * 1.2 : 0) + (leaf === 0 ? 13 : 7) }}>
             {/* 0번은 맨 앞의 연간 달력 */}
             <a href={leafHash(config.year, 1)} aria-label="연간 달력" aria-current={leaf === 1 ? 'page' : undefined}>
               0
