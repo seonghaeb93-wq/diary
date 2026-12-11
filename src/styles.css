@@ -415,9 +415,7 @@ main > header {
 
 .surface.large {
   /* 35:38 = 패널 비율 */
-  width: min(88vw, calc((100dvh - 190px) * 350 / 380));
   height: auto;
-  aspect-ratio: 350 / 380;
 }
 
 button.chip {
@@ -717,6 +715,8 @@ html.dark .notice {
 .page.closed {
   background: none;
   box-shadow: none;
+  /* 덮은 책은 화면 가운데에 놓인다. 오른쪽 장 자리를 왼쪽으로 당긴다. */
+  translate: -25% 0;
 }
 
 .surface.front-cover {
@@ -762,11 +762,6 @@ html.dark .notice {
   inset: 0;
   z-index: -2;
   border-radius: 12px;
-}
-
-/* 덮은 책은 화면 가운데에 놓인다. 오른쪽 장 자리를 왼쪽으로 당긴다. */
-.page.closed {
-  translate: -25% 0;
 }
 
 /* 덮은 책: 뒤표지 위에 종이가 얇게 비어져 나오고 앞표지가 덮는다 */
@@ -1425,7 +1420,6 @@ main.rack-left .stage {
 }
 
 .binder-page h3 {
-  font-size: 15px;
   color: #6b6056;
 }
 
@@ -1460,9 +1454,7 @@ main.rack-left .stage {
   min-height: 0;
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
   align-content: start;
-  gap: 4px;
 }
 
 .pick {
@@ -1567,6 +1559,8 @@ main.rack-left .stage {
   padding: 18px 20px;
   background: var(--ui, var(--paper));
   border-radius: 16px;
+  /* 칸이 눌려 숨지 않고, 설정창 전체가 아래로 밀린다. */
+  grid-auto-rows: max-content;
 }
 
 .settings .hint {
@@ -1577,11 +1571,6 @@ main.rack-left .stage {
 /* 흰색 점도 보이게 */
 .sheet-dot span {
   box-shadow: 0 0 0 1px #0003;
-}
-
-/* 칸이 눌려 숨지 않고, 설정창 전체가 아래로 밀린다. */
-.settings {
-  grid-auto-rows: max-content;
 }
 
 .settings .covers {

@@ -7,8 +7,9 @@
 ```
 npm install
 npm run dev     # 개발 서버
-npm test
+npm test        # 계산 로직 점검
 npm run build
+npm run smoke   # 빌드한 사이트를 크롬으로 띄워 주요 동작 점검(크롬 필요)
 ```
 
 ## 쓰는 법

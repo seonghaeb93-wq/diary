@@ -181,7 +181,11 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
   }
   const copy = () => clipboard.copy(itemsOf(items ?? [], picked));
   /** 고른 필기를 스티커북의 '내 스티커' 장에 넣는다. 글·스티커·테이프는 담기지 않는다. */
+  const making = useRef(false);
   const toSticker = async () => {
+    // 만드는 동안 또 눌러도 같은 스티커가 두 번 들어가지 않게 한다.
+    if (making.current) return;
+    making.current = true;
     const tell = (message: string) => document.dispatchEvent(new CustomEvent('diary:notice', { detail: message }));
     try {
       const picture = pictureOf(items ?? [], picked);
@@ -190,6 +194,8 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
       tell("스티커북의 '내 스티커'에 넣었어요.");
     } catch (cause) {
       tell(cause instanceof Error ? cause.message : '스티커로 만들지 못했어요.');
+    } finally {
+      making.current = false;
     }
   };
 
