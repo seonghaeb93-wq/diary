@@ -423,10 +423,17 @@ button.chip {
   font-size: 13px;
 }
 
-.zoom-reset {
+.corner-tools {
   position: absolute;
   right: 10px;
   bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.zoom-reset {
   display: flex;
   gap: 6px;
   padding: 0 14px;

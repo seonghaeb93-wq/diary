@@ -1,4 +1,4 @@
-import { ImagePlus, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
+import { ImagePlus, Maximize2, Minimize2, PanelBottomClose, PanelBottomOpen, RotateCcw, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, useMemo } from 'react';
 import { config } from '../diary.config';
 import { LAST_LEAF, leafFromHash, leafHash, leafName, leafOfMonth, monthOf } from './book';
@@ -24,7 +24,8 @@ import { YearBackground } from './components/YearBackground';
 import { holidaysFor } from './holidays';
 import { assets } from './store/assets';
 import { prefs } from './store/prefs';
-import { isApp } from './store/standalone';
+import { setBottomBarHidden } from './store/bars';
+import { isApp, isNative } from './store/standalone';
 import { store } from './store/surfaces';
 import { isDarkSheet, sheetColor } from './ink/night';
 import { sheetTheme, themeFor } from './themes';
@@ -169,6 +170,10 @@ export function App() {
   const stopDecorating = () => setTool(lastWritingTool.current);
 
   // 따로 띄우는 창(메뉴)도 같이 어두워지게 문서 맨 위에 표시한다.
+  useEffect(() => {
+    setBottomBarHidden(look.hideBar);
+  }, [look.hideBar]);
+
   useEffect(() => {
     document.documentElement.classList.toggle('dark', look.dark);
   }, [look.dark]);
@@ -379,12 +384,20 @@ export function App() {
             ))}
           </nav>
         </div>
-        {zoom.view.scale > 1 && (
-          <button className="zoom-reset" onClick={reset}>
-            <RotateCcw size={15} aria-hidden />
-            {Math.round(zoom.view.scale * 100)}% · 원래 크기
-          </button>
-        )}
+        <div className="corner-tools">
+          {zoom.view.scale > 1 && (
+            <button className="zoom-reset" onClick={reset}>
+              <RotateCcw size={15} aria-hidden />
+              {Math.round(zoom.view.scale * 100)}% · 원래 크기
+            </button>
+          )}
+          {isNative && (
+            <button className="zoom-reset bar-toggle" aria-pressed={look.hideBar} onClick={() => prefs.set({ hideBar: !look.hideBar })}>
+              {look.hideBar ? <PanelBottomOpen size={15} aria-hidden /> : <PanelBottomClose size={15} aria-hidden />}
+              {look.hideBar ? '아래 바 보이기' : '아래 바 숨기기'}
+            </button>
+          )}
+        </div>
       </div>
 
       {expanded && leaf >= 2 && (

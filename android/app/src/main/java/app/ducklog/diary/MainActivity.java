@@ -1,6 +1,11 @@
 package app.ducklog.diary;
 
+import android.os.Bundle;
 import android.view.MotionEvent;
+import android.webkit.JavascriptInterface;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 /**
@@ -13,6 +18,28 @@ public class MainActivity extends BridgeActivity {
 
     /** 지금 긋는 필기가 버튼을 누른 채 시작한 것인지. 끝날 때까지 바꾸지 않는다. */
     private boolean barrelStroke = false;
+
+    /** 웹 화면의 단추가 아래쪽 바(홈·뒤로 가기)를 숨기거나 보이게 한다. 숨겨도 아래에서 쓸어올리면 잠깐 나온다. */
+    private class Bars {
+        @JavascriptInterface
+        public void setHidden(final boolean hidden) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                    bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    if (hidden) bars.hide(WindowInsetsCompat.Type.navigationBars());
+                    else bars.show(WindowInsetsCompat.Type.navigationBars());
+                }
+            });
+        }
+    }
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getBridge().getWebView().addJavascriptInterface(new Bars(), "DuckBars");
+    }
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
