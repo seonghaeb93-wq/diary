@@ -5,6 +5,7 @@ import { COVERS, CoverFill } from '../covers';
 import { cutAuto, openPicture, toData } from '../decor/cutImage';
 import { chooseBackup, exportBackup } from '../store/backup';
 import { knobPicture } from '../decor/knob';
+import { sheetColor } from '../ink/night';
 import { assets } from '../store/assets';
 import { PanelBackground } from './PanelBackground';
 import type { Prefs } from '../store/backupFormat';
@@ -14,7 +15,12 @@ import { ColorPicker } from './ColorPicker';
 const SKINS: [Prefs['skin'], string][] = [
   ['basic', '기본'],
   ['paper', '종이 질감'],
+];
+
+const SHEETS = [
+  ['', '기본'],
   ['dark', '다크'],
+  ['gray', '회색'],
 ];
 
 const PAPERS: [Prefs['paper'], string][] = [
@@ -108,6 +114,21 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             custom={custom}
             onColor={(color) => onChange({ theme: color })}
             kept={{ load: () => prefs.themeColors, save: (themeColors) => onChange({ themeColors }) }}
+          />
+        </div>
+        <h3>속지 색상</h3>
+        <div className="row">
+          {SHEETS.map(([id, name]) => (
+            <button key={id} className="chip" aria-pressed={id === prefs.sheet} onClick={() => onChange({ sheet: id })}>
+              <span className="sheet-dot" style={{ background: sheetColor(id) || '#fff' }} />
+              {name}
+            </button>
+          ))}
+          <ColorPicker
+            color={sheetColor(prefs.sheet) || theme.paper}
+            custom={prefs.sheet.startsWith('#')}
+            onColor={(color) => onChange({ sheet: color })}
+            kept={{ load: () => prefs.sheetColors, save: (sheetColors) => onChange({ sheetColors }) }}
           />
         </div>
         <h3>다이어리 질감</h3>

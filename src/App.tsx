@@ -26,7 +26,8 @@ import { assets } from './store/assets';
 import { prefs } from './store/prefs';
 import { isApp } from './store/standalone';
 import { store } from './store/surfaces';
-import { nightly, themeFor } from './themes';
+import { isDarkSheet, sheetColor } from './ink/night';
+import { sheetTheme, themeFor } from './themes';
 import { eraser, pencil, pointerTools, sticker, tape } from './tools';
 import type { AppActions, PointerTool } from './tools/types';
 
@@ -69,9 +70,9 @@ export function App() {
   }, [notice]);
   useSyncExternalStore(store.subscribe, store.version);
   const look = useSyncExternalStore(prefs.subscribe, prefs.get);
-  const theme = look.skin === "dark" ? nightly(themeFor(look.theme)) : themeFor(look.theme);
-  const night = look.skin === 'dark';
-  const textured = look.skin !== 'basic';
+  const theme = sheetTheme(themeFor(look.theme), look.sheet);
+  const night = isDarkSheet(look.sheet);
+  const textured = look.skin === 'paper';
   const grainImage = useMemo(() => (textured ? `url(${paperTile(night).toDataURL()})` : 'none'), [textured, night]);
   useEffect(() => void store.loadAll(), []);
 
@@ -272,7 +273,7 @@ export function App() {
 
   return (
     <main
-      className={[isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : '', textured ? 'textured' : '', night ? 'night' : ''].join(' ').trim() || undefined}
+      className={[isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : '', textured ? 'textured' : '', night ? 'night' : '', sheetColor(look.sheet) ? 'tinted' : ''].join(' ').trim() || undefined}
       style={{ background: look.dark ? '#47474d' : theme.desk, '--paper': theme.paper, '--accent': theme.accent, '--grain': grainImage } as CSSProperties}
     >
       <header>

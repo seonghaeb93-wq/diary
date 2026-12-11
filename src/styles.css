@@ -1307,8 +1307,8 @@ main.rack-left .stage {
   min-width: 28px;
   height: 28px;
   padding: 0;
-  /* 뒤가 비치게 */
-  background: #00000026;
+  background: #fff;
+  color: #333;
 }
 
 .binder-open > .shut svg,
@@ -1317,12 +1317,6 @@ main.rack-left .stage {
 .binder-small svg {
   width: 15px;
   height: 15px;
-}
-
-html.dark :is(.binder-open, .binder-mini, .binder-shut) > .shut,
-html.dark .binder-small {
-  background: #ffffff33;
-  color: #eee;
 }
 
 /* 펼치거나 작게 한 책의 단추는 책 위쪽에 둔다. */
@@ -1536,6 +1530,13 @@ html.dark .binder-small {
 .settings .hint {
   font-size: 12px;
   color: #888;
+}
+
+.sheet-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0003;
 }
 
 .settings h3 {
@@ -2287,16 +2288,12 @@ html.dark .text-row {
   color: #eee;
 }
 
-/* '다크' 질감: 속지만 어둡고, 도구와 창은 그대로 밝게 */
-main.night {
-  --paper: #2b2b31;
-}
-
-html:not(.dark) main.night {
+/* 속지 색을 바꿔도 도구와 창은 그대로 밝게 */
+html:not(.dark) main.tinted {
   --ui: #fff;
 }
 
-main.night .sheet-head {
+main.tinted .sheet-head {
   background: var(--ui);
   border-radius: 14px 14px 0 0;
 }

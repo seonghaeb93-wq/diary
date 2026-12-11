@@ -1,7 +1,7 @@
 // 도구 모음의 색: 옆으로 밀면 기본색과 저장한 색이 바뀐다. 아래 점이 지금 어느 쪽인지 알려 준다.
 import { Plus } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
-import { inkFor } from '../ink/night';
+import { inkFor, isDarkSheet } from '../ink/night';
 import { penColors, SLOTS } from '../store/penColors';
 import { prefs } from '../store/prefs';
 
@@ -35,7 +35,7 @@ export function Palette({ palette, color, onColor }: { palette: string[]; color:
 
   const swatch = (option: string, key: string | number, name = `색 ${option}`) => (
     <button key={key} aria-label={name} aria-pressed={option === color} onClick={() => onColor(option)}>
-      <span className="dot" style={{ width: 18, height: 18, background: inkFor(option, prefs.get().skin === 'dark') }} />
+      <span className="dot" style={{ width: 18, height: 18, background: inkFor(option, isDarkSheet(prefs.get().sheet)) }} />
     </button>
   );
 
