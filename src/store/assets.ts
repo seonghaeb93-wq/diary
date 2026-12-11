@@ -89,6 +89,17 @@ export const assets = {
     return asset.id;
   },
 
+  /** 장에 붙이려고 만든 그림. 스티커 목록에는 나오지 않는다(숨김). 붙여 둔 곳에서는 보인다. */
+  async addHidden(data: string): Promise<string> {
+    if (!isImageData(data)) throw new Error('그림을 만들지 못했어요.');
+    const asset: Asset = { id: `sticker-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, kind: 'sticker', data, hidden: true };
+    await (await database).put('assets', asset);
+    cache.set(asset.id, asset);
+    measure(asset);
+    emit();
+    return asset.id;
+  },
+
   /** 누끼 딴 스티커들을 이름 붙인 장에 넣는다. */
   async addPieces(pieces: string[], page: string) {
     if (!pieces.every(isImageData)) throw new Error('이 이미지는 읽을 수 없어요.');

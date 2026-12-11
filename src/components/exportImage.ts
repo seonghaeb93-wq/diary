@@ -18,7 +18,7 @@ async function embed(copy: SVGSVGElement) {
   }
 }
 
-async function loadSvg(svg: SVGSVGElement, width: number, height: number): Promise<HTMLImageElement> {
+export async function loadSvg(svg: SVGSVGElement, width: number, height: number): Promise<HTMLImageElement> {
   const copy = svg.cloneNode(true) as SVGSVGElement;
   await embed(copy);
   copy.setAttribute('width', String(width));

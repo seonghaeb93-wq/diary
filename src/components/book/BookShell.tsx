@@ -30,12 +30,16 @@ interface Props {
   /** 책의 모든 장. label은 장 고르기 목록에 적는다 */
   book: { key: string; name: string; label: string }[];
   shell: BookState;
+  /** 책마다 따로 꾸미는 클래스 */
+  extra?: string;
+  /** 처음 놓이는 자리 */
+  fallback?: Spot;
   /** index번째 장의 내용 */
   page(index: number): ReactNode;
   children?: ReactNode;
 }
 
-export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, book, shell, page, children }: Props) {
+export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, book, shell, extra, fallback = { x: 0.003, y: 0.095 }, page, children }: Props) {
   const { view, setView, open, shown, spreads, body, paper, shutCover, pressed, flicked, openBook, turnTo, swipe, openAt, goTo } = shell;
   const front = (
     <>
@@ -58,11 +62,11 @@ export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, boo
   return (
     <Floating
       spot={spot}
-      fallback={{ x: 0.003, y: 0.095 }}
+      fallback={fallback}
       onMove={(next) => {
         if (!flicked.current) onMove(next);
         flicked.current = false;
-      }} className={`binder-${view === 'icon' ? 'closed' : view}`} label={name} canDrag={(element) => !element.closest(grips)}>
+      }} className={`binder-${view === 'icon' ? 'closed' : view}${extra ? ` ${extra}` : ''}`} label={name} canDrag={(element) => !element.closest(grips)}>
       {view === 'icon' && (
         <button className="binder-cover" aria-label={`${name} 열기`} onClick={() => setView('shut')}>
           {front}

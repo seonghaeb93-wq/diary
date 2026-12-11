@@ -1,0 +1,105 @@
+// 교환일기 노트의 저장. 장의 필기는 surfaces 저장소(xj:장id)에 있고, 여기는 누가 어떤 장을 썼는지만 담는다.
+import type { Asset } from '../store/backupFormat';
+import { assets } from '../store/assets';
+import { store } from '../store/surfaces';
+import { addPage, assetIdsOf, canEdit, cleanNotebook, makePackage, markSent, parsePackage, receive, startNotebook, surfaceOf, type Notebook, type Package, type Page } from './model';
+import type { Item } from '../tools/types';
+
+const KEY = 'diary.exchange';
+const listeners = new Set<() => void>();
+
+function load(): Notebook | null {
+  try {
+    return cleanNotebook(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+
+let current = load();
+
+function set(next: Notebook | null) {
+  current = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch (cause) {
+    console.warn('교환일기 노트를 저장하지 못했습니다.', cause);
+  }
+  listeners.forEach((listener) => listener());
+}
+
+/** 장의 필기. 아직 못 읽었으면 저장소에서 읽는다 */
+async function itemsOf(page: string): Promise<Item[]> {
+  const id = surfaceOf(page);
+  const cached = store.items(id);
+  if (cached) return cached;
+  return (await store.all()).find((record) => record.id === id)?.items ?? [];
+}
+
+export const exchange = {
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  get: () => current,
+
+  /** 내가 먼저 시작한다 */
+  start(name: string) {
+    set(startNotebook(name));
+  },
+
+  /** 새 장을 쓰기 시작한다. 만든 장의 id */
+  newPage(): Page {
+    if (!current) throw new Error('먼저 교환일기를 시작해 주세요.');
+    const { book, page } = addPage(current, Date.now());
+    set(book);
+    return page;
+  },
+
+  /** 내 이름을 바꾼다 */
+  rename(name: string) {
+    if (current && name.trim()) set({ ...current, me: { ...current.me, name: name.trim().slice(0, 12) } });
+  },
+
+  /** 보낼 파일 내용을 만든다. 보낸 것으로 기록하는 일은 전달이 끝난 뒤 sent()가 한다. */
+  async prepare(): Promise<{ text: string; book: Notebook }> {
+    if (!current) throw new Error('보낼 교환일기가 없어요.');
+    const book = markSent(current, Date.now());
+    const mine = book.pages.filter((page) => page.by === book.me.id && page.sent !== null);
+    const items = new Map<string, Item[]>();
+    for (const page of mine) items.set(page.id, await itemsOf(page.id));
+    if (!mine.length) throw new Error('보낼 장이 없어요. 먼저 한 장을 써 주세요.');
+    const wanted = new Set([...items.values()].flatMap(assetIdsOf));
+    const known = new Map<string, Asset>([...wanted].flatMap((id) => (assets.get(id) ? [[id, assets.get(id)!] as const] : [])));
+    const pkg: Package = makePackage(book, (page) => items.get(page) ?? [], (id) => known.get(id));
+    return { text: JSON.stringify(pkg), book };
+  },
+
+  /** 전달이 끝난 뒤: 이번에 보낸 장을 잠근다 */
+  sent(book: Notebook) {
+    set(book);
+  },
+
+  /** 받은 파일을 합친다. 받은 장 수를 돌려준다 */
+  async receive(text: string, myName: string): Promise<number> {
+    const pkg = parsePackage(text);
+    const result = receive(current, pkg, myName);
+    await assets.restore(pkg.assets);
+    await store.merge(
+      result.incoming.map(({ page, items }) => ({ id: surfaceOf(page), items, updatedAt: Date.now() })),
+      // 보낸 사람의 장은 보낸 쪽 것이 맞다.
+      (_, incoming) => incoming,
+    );
+    set(result.book);
+    return result.added;
+  },
+
+  /** 백업에서 되살린다. 지금 노트가 있으면 건드리지 않는다. */
+  restore(book: Notebook | null) {
+    if (book && !current) set(book);
+  },
+
+  canEdit: (page: Page) => !!current && canEdit(current, page),
+};

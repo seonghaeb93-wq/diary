@@ -31,9 +31,11 @@ interface Options {
   grab: string;
   /** 장이 바뀔 때 부른다 */
   onLeave?(): void;
+  /** true를 돌려주면 이 누름은 밀어 넘기기가 아니다(필기 칸처럼 직접 쓰는 곳) */
+  noSwipe?(event: React.PointerEvent): boolean;
 }
 
-export function useBook({ storageKey, count, held, grab, onLeave }: Options) {
+export function useBook({ storageKey, count, held, grab, onLeave, noSwipe }: Options) {
   const [saved] = useState(() => loadView(storageKey));
   const [view, setView] = useState<View>(saved.view);
   const open = view === 'open' || view === 'mini';
@@ -111,7 +113,7 @@ export function useBook({ storageKey, count, held, grab, onLeave }: Options) {
     const target = event.target as Element;
     if (!target.closest(grab)) held.current = false;
     // 링은 책을 잡아 옮기는 곳이다.
-    if (target.closest('.rings')) return;
+    if (target.closest('.rings') || noSwipe?.(event)) return;
     const fromSticker = !!target.closest(grab);
     const { pointerId, clientX, clientY, timeStamp } = event;
     // 브라우저가 중간에 가로채도(pointercancel) 마지막 자리로 판단한다.

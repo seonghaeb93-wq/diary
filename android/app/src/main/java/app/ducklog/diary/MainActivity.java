@@ -2,6 +2,7 @@ package app.ducklog.diary;
 
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -87,6 +88,30 @@ public class MainActivity extends BridgeActivity {
                 return "";
             } catch (Exception e) {
                 return "백업을 저장하지 못했습니다. " + e.getMessage();
+            }
+        }
+
+        /** 보낼 파일을 문서/DUCKLOG에 두고(덮어쓴다) 다른 앱으로 보내는 공유 창을 연다 */
+        @JavascriptInterface
+        public String share(String name, String text) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "이 안드로이드 버전에서는 공유를 지원하지 않습니다.";
+            try {
+                write(name, text.getBytes(StandardCharsets.UTF_8));
+                final Uri uri = find(name);
+                if (uri == null) return "보낼 파일을 찾지 못했습니다.";
+                final Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/json");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        startActivity(Intent.createChooser(send, "교환일기 보내기"));
+                    }
+                });
+                return "";
+            } catch (Exception e) {
+                return "보내지 못했습니다. " + e.getMessage();
             }
         }
 

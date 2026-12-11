@@ -8,6 +8,9 @@ const GLYPHS: Record<string, [number, string]> = {
   C: [10, 'M9.5 3.5C8 .2 .8 -.2 .8 7.500C.8 15.200 8 14.800 9.500 11.5'],
   K: [9.5, 'M1 1V14M8.500 1L1.500 8.200M4 6.200L9 14'],
   E: [8.5, 'M8 1H4Q1 1 1 4V11Q1 14 4 14H8M1 7.500H7'],
+  D: [9.5, 'M1 1V14H4C10 14 10 1 4 1Z'],
+  A: [10, 'M1 14L5 1L9 14M2.6 9H7.4'],
+  Y: [10, 'M1 1L5 7.5L9 1M5 7.5V14'],
   R: [9.5, 'M1 14V1H5C10.500 1 10.500 8 5 8H1M5.500 8L9 14'],
   '0': [10, 'M5 1C2.2 1 1 4 1 7.5S2.2 14 5 14S9 11 9 7.5S7.8 1 5 1Z'],
   '1': [7, 'M1.2 3.8L5 1V14'],
@@ -35,11 +38,13 @@ interface Props {
 
 export function RoundWord({ text, x, y, height, color, slant = 11 }: Props) {
   let at = 0;
-  const letters = [...text].map((letter, i) => {
+  const letters = [...text].flatMap((letter, i) => {
+    // 글자 그림이 없는 글자는 건너뛴다.
+    if (!GLYPHS[letter]) return [];
     const [width, path] = GLYPHS[letter];
     const left = at;
     at += width + GAP;
-    return <path key={i} d={path} transform={`translate(${left} 0)`} />;
+    return [<path key={i} d={path} transform={`translate(${left} 0)`} />];
   });
   const scale = height / 14;
   // 기울인 만큼 왼쪽으로 밀리므로 조금 오른쪽에서 시작한다.

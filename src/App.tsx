@@ -15,6 +15,7 @@ import { MonthBackground } from './components/MonthBackground';
 import { PanelBackground } from './components/PanelBackground';
 import { PenDebug } from './components/PenDebug';
 import { Settings } from './components/Settings';
+import { ExchangeBook } from './components/ExchangeBook';
 import { StickerBinder } from './components/StickerBinder';
 import { TapeRack, isDocked } from './components/TapeRack';
 import { Toolbar } from './components/Toolbar';
@@ -147,7 +148,10 @@ export function App() {
   // 크게 보기 중에는 뒤에 가려진 달력의 필기를 되돌리지 않는다.
   /** 잠근 달은 쓰거나 만질 수 없다 */
   const locked = leaf >= 2 && look.lockOn && look.locked.includes(key);
-  const visible = locked ? [] : expanded ? [panelId] : pageIds;
+  const diaryVisible = locked ? [] : expanded ? [panelId] : pageIds;
+  /** 펼쳐 놓은 교환일기 장. 되돌리기는 이 장들에도 먹는다 */
+  const [exchangeIds, setExchangeIds] = useState<string[]>([]);
+  const visible = [...diaryVisible, ...exchangeIds];
 
   const brush: Brush = {
     tool,
@@ -420,6 +424,19 @@ export function App() {
         favorites={look.favorites}
         onFavorites={(favorites) => prefs.set({ favorites })}
         onError={setNotice}
+      />
+      <ExchangeBook
+        spot={look.exchange}
+        onMove={(exchange) => prefs.set({ exchange })}
+        cover={look.exchangeCover}
+        onCover={(exchangeCover) => prefs.set({ exchangeCover })}
+        marks={look.exchangeMarks}
+        onMarks={(exchangeMarks) => prefs.set({ exchangeMarks })}
+        // 교환일기 속지는 늘 흰 종이라 어두운 속지용 색 바꿈을 쓰지 않는다.
+        ink={{ brush, lassoWith: common.lassoWith, tapUndo: look.tapUndo, finger: look.finger, mouse: common.mouse, night: false, onUndo: actions.undo, onPlaced: common.onPlaced }}
+        paper="#fffdf8"
+        onNotice={setNotice}
+        onVisible={setExchangeIds}
       />
       <StickerBinder
         spot={look.binder}

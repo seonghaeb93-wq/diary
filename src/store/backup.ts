@@ -6,6 +6,7 @@ import { assets } from './assets';
 import { prefs } from './prefs';
 import { store } from './surfaces';
 import { isNative } from './standalone';
+import { exchange } from '../exchange/store';
 
 /** 안드로이드 앱이 문서/DUCKLOG 폴더에 백업을 쓰고 읽는 길 */
 interface Files {
@@ -35,7 +36,7 @@ const two = (n: number) => String(n).padStart(2, '0');
 /** 내려받기를 시작하고 사용자에게 알릴 말을 돌려준다. */
 export async function exportBackup(): Promise<string> {
   const now = new Date();
-  const backup = makeBackup(await store.all(), savedColors(), now, assets.all(), prefs.get());
+  const backup = makeBackup(await store.all(), savedColors(), now, assets.all(), prefs.get(), exchange.get());
   const folder = files();
   if (folder) {
     const problem = folder.save(JSON.stringify(backup));
@@ -70,6 +71,7 @@ async function importText(text: string): Promise<string> {
   const fresh = !(await store.all()).some((surface) => surface.items.length);
   await assets.restore(backup.assets);
   const added = await store.merge(backup.surfaces, mergeItems);
+  exchange.restore(backup.exchange ?? null);
   prefs.set(fresh ? backup.prefs : { bookmarks: { ...backup.prefs.bookmarks, ...prefs.get().bookmarks } });
   penColors.save(mergeColors(savedColors(), backup.customColors));
   return added ? `백업에서 획·꾸미기·글 ${added}개를 가져왔습니다.` : '새로 가져올 필기가 없습니다. 이미 모두 있어요.';

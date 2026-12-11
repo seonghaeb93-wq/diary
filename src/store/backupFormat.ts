@@ -2,12 +2,13 @@
 import { toSixRows } from '../calendar/migrate';
 import { isCap } from '../decor/caps';
 import type { Item } from '../tools/types';
+import { cleanNotebook, type Notebook } from '../exchange/model';
 import type { SurfaceRecord } from './surfaces';
 
 const APP = 'handwriting-diary';
 /** 1: 필기만, 2: 꾸미기·내 이미지·설정 포함, 3: 6주 달이 6줄 */
 const VERSION = 3;
-const SURFACE_ID = /^((month|check):\d{4}-\d{2}|day:\d{4}-\d{2}-\d{2}|(year|cover):\d{4})$/;
+const SURFACE_ID = /^((month|check):\d{4}-\d{2}|day:\d{4}-\d{2}-\d{2}|(year|cover):\d{4}|xj:[a-z0-9-]{4,60})$/;
 
 export interface Asset {
   id: string;
@@ -77,6 +78,10 @@ export interface Prefs {
   /** 걸이 맨 위에 고정한 테이프 */
   favorites: string[];
   binder: Spot | null;
+  /** 교환일기 책의 자리·표지·인덱스(장 id → 인덱스) */
+  exchange: Spot | null;
+  exchangeCover: string;
+  exchangeMarks: Record<string, Bookmark>;
 }
 
 export interface Backup {
@@ -87,6 +92,8 @@ export interface Backup {
   customColors: (string | null)[];
   assets: Asset[];
   prefs: Prefs;
+  /** 교환일기 노트. 필기는 surfaces에 함께 있다. 없으면 null */
+  exchange?: Notebook | null;
 }
 
 export const isColor = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{3,8}$/i.test(value);
@@ -98,7 +105,7 @@ const isPageName = (value: unknown): value is string => typeof value === 'string
 const isName = (value: unknown): value is string => typeof value === 'string' && /^[\w:.-]{1,80}$/.test(value);
 const numbers = (...values: unknown[]) => values.every(Number.isFinite);
 
-function isItem(value: unknown): value is Item {
+export function isItem(value: unknown): value is Item {
   const item = value as Item;
   if (!item || typeof item.id !== 'string' || item.id.length > 80) return false;
   if (item.type === 'tape') {
@@ -150,6 +157,12 @@ export function cleanPrefs(value: unknown): Prefs {
       bookmarks[page] ??= { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
     }
   }
+  const exchangeMarks: Prefs['bookmarks'] = {};
+  for (const [page, mark] of Object.entries(p.exchangeMarks ?? {})) {
+    if (/^p-[a-z0-9-]{4,60}$/.test(page) && isColor(mark?.color) && ['top', 'right', 'bottom'].includes(mark.side) && Number.isFinite(mark.at)) {
+      exchangeMarks[page] = { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
+    }
+  }
   const order: Prefs['order'] = {};
   const stale = (p as { arranged?: number }).arranged !== 1;
   for (const [group, ids] of Object.entries(p.order ?? {})) {
@@ -184,6 +197,9 @@ export function cleanPrefs(value: unknown): Prefs {
     rack: spot(p.rack),
     favorites: Array.isArray(p.favorites) ? p.favorites.filter(isName).slice(0, 100) : [],
     binder: spot(p.binder),
+    exchange: spot(p.exchange),
+    exchangeCover: isName(p.exchangeCover) ? p.exchangeCover : 'sky',
+    exchangeMarks,
   };
 }
 
@@ -193,8 +209,9 @@ export function makeBackup(
   now: Date,
   assets: Asset[] = [],
   prefs: Prefs = cleanPrefs({}),
+  exchange: Notebook | null = null,
 ): Backup {
-  return { app: APP, version: VERSION, exportedAt: now.toISOString(), surfaces: surfaces.filter((s) => s.items.length), customColors, assets, prefs };
+  return { app: APP, version: VERSION, exportedAt: now.toISOString(), surfaces: surfaces.filter((s) => s.items.length), customColors, assets, prefs, exchange };
 }
 
 /** 백업 파일이 아니거나 망가졌으면 사용자에게 보여 줄 말을 담아 던진다. */
@@ -216,7 +233,7 @@ export function parseBackup(text: string): Backup {
   );
   // 전 버전의 백업은 5줄 달력에 쓴 것이라 새 칸 자리로 옮긴다.
   const surfaces = data.version < 3 ? data.surfaces.map((s) => ({ ...s, items: toSixRows(s.id, s.items) })) : data.surfaces;
-  return { ...data, surfaces, customColors: colors.map((c) => (isColor(c) ? c : null)), assets, prefs: cleanPrefs(data.prefs) };
+  return { ...data, surfaces, customColors: colors.map((c) => (isColor(c) ? c : null)), assets, prefs: cleanPrefs(data.prefs), exchange: cleanNotebook(data.exchange) };
 }
 
 const DAY = 86_400_000;

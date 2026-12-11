@@ -69,6 +69,59 @@ try {
     check(on ? '두 번 톡 치면 직전 필기가 되돌려진다(켬)' : '두 번 톡 쳐도 되돌리지 않는다(끔)', drawn >= 1 && (on ? left < drawn : left > drawn), `그린 뒤 ${drawn}개, 톡톡 뒤 ${left}개`);
   }
 
+  // 6) 교환일기: 쓰고, 보내면 잠기고, 친구 파일을 받으면 내 차례가 된다
+  await reset(prefs, { view: 'icon', spread: 0 });
+  const text = (selector, word) => run(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(selector)})].find((x) => x.textContent.includes(${JSON.stringify(word)})); if (!b) return false; b.click(); return true; })()`);
+  await click('[aria-label="교환일기 열기"]');
+  await click('[aria-label="교환일기 펼치기"]');
+  await sleep(800);
+  await text('.exchange .chip', '내가 먼저');
+  await sleep(400);
+  await text('.exchange .chip', '새 장 쓰기');
+  await sleep(600);
+  const sheet = await point('.exchange .xsheet', 0.4, 0.5);
+  await drag([sheet, { x: sheet.x + 40, y: sheet.y + 20 }, { x: sheet.x + 90, y: sheet.y - 10 }], 'pen');
+  const written = await run(`(async () => { const db = await new Promise((r) => { const o = indexedDB.open('diary'); o.onsuccess = () => r(o.result); }); const rows = await new Promise((r) => { const g = db.transaction('surfaces').objectStore('surfaces').getAll(); g.onsuccess = () => r(g.result); }); db.close(); return rows.filter((x) => x.id.startsWith('xj:')).reduce((n, x) => n + x.items.length, 0); })()`);
+  check('교환일기 장에 필기가 저장된다', written === 1, `${written}개`);
+  // 보내는 파일을 붙잡아 둔다
+  await run(`(() => { const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (blob) => { window.__sent = blob; return make(blob); }; })()`);
+  await click('.exchange .xfoot .more');
+  await text('.xmenu button', '보내기');
+  const ask = await run(`document.querySelector('.xmenu .hint')?.textContent ?? ''`);
+  check('보내기 전에 한 번 더 묻는다', ask.includes('고칠 수 없어요'), ask);
+  await text('.xmenu button', '네, 보내기');
+  await sleep(800);
+  const state = await run(`document.querySelector('.exchange h3 small')?.textContent ?? ''`);
+  check('보낸 장은 잠긴 표시가 된다', state.includes('잠김'), state);
+  await drag([sheet, { x: sheet.x + 60, y: sheet.y + 60 }], 'pen');
+  const afterLock = await run(`(async () => { const db = await new Promise((r) => { const o = indexedDB.open('diary'); o.onsuccess = () => r(o.result); }); const rows = await new Promise((r) => { const g = db.transaction('surfaces').objectStore('surfaces').getAll(); g.onsuccess = () => r(g.result); }); db.close(); return rows.filter((x) => x.id.startsWith('xj:')).reduce((n, x) => n + x.items.length, 0); })()`);
+  check('잠긴 장에는 쓸 수 없다', afterLock === written, `${written}개 → ${afterLock}개`);
+  check('상대 장이 오기 전에는 새 장을 쓸 수 없다', !(await run(`[...document.querySelectorAll('.exchange .chip')].some((b) => b.textContent.includes('새 장 쓰기'))`)));
+  // 친구가 답장한 것처럼: 쓴 사람과 장 이름만 바꿔서 받는다
+  await run(`(async () => {
+    const mine = JSON.parse(localStorage.getItem('diary.exchange'));
+    const pkg = JSON.parse(await window.__sent.text());
+    const friend = { id: 'u-friend-test', name: '친구' };
+    pkg.from = friend;
+    pkg.pages = pkg.pages.map((p) => ({ ...p, id: 'p-friend-page-1', by: friend.id }));
+    const file = new File([JSON.stringify(pkg)], 'friend.json', { type: 'application/json' });
+    const click = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () {
+      if (this.type !== 'file') return click.call(this);
+      Object.defineProperty(this, 'files', { value: [file] });
+      this.onchange?.();
+    };
+    window.__mineId = mine.me.id;
+  })()`);
+  await click('.exchange .xfoot .more');
+  await text('.xmenu button', '친구가 보낸 파일 가져오기');
+  await sleep(1200);
+  const got = await run(`document.querySelector('.notice')?.textContent ?? ''`);
+  check('친구의 장을 받으면 내 차례가 된다', got.includes('받았어요') && got.includes('내 차례'), got);
+  const pages = await run(`JSON.parse(localStorage.getItem('diary.exchange')).pages.map((p) => p.by === window.__mineId ? '나' : '친구').join(',')`);
+  check('장이 번갈아 쌓인다', pages === '나,친구', pages);
+  check('받은 뒤에는 새 장을 쓸 수 있다', await run(`[...document.querySelectorAll('.exchange .chip')].some((b) => b.textContent.includes('새 장 쓰기'))`));
+
   check('콘솔에 오류가 없다', errors.length === 0, errors.join(' / '));
 } catch (cause) {
   results.push(false);
