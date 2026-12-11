@@ -45,6 +45,9 @@ ${SIZES.map(([step, label]) => `.text-content font[size="${step}"] { font-size: 
 ${SMALL.map((label) => `.text-content font[data-size="${label}"] { font-size: ${px(label)}px; }`).join('\n')}
 `;
 
+/** 어두운 속지: 색을 안 정했거나 기본 검정인 글은 흰색으로 */
+export const NIGHT_TEXT = `.text-content, .text-content font[color="#2b2b2b"] { color: #f4f4f4; }`;
+
 const TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'FONT', 'SPAN', 'DIV', 'P', 'BR', 'OL', 'UL', 'LI', 'BLOCKQUOTE']);
 const DROPPED = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'IFRAME', 'OBJECT', 'SVG', 'MATH']);
 const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|transparent)$/i;

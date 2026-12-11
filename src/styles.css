@@ -1307,7 +1307,8 @@ main.rack-left .stage {
   min-width: 28px;
   height: 28px;
   padding: 0;
-  background: #fff;
+  /* 뒤가 비치게 */
+  background: #00000026;
 }
 
 .binder-open > .shut svg,
@@ -1320,7 +1321,7 @@ main.rack-left .stage {
 
 html.dark :is(.binder-open, .binder-mini, .binder-shut) > .shut,
 html.dark .binder-small {
-  background: #4a4a50;
+  background: #ffffff33;
   color: #eee;
 }
 
@@ -1634,13 +1635,13 @@ html.dark .binder-small {
 /* 일기장 폭이 곧 쓰는 칸의 폭이다. 가운데 칸은 작게 두고 양옆 여백까지 쓴다(780:380). */
 .sheet {
   grid-template-columns: minmax(0, 1fr);
-  width: min(100% - 16px, 1100px, (100dvh - 190px) * 780 / 380);
+  width: min(100% - 16px, 1100px, (100dvh - 190px) * 910 / 380);
   max-width: none;
 }
 
 .surface.large {
   width: 100%;
-  aspect-ratio: 780 / 380;
+  aspect-ratio: 910 / 380;
 }
 
 main.rack-left .overlay {
@@ -1659,7 +1660,7 @@ main.rack-bottom .overlay {
 }
 
 main.rack-bottom .sheet {
-  width: min(100% - 16px, 1100px, (100dvh - 260px) * 780 / 380);
+  width: min(100% - 16px, 1100px, (100dvh - 260px) * 910 / 380);
 }
 
 /* 붙인 것의 수정창 */
@@ -2284,4 +2285,31 @@ html.dark .text-row button[aria-pressed='true'] {
 
 html.dark .text-row {
   color: #eee;
+}
+
+/* '다크' 질감: 속지만 어둡고, 도구와 창은 그대로 밝게 */
+main.night {
+  --paper: #2b2b31;
+}
+
+html:not(.dark) main.night {
+  --ui: #fff;
+}
+
+main.night .sheet-head {
+  background: var(--ui);
+  border-radius: 14px 14px 0 0;
+}
+
+main.night :is(.month-tabs a:not([aria-current]), .page button) {
+  color: #e6e6ea;
+}
+
+main.night :is(.text-content, .text-content font[color="#2b2b2b"]) {
+  color: #f4f4f4;
+}
+
+/* 흰 잉크 점이 밝은 도구 줄에 묻히지 않게 */
+main.night .palette .dot {
+  box-shadow: 0 0 0 1px #0000004d;
 }

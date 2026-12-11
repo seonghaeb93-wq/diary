@@ -36,8 +36,8 @@ export interface Prefs {
   /** 테마 색 휠에서 저장한 색. 펜의 저장한 색과는 따로 */
   themeColors: (string | null)[];
   paper: 'lined' | 'grid' | 'dot' | 'plain';
-  /** 다이어리 모양: 기본, 종이 질감 */
-  skin: 'basic' | 'paper';
+  /** 다이어리 질감: 기본, 종이, 다크 */
+  skin: 'basic' | 'paper' | 'dark';
   /** 손가락으로도 쓰기. 기본은 끔 */
   finger: boolean;
   /** 마우스로 쓰기(웹에서만) */
@@ -151,7 +151,7 @@ export function cleanPrefs(value: unknown): Prefs {
     theme: isName(p.theme) || isColor(p.theme) ? p.theme! : '',
     themeColors: Array.from({ length: 4 }, (_, i) => (isColor(p.themeColors?.[i]) ? p.themeColors![i] : null)),
     paper: ['lined', 'grid', 'dot', 'plain'].includes(p.paper!) ? p.paper! : 'lined',
-    skin: p.skin === 'paper' ? 'paper' : 'basic',
+    skin: p.skin === 'paper' || p.skin === 'dark' ? p.skin : 'basic',
     dark: p.dark === true,
     finger: p.finger === true,
     mouse: p.mouse === true,

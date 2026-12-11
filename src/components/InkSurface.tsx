@@ -40,6 +40,8 @@ interface Props {
   onUndo(): void;
   /** 손가락으로도 쓰기 */
   finger?: boolean;
+  /** 어두운 속지 */
+  night?: boolean;
   /** 마우스 왼쪽 단추로도 쓴다 */
   mouse?: boolean;
   /** 손가락(또는 마우스 클릭)으로 누른 위치 */
@@ -74,7 +76,7 @@ interface Writing {
   rest: { x: number; y: number; time: number; timer: number };
 }
 
-export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, onPlaced, onTap, mouse = false, className, style, children }: Props) {
+export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, onPlaced, onTap, mouse = false, night = false, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
@@ -169,8 +171,8 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
   useEffect(() => setMenu(false), [chosen]);
 
   useLayoutEffect(() => {
-    render(inkCanvas.current!, draft ?? items ?? [], width, pad);
-  }, [draft, items, pixels, width, pad]);
+    render(inkCanvas.current!, draft ?? items ?? [], width, pad, night);
+  }, [draft, items, pixels, width, pad, night]);
 
   function toPoint(event: { clientX: number; clientY: number; pressure?: number }): Point {
     const bounds = box.current!.getBoundingClientRect();
@@ -190,7 +192,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
         size: tool === eraser ? brush.eraserSize : brush.size,
         variant: tool === eraser ? brush.eraserVariant : brush.variant,
         simulatePressure,
-        preview: (item) => render(liveCanvas.current!, item ? [item] : [], width, pad),
+        preview: (item) => render(liveCanvas.current!, item ? [item] : [], width, pad, night),
         draft: setDraft,
         commit: (next) => store.commit(id, next),
         width,

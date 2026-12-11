@@ -26,7 +26,7 @@ import { assets } from './store/assets';
 import { prefs } from './store/prefs';
 import { isApp } from './store/standalone';
 import { store } from './store/surfaces';
-import { themeFor } from './themes';
+import { nightly, themeFor } from './themes';
 import { eraser, pencil, pointerTools, sticker, tape } from './tools';
 import type { AppActions, PointerTool } from './tools/types';
 
@@ -35,7 +35,7 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const YEAR_ID = `year:${config.year}`;
 const COVER_ID = `cover:${config.year}`;
 /** 크게 보기에서 하루 칸 양옆에 더 쓰는 여백 */
-const MARGIN = 215;
+const MARGIN = 280;
 
 const toolDefaults = Object.fromEntries(
   [...pointerTools, tape, sticker].map((tool) => [
@@ -69,9 +69,10 @@ export function App() {
   }, [notice]);
   useSyncExternalStore(store.subscribe, store.version);
   const look = useSyncExternalStore(prefs.subscribe, prefs.get);
-  const theme = themeFor(look.theme);
-  const textured = look.skin === 'paper';
-  const grainImage = useMemo(() => (textured ? `url(${paperTile().toDataURL()})` : 'none'), [textured]);
+  const theme = look.skin === "dark" ? nightly(themeFor(look.theme)) : themeFor(look.theme);
+  const night = look.skin === 'dark';
+  const textured = look.skin !== 'basic';
+  const grainImage = useMemo(() => (textured ? `url(${paperTile(night).toDataURL()})` : 'none'), [textured, night]);
   useEffect(() => void store.loadAll(), []);
 
   const zoom = useZoom({
@@ -180,7 +181,7 @@ export function App() {
 
   const saveCurrent = () => {
     setSettingsOpen(false);
-    saveImage(page.current!, theme.paper, `diary-${config.year}-${leafName(leaf)}`, textured ? paperTile() : undefined).then(
+    saveImage(page.current!, theme.paper, `diary-${config.year}-${leafName(leaf)}`, textured ? paperTile(night) : undefined).then(
       () => setNotice('그림 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요.'),
       (cause: unknown) => {
         console.error('그림으로 저장하지 못했습니다.', cause);
@@ -234,7 +235,7 @@ export function App() {
   };
 
   /** 어느 장의 표면에나 같은 것 */
-  const common = { brush, finger: look.finger, mouse: look.mouse && !isApp, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
+  const common = { brush, finger: look.finger, mouse: look.mouse && !isApp, night, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
 
   const panel = (className: string, style?: CSSProperties) => {
     const large = className === 'large';
@@ -271,7 +272,7 @@ export function App() {
 
   return (
     <main
-      className={[isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : '', textured ? 'textured' : ''].join(' ').trim() || undefined}
+      className={[isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : '', textured ? 'textured' : '', night ? 'night' : ''].join(' ').trim() || undefined}
       style={{ background: look.dark ? '#47474d' : theme.desk, '--paper': theme.paper, '--accent': theme.accent, '--grain': grainImage } as CSSProperties}
     >
       <header>

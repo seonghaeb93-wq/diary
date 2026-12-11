@@ -14,6 +14,7 @@ import { ColorPicker } from './ColorPicker';
 const SKINS: [Prefs['skin'], string][] = [
   ['basic', '기본'],
   ['paper', '종이 질감'],
+  ['dark', '다크'],
 ];
 
 const PAPERS: [Prefs['paper'], string][] = [
@@ -109,7 +110,7 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             kept={{ load: () => prefs.themeColors, save: (themeColors) => onChange({ themeColors }) }}
           />
         </div>
-        <h3>다이어리</h3>
+        <h3>다이어리 질감</h3>
         <div className="row">
           {SKINS.map(([id, name]) => (
             <button key={id} className="chip" aria-pressed={id === prefs.skin} onClick={() => onChange({ skin: id })}>
@@ -117,6 +118,7 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             </button>
           ))}
         </div>
+        <h3>세부 설정</h3>
         <div className="row">
           <button className="chip" aria-pressed={prefs.lunar} onClick={() => onChange({ lunar: !prefs.lunar })}>
             음력 {prefs.lunar ? 'on' : 'off'}

@@ -1,6 +1,7 @@
 import { getStroke } from 'perfect-freehand';
 import type { Item, Point, StrokeItem } from '../tools/types';
 import { nibPoints } from './fountain';
+import { inkFor } from './night';
 import { TEXTURES, fineness, grainFill, noise } from './grain';
 import { LAYER_ALPHA, washLayers } from './wash';
 
@@ -80,9 +81,9 @@ function pathFor(item: StrokeItem): Path2D {
 }
 
 /** 보정한 도형은 모서리가 뭉개지지 않게 곧은 선으로 긋는다 */
-function strokeShape(context: CanvasRenderingContext2D, item: StrokeItem) {
+function strokeShape(context: CanvasRenderingContext2D, item: StrokeItem, color: string) {
   const grain = item.tool === 'pencil' ? (item.grain ?? 'hb') : null;
-  context.strokeStyle = grain ? grainFill(context, grain, item.color, item.size) : item.color;
+  context.strokeStyle = grain ? grainFill(context, grain, color, item.size) : color;
   context.lineWidth = item.size * (grain ? TEXTURES[grain].width : 1);
   context.lineCap = 'round';
   context.lineJoin = 'round';
@@ -107,7 +108,7 @@ function roughen(points: Point[], rough: number): Point[] {
 }
 
 /** pad는 왼쪽·오른쪽에 더 있는 여백. 좌표 0은 그만큼 안쪽이다. */
-export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: number, pad = 0) {
+export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: number, pad = 0, night = false) {
   const context = canvas.getContext('2d');
   if (!context) return;
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -121,17 +122,18 @@ export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: n
     for (const item of items) {
       if (item.type !== 'stroke' || (item.tool === 'highlighter') !== highlight) continue;
       context.globalAlpha = highlight ? 0.4 : 1;
+      const color = inkFor(item.color, night);
       if (item.tool === 'pencil' && item.grain === 'water') {
         context.globalAlpha = LAYER_ALPHA;
-        context.fillStyle = grainFill(context, 'water', item.color, item.size);
+        context.fillStyle = grainFill(context, 'water', color, item.size);
         washFor(item).forEach((layer) => context.fill(layer));
         continue;
       }
       if (item.shape) {
-        strokeShape(context, item);
+        strokeShape(context, item, color);
         continue;
       }
-      context.fillStyle = item.tool === 'pencil' ? grainFill(context, item.grain ?? 'hb', item.color, item.size) : item.color;
+      context.fillStyle = item.tool === 'pencil' ? grainFill(context, item.grain ?? 'hb', color, item.size) : color;
       context.fill(pathFor(item));
     }
   }

@@ -1,12 +1,13 @@
-// "종이 질감" 속지: 도화지의 고운 결. 고운 높낮이를 만들고 왼쪽 위에서 비춘 그림자를 칠한다.
+// "종이 질감"·"다크" 속지: 도화지의 고운 결. 고운 높낮이를 만들고 왼쪽 위에서 비춘 그림자를 칠한다.
 // 그림 파일 없이 그려서 이어 붙인다.
 import { noise, tooth } from './ink/grain';
 
 const SIDE = 256;
-let made: HTMLCanvasElement | null = null;
+const made = new Map<boolean, HTMLCanvasElement>();
 
-export function paperTile(): HTMLCanvasElement {
-  if (made) return made;
+export function paperTile(night = false): HTMLCanvasElement {
+  const kept = made.get(night);
+  if (kept) return kept;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIDE;
   const context = canvas.getContext('2d')!;
@@ -26,6 +27,11 @@ export function paperTile(): HTMLCanvasElement {
       // 빛을 받는 비탈은 밝고 반대쪽은 어둡다.
       const slope = at(x + 1, y + 1) - at(x - 1, y - 1);
       const shade = Math.min(1, Math.abs(slope) * 1.6);
+      if (night) {
+        // 어두운 종이: 그늘은 검게, 빛 받는 쪽은 아주 옅게.
+        image.data.set([...(slope < 0 ? [0, 0, 0] : [255, 255, 255]), Math.round(shade * (slope < 0 ? 0.35 : 0.07) * 255)], (y * SIDE + x) * 4);
+        continue;
+      }
       const color = slope < 0 ? [110, 92, 64] : [255, 255, 255];
       // 바탕에는 미색을 아주 옅게 깐다.
       const tint = 0.025;
@@ -36,5 +42,6 @@ export function paperTile(): HTMLCanvasElement {
     }
   }
   context.putImageData(image, 0, 0);
-  return (made = canvas);
+  made.set(night, canvas);
+  return canvas;
 }

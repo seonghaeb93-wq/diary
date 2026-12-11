@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { inkFor } from '../ink/night';
+import { prefs } from '../store/prefs';
 import { FONTS, LINES, px, SIZES, SMALL } from '../text/html';
 
 const COLORS = ['#2b2b2b', '#d63a3a', '#e8791a', '#2e8b57', '#2060c0', '#8a4fbf', '#d6568c', '#8c8c8c'];
@@ -248,7 +250,7 @@ export function TextBar({ line = 1.45, onLine, onNewBox }: { line?: number; onLi
       </div>
       {menu && (
         <div className="text-row">
-          {menu === 'color' && COLORS.map((color) => button(`글자색 ${color}`, <span className="chip-dot" style={{ background: color }} />, () => run('foreColor', color), color === format?.color))}
+          {menu === 'color' && COLORS.map((color) => button(`글자색 ${color}`, <span className="chip-dot" style={{ background: inkFor(color, prefs.get().skin === 'dark') }} />, () => run('foreColor', color), inkFor(color, prefs.get().skin === 'dark') === format?.color))}
           {menu === 'back' &&
             BACKS.map((color) => button(`배경색 ${color}`, <span className={color === 'transparent' ? 'chip-dot none' : 'chip-dot'} style={{ background: color }} />, () => run('hiliteColor', color), color === format?.back))}
           {menu === 'font' && FONTS.map(([face, name]) => button(name, <span style={{ fontFamily: face }}>{name}</span>, () => run('fontName', face), face === format?.font))}

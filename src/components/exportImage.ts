@@ -1,4 +1,4 @@
-import { TEXT_CSS } from '../text/html';
+import { NIGHT_TEXT, TEXT_CSS } from '../text/html';
 // 지금 펼친 장을 PNG 파일로 저장한다. 페이지의 SVG와 필기 캔버스를 겹쳐 그린다.
 const SCALE = 2;
 
@@ -42,7 +42,7 @@ function loadText(layer: HTMLElement, width: number, height: number): Promise<HT
       return `<div style="position:absolute;left:${box.style.left};top:${box.style.top};width:${box.style.width};text-align:left">${content}</div>`;
     })
     .join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative"><style>${TEXT_CSS}</style>${boxes}</div></foreignObject></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative"><style>${TEXT_CSS}${layer.closest('main.night') ? NIGHT_TEXT : ''}</style>${boxes}</div></foreignObject></svg>`;
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
