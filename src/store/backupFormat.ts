@@ -40,6 +40,8 @@ export interface Prefs {
   skin: 'basic' | 'paper';
   /** 손가락으로도 쓰기. 기본은 끔 */
   finger: boolean;
+  /** 마우스로 쓰기(웹에서만) */
+  mouse: boolean;
   /** 다크 모드. 속지는 그대로 두고 바깥과 창만 어둡게 */
   dark: boolean;
   gutter: boolean;
@@ -152,6 +154,7 @@ export function cleanPrefs(value: unknown): Prefs {
     skin: p.skin === 'paper' ? 'paper' : 'basic',
     dark: p.dark === true,
     finger: p.finger === true,
+    mouse: p.mouse === true,
     gutter: p.gutter !== false,
     lunar: p.lunar === true,
     cover: isName(p.cover) ? p.cover : 'sky',

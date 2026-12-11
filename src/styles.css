@@ -383,9 +383,6 @@ nav a[aria-current='page'] {
 .sheet {
   display: grid;
   justify-items: center;
-  gap: 8px;
-  max-width: 96vw;
-  padding: 12px;
   background: var(--paper);
   border-radius: 14px;
 }
@@ -1557,23 +1554,22 @@ main.rack-left .stage {
   border-radius: 999px;
 }
 
-.sheet {
-  position: relative;
-}
-
-.sheet {
-  /* 오른쪽 위 작게 보기 자리를 비워 둔다 */
-  padding-inline: 56px;
-}
-
 .sheet-tools {
+  justify-self: center;
+  min-width: 0;
   max-width: 100%;
 }
 
-.shrink {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+.sheet-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.shrink,
+.add-photo {
   background: #0000000d;
 }
 
@@ -1599,27 +1595,16 @@ main.rack-left .stage {
 }
 
 /* 크게 보기: 창 크기는 도구줄과 상관없이 고정(꾸미기를 골라도 작아지지 않게), 걸이와 겹치지 않게 */
+/* 일기장 폭이 곧 쓰는 칸의 폭이다. 높이에 맞춰 남는 화면을 다 쓴다(700:380). */
 .sheet {
   grid-template-columns: minmax(0, 1fr);
-  width: min(calc(100% - 16px), 1100px);
+  width: min(100% - 16px, (100dvh - 96px) * 700 / 380);
   max-width: none;
 }
 
-/* 700:380 = 패널 비율에 양옆 여백을 더한 것 */
 .surface.large {
-  width: min(100%, calc((100dvh - 190px) * 700 / 380));
+  width: 100%;
   aspect-ratio: 700 / 380;
-}
-
-.sheet-tools {
-  justify-self: center;
-}
-
-.add-photo {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  background: #0000000d;
 }
 
 main.rack-left .overlay {
@@ -1637,14 +1622,8 @@ main.rack-bottom .overlay {
   padding-bottom: 70px;
 }
 
-main.rack-bottom .surface.large {
-  width: min(100%, calc((100dvh - 260px) * 700 / 380));
-}
-
-@media (max-width: 900px) {
-  .sheet {
-    padding: 56px 10px 12px;
-  }
+main.rack-bottom .sheet {
+  width: min(100% - 16px, (100dvh - 170px) * 700 / 380);
 }
 
 /* 붙인 것의 수정창 */

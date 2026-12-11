@@ -1,4 +1,5 @@
-import { Pointer, Settings, Redo2, Undo2 } from 'lucide-react';
+import { Mouse, Pointer, Settings, Redo2, Undo2 } from 'lucide-react';
+import { isApp } from '../store/standalone';
 import type { ActionTool } from './types';
 
 export const undo: ActionTool = {
@@ -29,6 +30,18 @@ export const finger: ActionTool = {
   group: 'write',
   run: (app) => app.toggleFinger(),
   active: (app) => app.finger,
+};
+
+/** 웹 브라우저에서만 보인다. 설치한 앱에는 없다. */
+export const mouse: ActionTool = {
+  kind: 'action',
+  id: 'mouse',
+  label: '마우스로 쓰기',
+  icon: Mouse,
+  group: 'write',
+  run: (app) => app.toggleMouse(),
+  active: (app) => app.mouse,
+  hidden: () => isApp,
 };
 
 export const decorate: ActionTool = {

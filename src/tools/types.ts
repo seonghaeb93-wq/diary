@@ -140,6 +140,8 @@ export interface AppActions {
   openSettings(): void;
   /** 손가락으로도 쓰는지 */
   finger: boolean;
+  mouse: boolean;
+  toggleMouse(): void;
   toggleFinger(): void;
 }
 

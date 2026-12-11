@@ -24,6 +24,7 @@ import { YearBackground } from './components/YearBackground';
 import { holidaysFor } from './holidays';
 import { assets } from './store/assets';
 import { prefs } from './store/prefs';
+import { isApp } from './store/standalone';
 import { store } from './store/surfaces';
 import { themeFor } from './themes';
 import { eraser, pencil, pointerTools, sticker, tape } from './tools';
@@ -172,6 +173,9 @@ export function App() {
     openSettings: () => setSettingsOpen(true),
     finger: look.finger,
     toggleFinger: () => prefs.set({ finger: !look.finger }),
+    // 설치한 앱은 브라우저와 저장 공간을 함께 써도 마우스 필기를 켜지 않는다.
+    mouse: look.mouse && !isApp,
+    toggleMouse: () => prefs.set({ mouse: !look.mouse }),
   };
 
   const saveCurrent = () => {
@@ -230,7 +234,7 @@ export function App() {
   };
 
   /** 어느 장의 표면에나 같은 것 */
-  const common = { brush, finger: look.finger, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
+  const common = { brush, finger: look.finger, mouse: look.mouse && !isApp, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
 
   const panel = (className: string, style?: CSSProperties) => {
     const large = className === 'large';
@@ -378,13 +382,16 @@ export function App() {
       {expanded && leaf >= 2 && (
         <div className="overlay">
           <div className="sheet">
-            <button className="shrink" title="작게 보기" aria-label="작게 보기" onClick={() => setExpanded(false)}>
-              <Minimize2 size={18} aria-hidden />
-            </button>
-            <button className="add-photo" title="사진 넣기" aria-label="사진 넣기" onClick={addPhoto}>
-              <ImagePlus size={18} aria-hidden />
-            </button>
-            <div className="sheet-tools">{toolbar}</div>
+            {/* 단추는 모두 윗줄에 두어, 그 아래는 끝까지 쓰는 칸이다. */}
+            <div className="sheet-head">
+              <button className="add-photo" title="사진 넣기" aria-label="사진 넣기" onClick={addPhoto}>
+                <ImagePlus size={18} aria-hidden />
+              </button>
+              <div className="sheet-tools">{toolbar}</div>
+              <button className="shrink" title="작게 보기" aria-label="작게 보기" onClick={() => setExpanded(false)}>
+                <Minimize2 size={18} aria-hidden />
+              </button>
+            </div>
             {panel('large')}
           </div>
         </div>
