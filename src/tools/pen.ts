@@ -11,5 +11,11 @@ export const pen: PointerTool = {
   palette: 'penColors',
   sizes: [3, 5, 8],
   defaultSize: 5,
+  variants: [
+    { id: 'soft', label: '약' },
+    { id: 'medium', label: '중' },
+    { id: 'brush', label: '강' },
+  ],
+  popover: 'variants',
   start: (context, point) => strokeSession('pen', context, point),
 };

@@ -1,6 +1,6 @@
 import { getStroke } from 'perfect-freehand';
 import type { Item, Point } from '../tools/types';
-import { nibPoints } from './fountain';
+import { NIB_LEVELS, nibPoints } from './fountain';
 import { TEXTURES, grainFill, noise } from './grain';
 
 const paths = new WeakMap<Item, Path2D>();
@@ -17,12 +17,15 @@ function pathFor(item: Item): Path2D {
   const length = item.points.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - item.points[i - 1][0], p[1] - item.points[i - 1][1]) : 0), 0);
   // 점이나 아주 짧은 획까지 뾰족하게 만들면 사라진다.
   const taper = nib && length > item.size * 6;
-  const outline = getStroke(nib ? nibPoints(item.points) : item.points, {
+  const level = item.nib ?? 'soft';
+  // 짧은 획은 끝이 가늘어지는 길이도 줄인다.
+  const tail = Math.min(item.size * NIB_LEVELS[level].tail, length * 0.35);
+  const outline = getStroke(nib ? nibPoints(item.points, level) : item.points, {
     size: item.size * (texture?.width ?? 1),
     thinning: marker ? 0 : texture ? 0.4 : 1,
     // 만년필은 nibPoints가 정한 굵기를 그대로 쓴다.
     ...(nib && { easing: (width: number) => width }),
-    ...(taper && { start: { taper: item.size * 1.5, cap: true }, end: { taper: item.size * 3, cap: true } }),
+    ...(taper && { start: { taper: item.size * 1.5, cap: true }, end: { taper: tail, cap: true } }),
     smoothing: 0.5,
     streamline: texture ? 0.25 : 0.35,
     simulatePressure: item.simulatePressure,
@@ -33,6 +36,12 @@ function pathFor(item: Item): Path2D {
   const rough = texture?.rough ?? 0;
   const path = new Path2D();
   outline.forEach(([x, y], i) => {
+    // 만년필은 굵은 획의 테두리가 각지지 않게 곡선으로 잇는다.
+    if (fountain && i) {
+      const [nextX, nextY] = outline[(i + 1) % outline.length];
+      path.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
+      return;
+    }
     const px = rough ? x + (noise(x, y) - 0.5) * rough * 2 : x;
     const py = rough ? y + (noise(y, x) - 0.5) * rough * 2 : y;
     if (i) path.lineTo(px, py);

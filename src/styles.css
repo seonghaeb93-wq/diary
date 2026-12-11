@@ -416,7 +416,14 @@ button.chip {
 
 .tool-popover > div {
   display: flex;
+  align-items: center;
   gap: 2px;
+}
+
+.popover-name {
+  margin-right: 6px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 /* S펜 버튼을 누른 동안에만 깔리는 보이지 않는 글자판 */

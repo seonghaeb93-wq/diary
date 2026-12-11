@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import type { NibLevel } from '../ink/fountain';
 import type { Grain } from '../ink/grain';
 
 export type Point = [x: number, y: number, pressure: number];
@@ -9,6 +10,8 @@ export interface StrokeItem {
   tool: 'pen' | 'pencil' | 'highlighter';
   /** 연필 질감 */
   grain?: Grain;
+  /** 만년필 필압 세기. 없으면 'soft' */
+  nib?: NibLevel;
   color: string;
   size: number;
   /** 마우스처럼 필압이 없는 입력 */
@@ -62,8 +65,8 @@ export interface PointerTool extends ToolBase {
   defaultSize: number;
   /** 같은 도구 안에서 고르는 종류. 첫 번째가 기본값 */
   variants?: { id: string; label: string }[];
-  /** 종류와 굵기를 도구 아래 작은 창에서 고른다 */
-  popover?: boolean;
+  /** 도구 아래 작은 창에서 고른다. 'all'은 종류와 굵기, 'variants'는 종류만(굵기는 도구 모음에) */
+  popover?: 'all' | 'variants';
   start(context: ToolContext, point: Point): ToolSession;
 }
 

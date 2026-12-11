@@ -1,3 +1,4 @@
+import type { NibLevel } from '../ink/fountain';
 import type { Grain } from '../ink/grain';
 import { recognizeShape } from '../ink/shapes';
 import type { Point, StrokeItem, ToolContext, ToolSession } from './types';
@@ -9,6 +10,7 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
     id: crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
     tool,
     ...(tool === 'pencil' && { grain: context.variant as Grain }),
+    ...(tool === 'pen' && { nib: context.variant as NibLevel }),
     color: context.color,
     size: context.size,
     simulatePressure: context.simulatePressure,

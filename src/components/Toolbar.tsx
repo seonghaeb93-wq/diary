@@ -69,10 +69,14 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
             </button>
           </Fragment>
         ))}
-        {!current.popover && (
+        {variants && !current.popover && (
           <>
-            {variants && <span className="divider" />}
+            <span className="divider" />
             {variants}
+          </>
+        )}
+        {current.popover !== 'all' && (
+          <>
             <span className="divider" />
             {sizes}
           </>
@@ -88,8 +92,11 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
 
       {menu && current.popover && (
         <div ref={popup} className="tool-popover" role="dialog" aria-label={current.label} style={menu}>
-          <div>{variants}</div>
-          <div>{sizes}</div>
+          <div>
+            {current.popover === 'variants' && <span className="popover-name">필압</span>}
+            {variants}
+          </div>
+          {current.popover === 'all' && <div>{sizes}</div>}
         </div>
       )}
     </>

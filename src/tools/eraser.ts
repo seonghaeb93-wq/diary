@@ -1,4 +1,5 @@
 import { Eraser } from 'lucide-react';
+import { NIB_LEVELS } from '../ink/fountain';
 import type { Item, Point, PointerTool } from './types';
 
 /** 점 p에서 선분 ab까지의 거리 */
@@ -33,10 +34,13 @@ function touches(item: Item, path: Point[], reach: number): boolean {
 // 빠르게 움직여도 사이를 건너뛰지 않도록 경로를 잘게 나눈다.
 const sweep = (from: Point, to: Point, radius: number) => [from, ...walk(from, to, radius)];
 
+/** 획의 대략적인 반 굵기. 필압이 센 만년필 획은 보이는 만큼 넓게 닿는다. */
+const halfWidth = (item: Item) => (item.size / 2) * (item.nib ? NIB_LEVELS[item.nib].reach : 1);
+
 /** 획 지우개: 닿은 획을 통째로 뺀 목록 */
 export function erase(items: Item[], from: Point, to: Point, radius: number): Item[] {
   const path = sweep(from, to, radius);
-  return items.filter((item) => !touches(item, path, radius + item.size / 2));
+  return items.filter((item) => !touches(item, path, radius + halfWidth(item)));
 }
 
 /** 부분 지우개: 닿은 곳만 지우고 남은 부분은 따로 떨어진 획이 된다 */
@@ -44,7 +48,7 @@ export function erasePartial(items: Item[], from: Point, to: Point, radius: numb
   const path = sweep(from, to, radius);
 
   return items.flatMap((item) => {
-    const reach = radius + item.size / 2;
+    const reach = radius + halfWidth(item);
     if (!touches(item, path, reach)) return [item];
 
     // 점 사이가 넓으면 지운 자리가 크게 비므로 촘촘히 채운 뒤 자른다.
@@ -69,7 +73,7 @@ export const eraser: PointerTool = {
   group: 'write',
   sizes: [8, 18, 36],
   defaultSize: 18,
-  popover: true,
+  popover: 'all',
   variants: [
     { id: 'stroke', label: '획' },
     { id: 'partial', label: '부분' },
