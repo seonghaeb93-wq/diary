@@ -115,7 +115,8 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
     const element = box.current!;
     const hold = (event: TouchEvent) => {
       const stylus = [...event.changedTouches].some((touch) => (touch as Touch & { touchType?: string }).touchType === 'stylus');
-      if (stylus && event.cancelable) event.preventDefault();
+      // 글상자를 누를 때는 막지 않는다. 막으면 자판이 뜨지 않는다.
+      if (stylus && event.cancelable && !(event.target as Element).closest('.text-layer.editable')) event.preventDefault();
     };
     element.addEventListener('touchstart', hold, { passive: false });
     element.addEventListener('touchmove', hold, { passive: false });

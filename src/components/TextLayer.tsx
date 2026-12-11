@@ -58,7 +58,12 @@ export function TextLayer({ items, editable, scale, width, height, pad, onChange
       setFresh(box);
       setActive(box.id);
     });
-    layer.current!.querySelector<HTMLElement>(`[data-box="${box.id}"] .text-content`)?.focus();
+    focus(box.id);
+  }
+
+  function focus(id: string) {
+    const content = layer.current!.querySelector<HTMLElement>(`[data-box="${id}"] .text-content`);
+    if (content && document.activeElement !== content) content.focus();
   }
 
   const point = (event: { clientX: number; clientY: number }) => {
@@ -78,6 +83,16 @@ export function TextLayer({ items, editable, scale, width, height, pad, onChange
         onPointerDown: (event: React.PointerEvent) => {
           event.stopPropagation();
           tap.current = event.target === layer.current ? { x: event.clientX, y: event.clientY } : null;
+          // 손가락·펜은 뗀 뒤에 마우스 신호가 따라와 방금 준 초점을 뺏는다. 그 신호를 막는다.
+          if (tap.current) event.preventDefault();
+        },
+        // 글 바깥(빈 곳·테두리)을 누른 것이 글의 초점을 가져가지 않게 한다.
+        onMouseDown: (event: React.MouseEvent) => {
+          if (!(event.target as Element).closest('.text-content')) event.preventDefault();
+        },
+        // 자판이 안 올라온 기기를 위해 누름이 끝난 뒤 한 번 더 초점을 준다.
+        onClick: () => {
+          if (active) focus(active);
         },
         onPointerMove: (event: React.PointerEvent) => event.stopPropagation(),
         onPointerUp: (event: React.PointerEvent) => {
@@ -85,10 +100,16 @@ export function TextLayer({ items, editable, scale, width, height, pad, onChange
           const from = tap.current;
           tap.current = null;
           if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 10) return;
-          // 고치던 중에 빈 곳을 누르면 마치기만 한다.
-          if (active) return (document.activeElement as HTMLElement | null)?.blur();
+          // 글을 써 둔 상자를 고치던 중에 빈 곳을 누르면 마치기만 한다. 빈 상자였다면 누른 곳에 새로 만든다.
+          const focused = document.activeElement as HTMLElement | null;
+          if (focused && layer.current!.contains(focused)) {
+            const written = !isBlank(focused.innerHTML);
+            focused.blur();
+            if (written) return;
+          }
           const at = point(event);
-          add(at.x, at.y - 18);
+          // 누른 자리가 글 안쪽이 되게 왼쪽·위로 조금 당긴다.
+          add(at.x - 12 / scale, at.y - 12 / scale);
         },
         onContextMenu: (event: React.MouseEvent) => event.stopPropagation(),
       })}
