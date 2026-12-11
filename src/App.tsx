@@ -1,5 +1,5 @@
 import { Maximize2, RotateCcw, X } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { config } from '../diary.config';
 import { PAGE, PANEL, calendarCells, cellAt, miniCells, monthKey } from './calendar/grid';
 import { InkSurface, type Brush } from './components/InkSurface';
@@ -42,7 +42,19 @@ export function App() {
   useSyncExternalStore(store.subscribe, store.version);
   const canInstall = useSyncExternalStore(install.subscribe, install.available);
 
-  const zoom = useZoom();
+  /** 두 손가락 톡으로 지우개에서 돌아갈 도구 */
+  const beforeEraser = useRef<PointerTool>(pen);
+  const zoom = useZoom({
+    canNext: month < 12,
+    canPrevious: month > 1,
+    onSwipe: (step) => {
+      location.hash = monthKey(config.year, month + step);
+    },
+    onTwoFingerTap: () => {
+      if (tool !== eraser) beforeEraser.current = tool;
+      setTool(tool === eraser ? beforeEraser.current : eraser);
+    },
+  });
   const { reset } = zoom;
   useEffect(() => reset(), [month, reset]);
 
@@ -137,7 +149,13 @@ export function App() {
         <div
           className="page"
           ref={zoom.page}
-          style={zoom.view.scale > 1 ? { transform: `translate(${zoom.view.x}px, ${zoom.view.y}px) scale(${zoom.view.scale})` } : undefined}
+          style={
+            zoom.view.scale > 1
+              ? { transform: `translate(${zoom.view.x}px, ${zoom.view.y}px) scale(${zoom.view.scale})` }
+              : zoom.pull
+                ? { transform: `translateX(${zoom.pull}px)`, transition: 'none' }
+                : undefined
+          }
         >
           <InkSurface
             key={monthId}

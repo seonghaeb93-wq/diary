@@ -140,12 +140,11 @@ function Panel({ color, onColor, onPick }: { color: string; onColor(color: strin
             {!slot && <Plus size={16} aria-hidden />}
           </button>
         ))}
+        <button className="dropper" title="화면에서 색 가져오기" aria-label="화면에서 색 가져오기" onClick={onPick}>
+          <Pipette size={18} aria-hidden />
+        </button>
       </div>
       <p className="hint">+ 로 저장 · 길게 누르면 바꾸기</p>
-
-      <button className="wide" onClick={onPick}>
-        <Pipette size={16} aria-hidden /> 스포이트
-      </button>
 
       <label className="code">
         색 코드
@@ -181,7 +180,7 @@ export function ColorPicker({ color, custom, onColor }: { color: string; custom:
 
   function open() {
     const bounds = trigger.current!.getBoundingClientRect();
-    setAt({ top: bounds.bottom + 8, left: Math.max(8, Math.min(bounds.left - 90, window.innerWidth - 228)) });
+    setAt({ top: bounds.bottom + 8, left: Math.max(8, Math.min(bounds.left - 90, window.innerWidth - 260)) });
     setState('open');
   }
 

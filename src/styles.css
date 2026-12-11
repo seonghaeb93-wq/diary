@@ -113,6 +113,8 @@ nav a[aria-current='page'] {
 }
 
 .page {
+  /* 덜 당기고 놓으면 부드럽게 제자리로 */
+  transition: transform 0.18s;
   position: relative;
   width: min(100cqw, 160cqh);
   aspect-ratio: 16 / 10;
@@ -252,7 +254,7 @@ button.chip {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  width: 220px;
+  width: 252px;
   padding: 14px 20px;
   overflow-y: auto;
   background: var(--paper);
@@ -321,7 +323,7 @@ button.chip {
 
 .slots {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
 .slots button {
@@ -339,13 +341,9 @@ button.chip {
   color: #888;
 }
 
-.picker .wide {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
+.slots button.dropper {
+  border-color: transparent;
   background: #0000000d;
-  font-size: 14px;
 }
 
 .code {

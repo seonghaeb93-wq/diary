@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hexToHsv, hsvToHex, parseHex } from './ink/color';
 import { hasBarrel, hoverBarrel } from './ink/input';
+import { swipeOffset, swipeStep } from './ink/swipe';
 import { HOME, MAX_SCALE, clampView, zoomAt } from './ink/view';
 import { calendarCells, miniCells, CALENDAR } from './calendar/grid';
 import holidays from './holidays/KR/2027.json';
@@ -121,5 +122,19 @@ describe('색 코드', () => {
     for (const hex of ['#000000', '#ffffff', '#2b2b2b', '#1f5fbf', '#d63c3c', '#ffd84d', '#8a4fbf']) {
       expect(hsvToHex(hexToHsv(hex))).toBe(hex);
     }
+  });
+});
+
+describe('달 넘기기', () => {
+  it('1월에서는 오른쪽으로만 당겨진다', () => {
+    expect(swipeOffset(200, true, false)).toBe(200);
+    expect(swipeOffset(-200, true, false)).toBe(0);
+    expect(swipeStep(200, 1000)).toBe(1);
+  });
+
+  it('조금만 당기면 넘어가지 않고, 반대쪽은 이전 달이다', () => {
+    expect(swipeStep(60, 1000)).toBe(0);
+    expect(swipeOffset(-200, true, true)).toBe(-200);
+    expect(swipeStep(-200, 1000)).toBe(-1);
   });
 });
