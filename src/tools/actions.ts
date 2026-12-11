@@ -1,4 +1,4 @@
-import { Download, Palette, Redo2, Undo2 } from 'lucide-react';
+import { Download, Settings, Redo2, Undo2 } from 'lucide-react';
 import type { ActionTool } from './types';
 
 export const undo: ActionTool = {
@@ -25,7 +25,7 @@ export const decorate: ActionTool = {
   kind: 'action',
   id: 'decorate',
   label: '꾸밈 설정',
-  icon: Palette,
+  icon: Settings,
   group: 'settings',
   run: (app) => app.openSettings(),
 };
