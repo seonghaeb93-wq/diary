@@ -1161,6 +1161,43 @@ main.rack-left .stage {
   border-radius: 0 0 6px 6px;
 }
 
+/* 덮은 책의 인덱스: 작은 책에는 작게 */
+.binder-closed .tab.right {
+  right: -5px;
+  width: 14px;
+}
+
+.binder-closed .tab.top,
+.binder-closed .tab.bottom {
+  height: 11px;
+}
+
+.binder-closed .tab.top {
+  top: -5px;
+}
+
+.binder-closed .tab.bottom {
+  bottom: -5px;
+}
+
+.binder-shut .tab.right {
+  right: -12px;
+  width: 24px;
+}
+
+.binder-shut .tab.top,
+.binder-shut .tab.bottom {
+  height: 24px;
+}
+
+.binder-shut .tab.top {
+  top: -12px;
+}
+
+.binder-shut .tab.bottom {
+  bottom: -12px;
+}
+
 .binder-shade {
   position: fixed;
   inset: 0;
@@ -1253,9 +1290,15 @@ main.rack-left .stage {
   height: 11px;
 }
 
+/* 펼치거나 작게 한 책의 단추는 책 위쪽에 둔다. */
+.binder-open > .shut,
+.binder-mini > .shut {
+  top: -34px;
+}
+
 .binder-small {
   position: absolute;
-  top: -14px;
+  top: -34px;
   right: 30px;
   background: #fffc;
   border-radius: 50%;
@@ -1669,11 +1712,25 @@ main.rack-bottom .surface.large {
 }
 
 /* 스티커북은 옆으로 밀면 넘긴다. 목록이 스크롤 영역이라, 막지 않으면 브라우저가 '뒤로 가기'로 받는다. */
+/* 손가락 밀기를 브라우저가 스크롤로 가져가면 넘기기가 끊긴다. */
 .binder-paper,
 .binder-paper .stickers,
 .binder-paper .covers {
-  touch-action: pan-y;
+  touch-action: none;
   overscroll-behavior: contain;
+}
+
+/* 화면이 낮아 스티커 칸을 위아래로 밀어야 할 때만 스크롤을 둔다. */
+@media (max-height: 460px) {
+  .binder-paper .stickers {
+    touch-action: pan-y;
+  }
+}
+
+/* 넘기는 동안에도 다음 넘기기를 받을 수 있게, 숨기지 않고 투명하게 둔다. */
+.binder-paper[style*='hidden'] {
+  visibility: visible !important;
+  opacity: 0;
 }
 
 html,

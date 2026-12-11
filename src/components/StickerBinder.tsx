@@ -80,13 +80,17 @@ function leaves(order: Prefs['order']): Leaf[] {
     ...ALL_PAGES.map((page): Leaf => {
       const key = `a:${PAGE_NO[page.title]}`;
       const ids = arranged(page.arts.map((art) => art.id), order[key]);
-      return { key, title: page.title, name: page.title, label: page.title, kind: 'art', ids, group: key, all: ids };
+      // '식물 2'처럼 이어지는 장은 장 위에 이름을 쓰지 않고 목록에만 보인다.
+      return { key, title: / \d+$/.test(page.title) ? '' : page.title, name: page.title, label: page.title, kind: 'art', ids, group: key, all: ids };
     }),
     ...assets.pages().flatMap((name) => split(`c:${name}`, name, 'custom', arranged(own.filter((asset) => asset.page === name).map((asset) => asset.id), order[`c:${name}`]), PER_PAGE)),
   ];
 }
-/** 이만큼(px) 옆으로 밀면 넘긴다 */
-const SWIPE = 50;
+/** 이만큼(px) 옆으로 밀면 넘긴다. 빠르게 튕기면 더 짧아도 된다. */
+const SWIPE = 45;
+const QUICK_SWIPE = 28;
+/** 0은 '옮긴 적 없음'이라 가장 앞자리는 이 값이다. */
+const MIN_AT = 0.001;
 const MARK_COLORS = ['#ff8fa8', '#ffb74d', '#ffe066', '#8fd18f', '#7ec8ff', '#b39ddb'];
 
 const Rings = () => (
@@ -100,26 +104,31 @@ const Rings = () => (
 /** 이보다 짧게(ms) 왼쪽으로 튕기면 표지를 넘긴다. 더 길면 책을 옮긴 것이다. */
 const FLICK = 250;
 
-/** 다이어리 밖으로 튀어나온 인덱스. 끌어서 위·오른쪽·아래 변으로 옮긴다. */
-function Tabs({ book, marks, onMove, onOpen }: { book: Leaf[]; marks: Prefs['bookmarks']; onMove(page: string, mark: Mark): void; onOpen(page: number): void }) {
+/** 인덱스 자리(0~1)를 변 위의 위치(%)로 */
+const ALONG = 82;
+
+/** 다이어리 밖으로 튀어나온 인덱스. 끌어서 위·오른쪽·아래 변의 원하는 자리로 옮긴다. */
+function Tabs({ book, marks, closed, onChange, onOpen }: { book: Leaf[]; marks: Prefs['bookmarks']; closed: boolean; onChange(marks: Prefs['bookmarks']): void; onOpen(page: number): void }) {
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
-  // 붙인 순서와 상관없이, 앞 장의 인덱스가 변의 앞쪽(위·왼쪽)에 온다.
   const index = (key: string) => book.findIndex((leaf) => leaf.key === key);
   const sorted = Object.entries(marks)
     .filter(([key]) => index(key) >= 0)
     .sort(([a], [b]) => index(a) - index(b));
-  const place = (page: string, side: Mark['side']) => {
-    const same = sorted.filter(([, mark]) => mark.side === side);
-    return same.findIndex(([other]) => other === page) / Math.max(5, same.length - 1);
+  /** 옮긴 적이 없는 것(at 0)은 장 순서대로 놓는다. */
+  const spot = (page: string) => {
+    const mark = marks[page];
+    if (mark.at) return mark.at;
+    const same = sorted.filter(([, other]) => other.side === mark.side);
+    return Math.max(MIN_AT, same.findIndex(([other]) => other === page) / Math.max(5, same.length - 1));
   };
 
   return sorted.map(([page, mark]) => (
     <button
       key={page}
       className={`tab ${mark.side}`}
-      // 겹칠 만큼 많으면 앞 장 것이 위에 보인다.
-      style={{ background: mark.color, zIndex: book.length - index(page), [mark.side === 'right' ? 'top' : 'left']: `${3 + place(page, mark.side) * 82}%` }}
+      // 겹치면 앞 장 것이 위에 보인다. 덮은 책에서는 표지 뒤로 들어가 튀어나온 부분만 보인다.
+      style={{ background: mark.color, zIndex: closed ? -index(page) - 1 : book.length - index(page), [mark.side === 'right' ? 'top' : 'left']: `${3 + spot(page) * ALONG}%` }}
       title={book[index(page)].name}
       aria-label={`${book[index(page)].name} 인덱스`}
       onPointerDown={(event) => {
@@ -131,18 +140,21 @@ function Tabs({ book, marks, onMove, onOpen }: { book: Leaf[]; marks: Prefs['boo
         if (!d || !event.buttons) return;
         if (!d.moved && Math.hypot(event.clientX - d.x, event.clientY - d.y) < 8) return;
         d.moved = true;
-        // 가장 가까운 가장자리(위·오른쪽·아래)를 따라 붙는다.
-        const book = event.currentTarget.parentElement!.getBoundingClientRect();
-        const x = (event.clientX - book.left) / book.width;
-        const y = (event.clientY - book.top) / book.height;
+        // 가장 가까운 가장자리(위·오른쪽·아래)를 따라 손을 따라온다.
+        const bounds = event.currentTarget.parentElement!.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) / bounds.width;
+        const y = (event.clientY - bounds.top) / bounds.height;
         const distances = [
-          ['top', Math.abs(y) * book.height],
-          ['right', Math.abs(1 - x) * book.width],
-          ['bottom', Math.abs(1 - y) * book.height],
+          ['top', Math.abs(y) * bounds.height],
+          ['right', Math.abs(1 - x) * bounds.width],
+          ['bottom', Math.abs(1 - y) * bounds.height],
         ] as const;
         const side = [...distances].sort((a, b) => a[1] - b[1])[0][0];
-        // 변만 고른다. 변 안의 자리는 장 순서가 정한다.
-        if (side !== mark.side) onMove(page, { ...mark, side });
+        // 인덱스의 가운데(폭의 절반 6.5%)가 손끝에 오게 한다.
+        const at = Math.max(MIN_AT, Math.min(1, (((side === 'right' ? y : x) * 100 - 6.5 - 3) / ALONG)));
+        // 다른 인덱스가 따라 밀리지 않게 지금 자리를 함께 적는다.
+        const fixed = Object.fromEntries(sorted.map(([key, other]) => [key, { ...other, at: spot(key) }]));
+        onChange({ ...marks, ...fixed, [page]: { ...mark, side, at } });
       }}
       onClick={() => {
         if (!drag.current?.moved) onOpen(index(page));
@@ -150,6 +162,12 @@ function Tabs({ book, marks, onMove, onOpen }: { book: Leaf[]; marks: Prefs['boo
       }}
     />
   ));
+}
+
+/** 새 인덱스를 오른쪽 변의 빈자리에 둔다. */
+function freeSpot(marks: Prefs['bookmarks']) {
+  const taken = Object.values(marks).filter((mark) => mark.side === 'right').map((mark, i) => mark.at || i / 5);
+  return [MIN_AT, 0.2, 0.4, 0.6, 0.8, 1].find((at) => taken.every((other) => Math.abs(other - at) > 0.15)) ?? 1;
 }
 
 interface Props {
@@ -257,22 +275,44 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
     requestAnimationFrame(() => paper.current && flip(turning.copy, paper.current, turning.direction));
   }, [spread]);
 
-  /** 펼친 장 위에서 옆으로 밀면 넘긴다. 책 밖에 놓으면 스티커 끌어다 붙이기다. */
+  /**
+   * 펼친 장 위에서 옆으로 밀면 넘긴다. 첫 장에서 오른쪽으로, 끝 장에서 왼쪽으로 밀면 덮어 작게 둔다.
+   * 책 밖에 놓으면 스티커 끌어다 붙이기다.
+   */
   const swipe = (event: React.PointerEvent) => {
-    if (!(event.target as Element).closest('.pick')) held.current = false;
-    const { pointerId, clientX, clientY } = event;
+    const target = event.target as Element;
+    if (!target.closest('.pick')) held.current = false;
+    // 링은 책을 잡아 옮기는 곳이다.
+    if (target.closest('.rings')) return;
+    const fromSticker = !!target.closest('.pick');
+    const { pointerId, clientX, clientY, timeStamp } = event;
+    // 브라우저가 중간에 가로채도(pointercancel) 마지막 자리로 판단한다.
+    const last = { x: clientX, y: clientY };
+    const move = (next: PointerEvent) => {
+      if (next.pointerId === pointerId) Object.assign(last, { x: next.clientX, y: next.clientY });
+    };
     const end = (next: PointerEvent) => {
       if (next.pointerId !== pointerId) return;
+      window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
+      if (next.type === 'pointerup') move(next);
       // 꾹 눌러 옮기는 중이면 넘기지 않는다.
       if (held.current) return;
       const bounds = paper.current?.getBoundingClientRect();
-      if (next.type !== 'pointerup' || !bounds) return;
-      const [dx, dy] = [next.clientX - clientX, next.clientY - clientY];
-      const within = next.clientX >= bounds.left && next.clientX <= bounds.right && next.clientY >= bounds.top && next.clientY <= bounds.bottom;
-      if (within && Math.abs(dx) >= SWIPE && Math.abs(dx) > Math.abs(dy) * 1.3) turnTo(shown + (dx < 0 ? 1 : -1));
+      if (!bounds) return;
+      const [dx, dy] = [last.x - clientX, last.y - clientY];
+      const within = last.x >= bounds.left && last.x <= bounds.right && last.y >= bounds.top && last.y <= bounds.bottom;
+      const need = next.timeStamp - timeStamp < FLICK ? QUICK_SWIPE : SWIPE;
+      // 스티커를 책 밖으로 끌어낸 것은 붙이기다.
+      if ((fromSticker && !within) || Math.abs(dx) < need || Math.abs(dx) < Math.abs(dy) * 1.1) return;
+      const turned = shown + (dx < 0 ? 1 : -1);
+      if (turned < 0 || turned >= spreads) {
+        finishFlip();
+        setView('icon');
+      } else turnTo(turned);
     };
+    window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
   };
@@ -445,7 +485,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
             title="인덱스 붙이기"
             aria-label="인덱스 붙이기"
             aria-pressed={!!mark}
-            onClick={() => setMark(leaf.key, mark ? null : { color: MARK_COLORS[index % MARK_COLORS.length], side: 'right', at: 0 })}
+            onClick={() => setMark(leaf.key, mark ? null : { color: MARK_COLORS[index % MARK_COLORS.length], side: 'right', at: freeSpot(marks) })}
           >
             <Bookmark size={18} fill={mark?.color ?? 'none'} aria-hidden />
           </button>
@@ -584,7 +624,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
           {close}
         </>
       )}
-      <Tabs book={book} marks={marks} onMove={setMark} onOpen={openAt} />
+      <Tabs book={book} marks={marks} closed={!open} onChange={onMarks} onOpen={openAt} />
       {making !== null && (
         <StickerMaker
           pages={assets.pages()}
