@@ -1,4 +1,5 @@
 // 백업 파일의 형식과 합치는 규칙. 저장소를 건드리지 않아 따로 검사할 수 있다.
+import { isCap } from '../decor/caps';
 import type { Item } from '../tools/types';
 import type { SurfaceRecord } from './surfaces';
 
@@ -67,7 +68,10 @@ const numbers = (...values: unknown[]) => values.every(Number.isFinite);
 function isItem(value: unknown): value is Item {
   const item = value as Item;
   if (!item || typeof item.id !== 'string' || item.id.length > 80) return false;
-  if (item.type === 'tape') return isName(item.pattern) && numbers(item.x1, item.y1, item.x2, item.y2, item.width);
+  if (item.type === 'tape') {
+    const caps = [item.cap1, item.cap2].every((cap) => cap === undefined || isCap(cap));
+    return caps && isName(item.pattern) && numbers(item.x1, item.y1, item.x2, item.y2, item.width);
+  }
   if (item.type === 'sticker') return isName(item.art) && numbers(item.x, item.y, item.size, item.rotation);
   return (
     item.type === 'stroke' &&

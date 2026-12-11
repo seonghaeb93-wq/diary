@@ -1,11 +1,12 @@
 // 8공 스티커 다이어리. 놓인 자리에서 펼쳐지고, 펼친 채로 다이어리에 붙인다.
 import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, X } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { ALL_PAGES } from '../decor/catalog';
 import { StickerArt } from '../decor/DecorShapes';
 import { assets } from '../store/assets';
 import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
+import { clonePage, coverWith, finishFlip, flip } from './flip';
 import { Floating } from './Floating';
 import { didPull, startPull } from './pull';
 
@@ -14,6 +15,8 @@ const OWN = ALL_PAGES.length;
 const COVER = OWN + 1;
 const TITLES = [...ALL_PAGES.map((page) => page.title), '내 이미지', '표지'];
 const SPREADS = Math.ceil(TITLES.length / 2);
+/** 이만큼(px) 옆으로 밀면 넘긴다 */
+const SWIPE = 50;
 const MARK_COLORS = ['#ff8fa8', '#ffb74d', '#ffe066', '#8fd18f', '#7ec8ff', '#b39ddb'];
 
 const Rings = () => (
@@ -95,6 +98,40 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
+
+  const paper = useRef<HTMLDivElement>(null);
+  const leaving = useRef<{ copy: HTMLElement; direction: number } | null>(null);
+  const turnTo = (next: number) => {
+    if (next < 0 || next >= SPREADS || next === spread) return;
+    finishFlip();
+    const copy = clonePage(paper.current!);
+    coverWith(copy, paper.current!);
+    leaving.current = { copy, direction: Math.sign(next - spread) };
+    setSpread(next);
+  };
+  useLayoutEffect(() => {
+    const turning = leaving.current;
+    if (!turning) return;
+    leaving.current = null;
+    requestAnimationFrame(() => paper.current && flip(turning.copy, paper.current, turning.direction));
+  }, [spread]);
+
+  /** 펼친 장 위에서 옆으로 밀면 넘긴다. 책 밖에 놓으면 스티커 끌어다 붙이기다. */
+  const swipe = (event: React.PointerEvent) => {
+    const { pointerId, clientX, clientY } = event;
+    const end = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      const bounds = paper.current?.getBoundingClientRect();
+      if (next.type !== 'pointerup' || !bounds) return;
+      const [dx, dy] = [next.clientX - clientX, next.clientY - clientY];
+      const within = next.clientX >= bounds.left && next.clientX <= bounds.right && next.clientY >= bounds.top && next.clientY <= bounds.bottom;
+      if (within && Math.abs(dx) >= SWIPE && Math.abs(dx) > Math.abs(dy) * 1.3) turnTo(spread + (dx < 0 ? 1 : -1));
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
 
   const openAt = (page: number) => {
     setSpread(Math.floor(page / 2));
@@ -234,15 +271,15 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
           <svg className="binder-skin" viewBox="0 0 200 130" preserveAspectRatio="none" aria-hidden>
             <CoverFill cover={cover} width={200} height={130} />
           </svg>
-          <div className="binder-paper">
+          <div className="binder-paper" ref={paper} onPointerDown={swipe}>
             {page(spread * 2)}
             <Rings />
             {page(spread * 2 + 1)}
           </div>
-          <button className="turn prev" aria-label="이전 장" disabled={spread === 0} onClick={() => setSpread(spread - 1)}>
+          <button className="turn prev" aria-label="이전 장" disabled={spread === 0} onClick={() => turnTo(spread - 1)}>
             <ChevronLeft aria-hidden />
           </button>
-          <button className="turn next" aria-label="다음 장" disabled={spread === SPREADS - 1} onClick={() => setSpread(spread + 1)}>
+          <button className="turn next" aria-label="다음 장" disabled={spread === SPREADS - 1} onClick={() => turnTo(spread + 1)}>
             <ChevronRight aria-hidden />
           </button>
           <select className="jump" aria-label="장 고르기" value={spread} onChange={(event) => setSpread(Number(event.target.value))}>

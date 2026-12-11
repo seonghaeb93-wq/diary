@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
+import { ImagePlus, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { config } from '../diary.config';
 import { LAST_LEAF, leafFromHash, leafHash, leafName, leafOfMonth, monthOf } from './book';
@@ -19,6 +19,7 @@ import { Toolbar } from './components/Toolbar';
 import { useZoom } from './components/useZoom';
 import { YearBackground } from './components/YearBackground';
 import { holidaysFor } from './holidays';
+import { assets } from './store/assets';
 import { backupReminder, chooseBackup, exportBackup } from './store/backup';
 import { install } from './store/install';
 import { prefs } from './store/prefs';
@@ -31,6 +32,8 @@ const holidays = holidaysFor(config.country, config.year);
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const YEAR_ID = `year:${config.year}`;
 const COVER_ID = `cover:${config.year}`;
+/** 크게 보기에서 하루 칸 양옆에 더 쓰는 여백 */
+const MARGIN = 175;
 
 const toolDefaults = Object.fromEntries(
   [...pointerTools, tape, sticker].map((tool) => [
@@ -54,6 +57,8 @@ export function App() {
   const [mouseWrites, setMouseWrites] = useState(false);
   /** 꾸미기를 고르기 전에 쓰던 도구. 붙이고 나면 돌아간다. */
   const lastWritingTool = useRef<PointerTool>(pencil);
+  /** 사진 고르기 창이 닫힐 때까지 입력 요소를 붙잡아 둔다 */
+  const photoInput = useRef<HTMLInputElement | null>(null);
   /** 잠깐 보여 주는 안내 */
   const [notice, setNotice] = useState('');
   useEffect(() => {
@@ -234,11 +239,38 @@ export function App() {
   /** 어느 장의 표면에나 같은 것 */
   const common = { brush, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
 
-  const panel = (className: string, style?: CSSProperties) => (
-    <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} zoom={className === 'panel' ? zoom.settled : 1} className={className} style={style} {...common}>
-      <PanelBackground title={panelTitle} theme={theme} paper={look.paper} />
-    </InkSurface>
-  );
+  const panel = (className: string, style?: CSSProperties) => {
+    const large = className === 'large';
+    return (
+      <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} pad={large ? MARGIN : 0} zoom={large ? 1 : zoom.settled} className={className} style={style} {...common}>
+        <PanelBackground title={panelTitle} theme={theme} paper={look.paper} />
+        {/* 작게 보기에 보이는 범위 */}
+        {large && [-8, PANEL.width + 8].map((x) => <line key={x} x1={x} x2={x} y1={0} y2={PANEL.height} stroke={theme.line} strokeDasharray="3 5" />)}
+      </InkSurface>
+    );
+  };
+
+  /** 사진을 골라 크게 보기의 왼쪽 여백에 즉석사진으로 붙인다 */
+  const addPhoto = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      assets.add(file, 'sticker').then(
+        (asset) => {
+          const current = store.items(panelId);
+          if (!current) return;
+          const id = `photo-${Date.now().toString(36)}`;
+          store.commit(panelId, [...current, { type: 'sticker', id, art: `frame:${asset}`, x: -MARGIN / 2, y: PANEL.height / 2, size: 150, rotation: -3 }]);
+        },
+        (cause: unknown) => setNotice(cause instanceof Error ? cause.message : '사진을 넣지 못했습니다.'),
+      );
+    };
+    photoInput.current = input;
+    input.click();
+  };
 
   return (
     <main className={isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : undefined} style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
@@ -354,6 +386,9 @@ export function App() {
           <div className="sheet">
             <button className="shrink" title="작게 보기" aria-label="작게 보기" onClick={() => setExpanded(false)}>
               <Minimize2 size={18} aria-hidden />
+            </button>
+            <button className="add-photo" title="사진 넣기" aria-label="사진 넣기" onClick={addPhoto}>
+              <ImagePlus size={18} aria-hidden />
             </button>
             <div className="sheet-tools">{toolbar}</div>
             {panel('large')}

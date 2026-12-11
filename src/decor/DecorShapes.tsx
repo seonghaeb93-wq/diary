@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { assets } from '../store/assets';
 import type { DecorItem, Item, StickerItem, TapeItem } from '../tools/types';
 import type { Shape } from './art';
+import { tapePath } from './caps';
 import { ART } from './catalog';
 import { handles, isDecor } from './geometry';
 import { TapePattern, tapeStyle } from './tapes';
@@ -75,33 +76,31 @@ function StickerView({ item }: { item: StickerItem }) {
   );
 }
 
-/** 길이 length, 폭 width의 테두리. 양 끝은 손으로 찢은 모양 */
-export function tapePath(length: number, width: number): string {
-  const half = width / 2;
-  const teeth = 5;
-  const bite = width * 0.09;
-  const right = Array.from({ length: teeth + 1 }, (_, i) => `L${length - (i % 2 ? bite : 0)} ${-half + (width * i) / teeth}`);
-  const left = Array.from({ length: teeth + 1 }, (_, i) => `L${i % 2 ? bite : 0} ${half - (width * i) / teeth}`);
-  return `M0 ${-half}${right.join('')}${left.join('')}Z`;
-}
-
 function TapeView({ item, fill }: { item: TapeItem; fill: string }) {
-  const length = Math.hypot(item.x2 - item.x1, item.y2 - item.y1);
-  const angle = (Math.atan2(item.y2 - item.y1, item.x2 - item.x1) * 180) / Math.PI;
+  // 왼쪽에서 오른쪽으로 그려야 글자 무늬가 뒤집히지 않는다.
+  const flipped = item.x2 < item.x1;
+  const [x1, y1, x2, y2] = flipped ? [item.x2, item.y2, item.x1, item.y1] : [item.x1, item.y1, item.x2, item.y2];
+  const [start, end] = flipped ? [item.cap2, item.cap1] : [item.cap1, item.cap2];
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+  const path = tapePath(length, item.width, start, end, item.id);
   return (
-    <g transform={`translate(${item.x1} ${item.y1}) rotate(${angle})`}>
-      <path d={tapePath(length, item.width)} fill="#000" opacity={0.08} transform="translate(1 2)" />
-      <path d={tapePath(length, item.width)} fill={fill} opacity={0.82} />
+    <g transform={`translate(${x1} ${y1}) rotate(${angle})`}>
+      <path d={path} fill="#000" opacity={0.08} transform="translate(1 2)" />
+      <path d={path} fill={fill} opacity={0.82} />
     </g>
   );
 }
 
+const TRASH = 'M-6 -4h12M-2 -4v-2h4v2M-4.5 -4l1 10h7l1-10';
+const PENCIL = 'M-5 5l1-4l7-7l3 3l-7 7ZM1 -4l3 3';
+
 function Selection({ item, unit }: { item: DecorItem; unit: number }) {
-  const { remove, resize } = handles(item);
+  const { remove, resize, edit } = handles(item, unit);
   const knob = (at: { x: number; y: number }, color: string, mark: string) => (
     <g transform={`translate(${at.x} ${at.y}) scale(${unit})`}>
       <circle r={13} fill="#fff" stroke={color} strokeWidth={2.5} />
-      <path d={mark} stroke={color} strokeWidth={2.5} strokeLinecap="round" fill="none" />
+      <path d={mark} stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </g>
   );
   return (
@@ -121,7 +120,8 @@ function Selection({ item, unit }: { item: DecorItem; unit: number }) {
       ) : (
         <line x1={item.x1} y1={item.y1} x2={item.x2} y2={item.y2} stroke="#3b8fd4" strokeWidth={1.5 * unit} strokeDasharray={`${6 * unit} ${4 * unit}`} />
       )}
-      {knob(remove, '#e05260', 'M-4 -4L4 4M4 -4L-4 4')}
+      {knob(remove, '#e05260', TRASH)}
+      {knob(edit, '#3f9d6b', PENCIL)}
       {knob(resize, '#3b8fd4', 'M-4 4L4 -4M0 -4h4v4M0 4h-4v-4')}
     </g>
   );
@@ -135,26 +135,30 @@ interface Props {
   selected: string | null;
   /** 화면 1px이 페이지 좌표로 얼마인지 */
   unit: number;
+  /** 양옆에 더 있는 여백 */
+  pad?: number;
 }
 
-export function DecorLayer({ items, width, height, selected, unit }: Props) {
+export function DecorLayer({ items, width, height, selected, unit, pad = 0 }: Props) {
   const prefix = useId().replace(/:/g, '');
   const decor = items.filter(isDecor);
-  // 모르는 무늬 이름은 첫 무늬로 보여 준다.
-  const patterns = [...new Set(decor.flatMap((item) => (item.type === 'tape' ? [tapeStyle(item.pattern).id] : [])))];
+  const view = `${-pad} 0 ${width + pad * 2} ${height}`;
   const chosen = decor.find((item) => item.id === selected);
 
   return (
     <>
-      <svg className="decor" viewBox={`0 0 ${width} ${height}`}>
+      <svg className="decor" viewBox={view}>
         <defs>
-          {patterns.map((pattern) => (
-            <TapePattern key={pattern} id={`${prefix}-${pattern}`} tape={tapeStyle(pattern)} />
-          ))}
+          {/* 모르는 무늬 이름은 첫 무늬로 보여 준다. 무늬는 조각의 길이에 맞추므로 조각마다 하나 */}
+          {decor.map((item, i) =>
+            item.type === 'tape' ? (
+              <TapePattern key={item.id} id={`${prefix}-${i}`} tape={tapeStyle(item.pattern)} fit={{ width: item.width, length: Math.hypot(item.x2 - item.x1, item.y2 - item.y1) }} />
+            ) : null,
+          )}
         </defs>
-        {decor.map((item) =>
+        {decor.map((item, i) =>
           item.type === 'tape' ? (
-            <TapeView key={item.id} item={item} fill={`url(#${prefix}-${tapeStyle(item.pattern).id})`} />
+            <TapeView key={item.id} item={item} fill={`url(#${prefix}-${i})`} />
           ) : (
             <StickerView key={item.id} item={item} />
           ),
@@ -162,7 +166,7 @@ export function DecorLayer({ items, width, height, selected, unit }: Props) {
       </svg>
       {/* 고른 표시는 필기보다 위에 그린다 */}
       {chosen && (
-        <svg className="decor-selection" viewBox={`0 0 ${width} ${height}`}>
+        <svg className="decor-selection" viewBox={view}>
           <Selection item={chosen} unit={unit} />
         </svg>
       )}

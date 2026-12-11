@@ -14,7 +14,8 @@ function drop(pulled: Pulled, clientX: number, clientY: number) {
   if (!surface || !id || !items) return;
   const [width, height] = [Number(surface.dataset.w), Number(surface.dataset.h)];
   const bounds = surface.getBoundingClientRect();
-  const x = ((clientX - bounds.left) / bounds.width) * width;
+  const pad = Number(surface.dataset.pad) || 0;
+  const x = ((clientX - bounds.left) / bounds.width) * (width + pad * 2) - pad;
   const y = ((clientY - bounds.top) / bounds.height) * height;
 
   const strip = tapeWidth(width);
@@ -22,7 +23,7 @@ function drop(pulled: Pulled, clientX: number, clientY: number) {
     pulled.type === 'tape'
       ? { type: 'tape', id: newId(), pattern: pulled.pattern, x1: x - strip * 3, y1: y, x2: x + strip * 3, y2: y, width: strip }
       : { type: 'sticker', id: newId(), art: pulled.art, x, y, size: stickerSize(width, pulled.art), rotation: 0 };
-  store.commit(id, [...items, inside(item, width, height)]);
+  store.commit(id, [...items, inside(item, width, height, pad)]);
 }
 
 /**
@@ -48,6 +49,8 @@ export function startPull(event: React.PointerEvent, ghost: Element, pulled: Pul
       copy.appendChild(ghost.cloneNode(true));
       document.body.appendChild(copy);
     }
+    // 스티커북 위에서는 책장 넘기기일 수 있으니 따라오는 그림을 감춘다.
+    copy.style.visibility = document.elementFromPoint(next.clientX, next.clientY)?.closest('.binder-open') ? 'hidden' : '';
     copy.style.transform = `translate(${next.clientX}px, ${next.clientY}px) translate(-50%, -50%)`;
   };
   const end = (next: PointerEvent) => {

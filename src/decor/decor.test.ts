@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { backupAge, parseBackup, makeBackup } from '../store/backupFormat';
 import { lunarLabel, lunarOf } from '../calendar/lunar';
 import { ALL_PAGES, ART } from './catalog';
-import { inside } from './geometry';
+import { CAPS, tapePath } from './caps';
+import { handles, inside, reorder } from './geometry';
 
 describe('스티커 목록', () => {
   const arts = ALL_PAGES.flatMap((page) => page.arts);
@@ -57,5 +58,59 @@ describe('음력', () => {
   });
   it('윤달을 표시한다', () => {
     expect(lunarLabel('2025-07-25')).toBe('음 윤6.1');
+  });
+});
+
+describe('테이프 끝 모양', () => {
+  it('모든 모양이 길이를 넘지 않는다', () => {
+    for (const { id } of CAPS) {
+      const xs = [...tapePath(200, 34, id, id, 'seed').matchAll(/[ML](-?[\d.]+) /g)].map((m) => Number(m[1]));
+      expect(Math.min(...xs)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...xs)).toBeLessThanOrEqual(200);
+    }
+  });
+  it('찢은 모양은 같은 조각이면 늘 같고 다른 조각이면 다르다', () => {
+    expect(tapePath(200, 34, 'torn', 'torn', 'a')).toBe(tapePath(200, 34, 'torn', 'torn', 'a'));
+    expect(tapePath(200, 34, 'torn', 'torn', 'a')).not.toBe(tapePath(200, 34, 'torn', 'torn', 'b'));
+  });
+});
+
+describe('겹치는 순서', () => {
+  const at = (id: string, x: number) => ({ type: 'sticker' as const, id, art: 'sun', x, y: 100, size: 100, rotation: 0 });
+  const items = [at('a', 100), at('far', 900), at('b', 120), at('c', 140)];
+  const ids = (list: { id: string }[]) => list.map((item) => item.id);
+  it('맨 앞과 맨 뒤', () => {
+    expect(ids(reorder(items, 'a', 'front'))).toEqual(['far', 'b', 'c', 'a']);
+    expect(ids(reorder(items, 'c', 'back'))).toEqual(['c', 'a', 'far', 'b']);
+  });
+  it('한 칸은 겹쳐 있는 것을 넘어간다', () => {
+    expect(ids(reorder(items, 'a', 'forward'))).toEqual(['far', 'b', 'a', 'c']);
+    expect(ids(reorder(items, 'b', 'backward'))).toEqual(['b', 'a', 'far', 'c']);
+  });
+  it('바뀔 것이 없으면 같은 목록이다', () => {
+    expect(reorder(items, 'c', 'front')).toBe(items);
+    expect(reorder(items, 'far', 'forward')).toBe(items);
+    expect(reorder(items, 'a', 'backward')).toBe(items);
+  });
+});
+
+describe('여백과 단추', () => {
+  it('여백이 있으면 그만큼 더 나갈 수 있다', () => {
+    const item = { type: 'sticker' as const, id: 's', art: 'sun', x: -500, y: 100, size: 100, rotation: 0 };
+    expect(inside(item, 350, 380, 175)).toMatchObject({ x: -125 });
+    expect(inside(item, 350, 380)).toMatchObject({ x: 50 });
+  });
+  it('위가 좁으면 수정 단추를 테이프 아래에 둔다', () => {
+    const tape = { type: 'tape' as const, id: 't', pattern: 'sky', x1: 100, y1: 20, x2: 300, y2: 20, width: 34 };
+    expect(handles(tape).edit.y).toBeGreaterThan(20);
+    expect(handles({ ...tape, y1: 500, y2: 500 }).edit.y).toBeLessThan(500);
+  });
+});
+
+describe('백업의 끝 모양', () => {
+  it('모르는 모양이면 받지 않는다', () => {
+    const tape = { type: 'tape' as const, id: 't', pattern: 'sky', x1: 0, y1: 0, x2: 9, y2: 0, width: 34, cap1: 'evil' as never };
+    const text = JSON.stringify(makeBackup([{ id: 'month:2027-01', items: [tape], updatedAt: 0 }], [], new Date(0)));
+    expect(() => parseBackup(text)).toThrow();
   });
 });

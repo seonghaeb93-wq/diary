@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import type { Cap } from '../decor/caps';
 import type { NibLevel } from '../ink/fountain';
 import type { Grain } from '../ink/grain';
 
@@ -31,6 +32,9 @@ export interface TapeItem {
   x2: number;
   y2: number;
   width: number;
+  /** (x1, y1) 끝과 (x2, y2) 끝의 단면. 없으면 톱니 */
+  cap1?: Cap;
+  cap2?: Cap;
 }
 
 /** 스티커. art는 기본 스티커 이름이거나 내 이미지 id */
@@ -69,6 +73,8 @@ export interface ToolContext {
   /** 이 영역의 가로 길이(페이지 좌표). 꾸미기의 기본 크기를 정한다. */
   width: number;
   height: number;
+  /** 양옆에 더 있는 여백(크게 보기) */
+  pad: number;
 }
 
 export interface ToolSession {

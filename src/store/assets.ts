@@ -12,10 +12,26 @@ function emit() {
   listeners.forEach((listener) => listener());
 }
 
+/** 내 테이프 그림의 가로/세로 비율. 무늬 칸을 그림 모양에 맞춘다. */
+const ratios = new Map<string, number>();
+
+function measure(asset: Asset) {
+  if (asset.kind !== 'tape' || typeof Image === 'undefined') return;
+  const image = new Image();
+  image.onload = () => {
+    ratios.set(asset.id, image.width / image.height || 1);
+    emit();
+  };
+  image.src = asset.data;
+}
+
 database
   .then((db) => db.getAll('assets') as Promise<Asset[]>)
   .then((all) => {
-    all.forEach((asset) => cache.set(asset.id, asset));
+    all.forEach((asset) => {
+      cache.set(asset.id, asset);
+      measure(asset);
+    });
     emit();
   })
   .catch((cause) => console.error('내 이미지를 불러오지 못했습니다.', cause));
@@ -43,6 +59,7 @@ export const assets = {
   },
   version: () => version,
   get: (id: string) => cache.get(id),
+  ratio: (id: string) => ratios.get(id) ?? 1,
   list: (kind: Asset['kind']) => [...cache.values()].filter((asset) => asset.kind === kind && !asset.hidden),
   all: () => [...cache.values()],
 
@@ -53,6 +70,7 @@ export const assets = {
     const asset: Asset = { id: `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, kind, data };
     await (await database).put('assets', asset);
     cache.set(asset.id, asset);
+    measure(asset);
     emit();
     return asset.id;
   },
@@ -74,6 +92,7 @@ export const assets = {
       if (cache.has(asset.id)) continue;
       await db.put('assets', asset);
       cache.set(asset.id, asset);
+      measure(asset);
     }
     emit();
   },

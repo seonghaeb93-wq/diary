@@ -1160,14 +1160,28 @@ main.rack-left .stage {
   background: #fff;
 }
 
-/* 크게 보기: 좁은 화면에서 도구줄이 창을 밀어 넓히지 않게, 걸이와 겹치지 않게 */
+/* 크게 보기: 창 크기는 도구줄과 상관없이 고정(꾸미기를 골라도 작아지지 않게), 걸이와 겹치지 않게 */
 .sheet {
-  grid-template-columns: minmax(0, auto);
-  max-width: calc(100% - 16px);
+  grid-template-columns: minmax(0, 1fr);
+  width: min(calc(100% - 16px), 1100px);
+  max-width: none;
 }
 
+/* 700:380 = 패널 비율에 양옆 여백을 더한 것 */
 .surface.large {
-  max-width: 100%;
+  width: min(100%, calc((100dvh - 190px) * 700 / 380));
+  aspect-ratio: 700 / 380;
+}
+
+.sheet-tools {
+  justify-self: center;
+}
+
+.add-photo {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: #0000000d;
 }
 
 main.rack-left .overlay {
@@ -1176,16 +1190,98 @@ main.rack-left .overlay {
   padding-left: 122px;
 }
 
+main:not(.rack-left) .overlay {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
 main.rack-bottom .overlay {
   padding-bottom: 70px;
 }
 
 main.rack-bottom .surface.large {
-  width: min(88vw, calc((100dvh - 260px) * 350 / 380));
+  width: min(100%, calc((100dvh - 260px) * 700 / 380));
 }
 
 @media (max-width: 900px) {
   .sheet {
     padding: 56px 10px 12px;
   }
+}
+
+/* 붙인 것의 수정창 */
+.decor-menu {
+  position: fixed;
+  z-index: 25;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #0004;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.menu-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.menu-row > span {
+  width: 54px;
+  font-size: 12px;
+  color: #6b6056;
+}
+
+.decor-menu button {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 4px;
+  color: #6b6056;
+}
+
+.decor-menu button.word {
+  padding: 0 8px;
+  font-size: 12px;
+  background: #0000000a;
+}
+
+.decor-menu button[aria-pressed='true'] {
+  background: #3b8fd433;
+  color: #1f5f93;
+}
+
+.decor-menu button.remove {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: #c43d4d;
+}
+
+.rack-remove {
+  width: 100%;
+  min-height: 24px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #a4303f;
+  background: #fff9;
+}
+
+/* 스티커북은 옆으로 밀면 넘긴다. 목록이 스크롤 영역이라, 막지 않으면 브라우저가 '뒤로 가기'로 받는다. */
+.binder-paper,
+.binder-paper .stickers,
+.binder-paper .covers {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+html,
+body {
+  overscroll-behavior: none;
 }

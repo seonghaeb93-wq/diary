@@ -79,13 +79,14 @@ function roughen(points: Point[], rough: number): Point[] {
   });
 }
 
-export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: number) {
+/** pad는 왼쪽·오른쪽에 더 있는 여백. 좌표 0은 그만큼 안쪽이다. */
+export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: number, pad = 0) {
   const context = canvas.getContext('2d');
   if (!context) return;
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.clearRect(0, 0, canvas.width, canvas.height);
-  const scale = canvas.width / logicalWidth;
-  context.setTransform(scale, 0, 0, scale, 0, 0);
+  const scale = canvas.width / (logicalWidth + pad * 2);
+  context.setTransform(scale, 0, 0, scale, pad * scale, 0);
 
   // 형광펜을 먼저 칠해 글씨가 위에 오게 한다.
   for (const highlight of [true, false]) {
