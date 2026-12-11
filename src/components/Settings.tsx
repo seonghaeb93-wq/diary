@@ -92,7 +92,7 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             kept={{ load: () => prefs.themeColors, save: (themeColors) => onChange({ themeColors }) }}
           />
         </div>
-        <h3>하루 칸 속지</h3>
+        <h3>하루 일기 속지</h3>
         <div className="row">
           {PAPERS.map(([id, name]) => (
             <button key={id} className="chip" aria-pressed={id === prefs.paper} onClick={() => onChange({ paper: id })}>

@@ -147,9 +147,9 @@ button:disabled {
 }
 
 .size-slider input::-webkit-slider-thumb {
-  width: 14px;
-  height: 14px;
-  margin-top: -4px;
+  width: 10px;
+  height: 10px;
+  margin-top: -2px;
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 1px 3px #0005;
@@ -157,9 +157,9 @@ button:disabled {
 }
 
 .size-slider input.with-picture::-webkit-slider-thumb {
-  width: 24px;
-  height: 24px;
-  margin-top: -9px;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
   border-radius: 0;
   background: var(--knob) center / contain no-repeat;
   box-shadow: none;
