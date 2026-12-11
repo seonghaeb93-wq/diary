@@ -21,7 +21,9 @@ database
   .catch((cause) => console.error('내 이미지를 불러오지 못했습니다.', cause));
 
 async function shrink(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error('이 이미지는 읽을 수 없어요. JPG나 PNG로 바꿔서 넣어 주세요.');
+  });
   const ratio = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * ratio));

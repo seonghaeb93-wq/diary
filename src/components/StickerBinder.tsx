@@ -1,6 +1,6 @@
 // 8공 스티커 다이어리. 닫힌 모습으로 놓여 있고, 누르면 펼쳐져 장마다 스티커를 고른다.
 import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, X } from 'lucide-react';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { ART_PAGES } from '../decor/art';
 import { StickerArt } from '../decor/DecorShapes';
@@ -81,6 +81,21 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
   /** 고르기 창이 닫힐 때까지 입력 요소를 붙잡아 둔다 */
   const picking = useRef<HTMLInputElement | null>(null);
   useSyncExternalStore(assets.subscribe, assets.version);
+
+  // 펼쳐 둔 동안의 Esc·화살표는 이 다이어리의 것이다. 뒤의 책장은 넘어가지 않게 한다.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'Escape') setOpen(false);
+      else if (event.key === 'ArrowRight') setSpread((s) => Math.min(Math.ceil(TITLES.length / 2) - 1, s + 1));
+      else if (event.key === 'ArrowLeft') setSpread((s) => Math.max(0, s - 1));
+      else return;
+      event.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open]);
 
   const openAt = (page: number) => {
     setSpread(Math.floor(page / 2));
