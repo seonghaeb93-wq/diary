@@ -1,5 +1,6 @@
 import { getStroke } from 'perfect-freehand';
 import type { Item, Point } from '../tools/types';
+import { nibPoints } from './fountain';
 import { TEXTURES, grainFill, noise } from './grain';
 
 const paths = new WeakMap<Item, Path2D>();
@@ -11,11 +12,17 @@ function pathFor(item: Item): Path2D {
   const marker = item.tool === 'highlighter';
   const texture = item.tool === 'pencil' ? TEXTURES[item.grain ?? 'hb'] : null;
   const fountain = item.tool === 'pen';
-  const outline = getStroke(item.points, {
+  // 마우스로 쓴 것은 필압이 없어 속도로 흉내 낸다.
+  const nib = fountain && !item.simulatePressure;
+  const length = item.points.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - item.points[i - 1][0], p[1] - item.points[i - 1][1]) : 0), 0);
+  // 점이나 아주 짧은 획까지 뾰족하게 만들면 사라진다.
+  const taper = nib && length > item.size * 6;
+  const outline = getStroke(nib ? nibPoints(item.points) : item.points, {
     size: item.size * (texture?.width ?? 1),
     thinning: marker ? 0 : texture ? 0.4 : 1,
-    // 만년필: 살살 쓰면 가늘고 누를수록 굵어진다(기본 굵기의 약 0.3~1.9배).
-    ...(fountain && { easing: (pressure: number) => 0.1 + 0.85 * pressure }),
+    // 만년필은 nibPoints가 정한 굵기를 그대로 쓴다.
+    ...(nib && { easing: (width: number) => width }),
+    ...(taper && { start: { taper: item.size * 1.5, cap: true }, end: { taper: item.size * 3, cap: true } }),
     smoothing: 0.5,
     streamline: texture ? 0.25 : 0.35,
     simulatePressure: item.simulatePressure,

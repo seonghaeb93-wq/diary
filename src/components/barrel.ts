@@ -11,7 +11,8 @@ export function gridText(width: number, height: number): string {
   const density = window.devicePixelRatio || 1;
   const columns = Math.ceil(width / density / 4) + 1;
   const rows = Math.ceil(height / density / 9) + 1;
-  return Array(rows).fill('o'.repeat(columns)).join('\n');
+  // 글자마다 띄운다. 붙여 쓰면 한 줄이 한 낱말이 되어 통째로 선택될 수 있다.
+  return Array(rows).fill('o '.repeat(Math.ceil(columns / 2))).join('\n');
 }
 
 function caret(node: Node, offset: number): ClientPoint {
@@ -60,8 +61,7 @@ export function follow(trail: Trail | null, ends: Ends) {
   let pen = moved[0];
   let from = trail?.pen ?? null;
   if (moved.length === 2) {
-    // 새로 시작한 선택. 양 끝이 멀면(한 줄이 통째로 잡힌 경우 등) 펜 위치를 알 수 없어 지우지 않는다.
-    if (gap(ends.anchor, ends.focus) > JUMP) return keep(null);
+    // 새로 시작한 선택은 시작점에서 지금 위치까지가 펜이 지나온 길이다.
     pen = ends.focus;
     from = ends.anchor;
   }

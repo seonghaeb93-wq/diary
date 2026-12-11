@@ -173,13 +173,16 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
         selecting.current = { session: startSession(eraser, toPoint(step.erase.from), false, current), timer: 0 };
       }
       selecting.current.session.move([toPoint(step.erase.to)]);
-      // 펜을 멀리 떼어 아무 신호가 없을 때를 위한 마무리
+      // 펜을 멀리 떼어 아무 신호가 없을 때를 위한 마무리. 긋다가 잠깐 멈춘 것과 헷갈리지 않게 넉넉히 둔다.
       clearTimeout(selecting.current.timer);
-      selecting.current.timer = window.setTimeout(finishSelecting, 700);
+      selecting.current.timer = window.setTimeout(finishSelecting, 2500);
     };
     document.addEventListener('selectionchange', onSelection);
+    // 다른 일(쓰기, 되돌리기)을 시작하기 전에 지우던 것을 먼저 저장한다. 늦게 저장하면 새 작업을 덮어쓴다.
+    document.addEventListener('pointerdown', finishSelecting, true);
     return () => {
       document.removeEventListener('selectionchange', onSelection);
+      document.removeEventListener('pointerdown', finishSelecting, true);
       finishSelecting();
     };
   }, [id]);

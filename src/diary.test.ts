@@ -248,8 +248,8 @@ describe('S펜 버튼 지우개의 선택 따라가기', () => {
     expect(steps[1]).toEqual([800, 810, false]);
   });
 
-  it('한 줄이 통째로 잡히면 지우지 않는다', () => {
-    expect(run([{ anchor: at(0), focus: at(900) }])).toEqual([null]);
+  it('빠르게 끌어 첫 신호의 양 끝이 멀어도 지나온 길을 지운다', () => {
+    expect(run([{ anchor: at(0), focus: at(400) }])).toEqual([[0, 400, false]]);
   });
 
   it('뒤로 끌어 양 끝의 자리가 바뀌어도 움직인 쪽을 따라간다', () => {

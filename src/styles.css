@@ -420,6 +420,11 @@ button.chip {
 }
 
 /* S펜 버튼을 누른 동안에만 깔리는 보이지 않는 글자판 */
+.surface,
+.barrel-grid {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .barrel-grid {
   position: absolute;
   inset: 0;

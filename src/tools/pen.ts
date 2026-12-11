@@ -9,7 +9,7 @@ export const pen: PointerTool = {
   icon: PenTool,
   group: 'write',
   palette: 'penColors',
-  sizes: [2, 3.5, 6],
-  defaultSize: 3.5,
+  sizes: [3, 5, 8],
+  defaultSize: 5,
   start: (context, point) => strokeSession('pen', context, point),
 };
