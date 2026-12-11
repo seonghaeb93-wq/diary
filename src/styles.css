@@ -1545,11 +1545,6 @@ main.rack-left .stage {
   box-shadow: 0 0 0 1px #0003;
 }
 
-/* 옅은 색을 골라도 색 고르기 아이콘이 보이게 */
-.settings [aria-label='색 고르기'] svg {
-  filter: drop-shadow(0 0 1px #0008);
-}
-
 /* 칸이 눌려 숨지 않고, 설정창 전체가 아래로 밀린다. */
 .settings {
   grid-auto-rows: max-content;
