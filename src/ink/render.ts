@@ -126,6 +126,110 @@ function roughen(points: Point[], rough: number): Point[] {
   });
 }
 
+/** 수채화 한 번 칠하기 */
+function wash(context: CanvasRenderingContext2D, item: StrokeItem, color: string) {
+  context.globalAlpha = LAYER_ALPHA;
+  context.fillStyle = grainFill(context, 'water', color, item.size);
+  washFor(item).forEach((layer) => context.fill(layer));
+}
+
+/** 번짐 계산에 쓰는 작업용 캔버스. 처음 쓸 때 만든다. */
+let scratchSet: Record<'stroke' | 'wet' | 'loose' | 'mask', HTMLCanvasElement> | null = null;
+const scratchCanvases = () => (scratchSet ??= { stroke: document.createElement('canvas'), wet: document.createElement('canvas'), loose: document.createElement('canvas'), mask: document.createElement('canvas') });
+
+/** 캔버스를 흐리게 만든다. 반씩 줄였다가 다시 키우는 방식이라 canvas filter가 없는 브라우저(사파리)에서도 된다. */
+function soften(source: HTMLCanvasElement, into: HTMLCanvasElement, halvings: number) {
+  into.width = source.width;
+  into.height = source.height;
+  const sizes = [[source.width, source.height]];
+  for (let i = 0; i < halvings; i++) sizes.push([Math.max(1, Math.ceil(sizes[i][0] / 2)), Math.max(1, Math.ceil(sizes[i][1] / 2))]);
+  let current: HTMLCanvasElement = source;
+  const chain = sizes.slice(1).map(([w, h]) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(current, 0, 0, w, h);
+    current = c;
+    return c;
+  });
+  // 다시 한 단계씩 키운다.
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const [w, h] = sizes[i];
+    const c = i === 0 ? into : document.createElement('canvas');
+    if (i) [c.width, c.height] = [w, h];
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(current, 0, 0, w, h);
+    current = c;
+  }
+  if (!chain.length) into.getContext('2d')!.drawImage(source, 0, 0);
+}
+
+/** 수채화 획이 차지하는 네모(페이지 좌표) */
+function washBox(item: StrokeItem) {
+  const reach = item.size * TEXTURES.water.width * 1.5;
+  const xs = item.points.map((p) => p[0]);
+  const ys = item.points.map((p) => p[1]);
+  return { left: Math.min(...xs) - reach, top: Math.min(...ys) - reach, right: Math.max(...xs) + reach, bottom: Math.max(...ys) + reach };
+}
+
+/**
+ * 이미 다른 색 물감이 칠해진 곳에 수채화를 올리면, 겹친 곳의 가장자리가 번지게 칠한다.
+ * 물감이 없는 종이 위의 가장자리는 그대로 또렷하다.
+ */
+function washOver(context: CanvasRenderingContext2D, canvas: HTMLCanvasElement, scale: number, pad: number, item: StrokeItem, wet: StrokeItem[], night: boolean) {
+  const scratch = scratchCanvases();
+  const box = washBox(item);
+  const width = item.size * TEXTURES.water.width * scale;
+  // 흐림 정도: 붓 굵기에 맞춰 반씩 줄이는 횟수를 정한다.
+  const halvings = Math.max(1, Math.min(5, Math.round(Math.log2(Math.max(2, width * 0.9)))));
+  const margin = 2 ** halvings * 3;
+  const x0 = Math.max(0, Math.floor((box.left + pad) * scale) - margin);
+  const y0 = Math.max(0, Math.floor(box.top * scale) - margin);
+  const x1 = Math.min(canvas.width, Math.ceil((box.right + pad) * scale) + margin);
+  const y1 = Math.min(canvas.height, Math.ceil(box.bottom * scale) + margin);
+  if (x1 <= x0 || y1 <= y0) return;
+  const [w, h] = [x1 - x0, y1 - y0];
+
+  const draw = (target: HTMLCanvasElement, strokes: StrokeItem[]) => {
+    target.width = w;
+    target.height = h;
+    const g = target.getContext('2d')!;
+    g.setTransform(scale, 0, 0, scale, pad * scale - x0, -y0);
+    for (const stroke of strokes) wash(g, stroke, inkFor(stroke.color, night));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
+    return g;
+  };
+  draw(scratch.stroke, [item]);
+  const wetGraphics = draw(scratch.wet, wet);
+  // 옅은 가장자리도 물감이 있는 곳으로 보도록 한 번 더 겹쳐 진하게 한다.
+  wetGraphics.drawImage(scratch.wet, 0, 0);
+  wetGraphics.drawImage(scratch.wet, 0, 0);
+  soften(scratch.wet, scratch.mask, Math.max(1, halvings - 1));
+
+  // 물감이 있는 곳은 번진 것을, 없는 곳은 또렷한 것을 쓴다.
+  const sharp = scratch.stroke.getContext('2d')!;
+  soften(scratch.stroke, scratch.loose, halvings);
+  const loose = scratch.loose.getContext('2d')!;
+  loose.globalCompositeOperation = 'destination-in';
+  loose.drawImage(scratch.mask, 0, 0);
+  loose.globalCompositeOperation = 'source-over';
+  sharp.globalCompositeOperation = 'destination-out';
+  sharp.drawImage(scratch.mask, 0, 0);
+  sharp.globalCompositeOperation = 'source-over';
+
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalAlpha = 1;
+  context.drawImage(scratch.stroke, x0, y0);
+  context.drawImage(scratch.loose, x0, y0);
+  context.restore();
+}
+
 /** pad는 왼쪽·오른쪽에 더 있는 여백. 좌표 0은 그만큼 안쪽이다. */
 export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: number, pad = 0, night = false) {
   const context = canvas.getContext('2d');
@@ -135,6 +239,8 @@ export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: n
   const scale = canvas.width / (logicalWidth + pad * 2);
   context.setTransform(scale, 0, 0, scale, pad * scale, 0);
 
+  /** 지금까지 칠한 수채화 */
+  const laid: StrokeItem[] = [];
   // 형광펜을 먼저 칠해 글씨가 위에 오게 한다.
   for (const highlight of [true, false]) {
     context.globalAlpha = highlight ? 0.4 : 1;
@@ -143,9 +249,18 @@ export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: n
       context.globalAlpha = highlight ? 0.4 : 1;
       const color = inkFor(item.color, night);
       if (item.tool === 'pencil' && item.grain === 'water') {
-        context.globalAlpha = LAYER_ALPHA;
-        context.fillStyle = grainFill(context, 'water', color, item.size);
-        washFor(item).forEach((layer) => context.fill(layer));
+        // 겹친 다른 색 물감이 있으면 그 위에서는 가장자리가 번지게 올린다.
+        const box = washBox(item);
+        const under = laid.filter((other) => {
+          if (other.color === item.color) return false;
+          const around = washBox(other);
+          return around.left < box.right && around.right > box.left && around.top < box.bottom && around.bottom > box.top;
+        });
+        laid.push(item);
+        if (under.length) {
+          washOver(context, canvas, scale, pad, item, under, night);
+          context.globalAlpha = 1;
+        } else wash(context, item, color);
         continue;
       }
       if (item.shape) {

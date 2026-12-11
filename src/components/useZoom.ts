@@ -164,7 +164,8 @@ export function useZoom(gestures: Gestures) {
     box.addEventListener('pointerdown', down);
     box.addEventListener('wheel', wheel, { passive: false });
     window.addEventListener('pointerdown', penDown, true);
-    window.addEventListener('pointermove', move);
+    // 글상자 층이 움직임 신호를 중간에서 끊어도 받도록 캡처 단계에서 듣는다.
+    window.addEventListener('pointermove', move, true);
     // 캡처 단계에서 받아야 날짜 누르기 판정보다 먼저 제스처로 표시된다.
     window.addEventListener('pointerup', up, true);
     window.addEventListener('pointercancel', up, true);
@@ -174,7 +175,7 @@ export function useZoom(gestures: Gestures) {
       box.removeEventListener('pointerdown', down);
       box.removeEventListener('wheel', wheel);
       window.removeEventListener('pointerdown', penDown, true);
-      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointermove', move, true);
       window.removeEventListener('pointerup', up, true);
       window.removeEventListener('pointercancel', up, true);
       window.removeEventListener('resize', resize);
