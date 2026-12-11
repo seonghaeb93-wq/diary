@@ -12,8 +12,30 @@ export function clonePage(page: HTMLElement): HTMLElement {
   // 보이지 않는 글자판까지 옮기면 첫 장면이 끊긴다.
   copy.querySelectorAll('.barrel-grid, .decor-selection').forEach((element) => element.remove());
   copy.querySelectorAll('[data-surface]').forEach((element) => element.removeAttribute('data-surface'));
+  renameIds(copy);
   Object.assign(copy.style, { transform: 'none', transition: 'none', pointerEvents: 'none', visibility: 'visible' });
   return copy;
+}
+
+let copies = 0;
+
+/**
+ * 복사본의 무늬 id를 새로 붙인다. 그대로 두면 url(#id)가 숨겨 둔 원본의 무늬를 가리켜
+ * 표지·테이프 바탕이 투명해지고 뒤의 달력이 비친다.
+ */
+function renameIds(copy: HTMLElement) {
+  const suffix = `-copy${++copies}`;
+  const renamed = new Set<string>();
+  copy.querySelectorAll('[id]').forEach((element) => {
+    renamed.add(element.id);
+    element.id += suffix;
+  });
+  copy.querySelectorAll('[fill^="url(#"], [stroke^="url(#"]').forEach((element) => {
+    for (const name of ['fill', 'stroke']) {
+      const id = element.getAttribute(name)?.match(/^url\(#(.+)\)$/)?.[1];
+      if (id && renamed.has(id)) element.setAttribute(name, `url(#${id}${suffix})`);
+    }
+  });
 }
 
 function place(element: HTMLElement, left: number, top: number, width: number, height: number) {

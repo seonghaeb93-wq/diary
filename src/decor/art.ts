@@ -9,12 +9,17 @@ export interface Shape {
   x?: number;
   y?: number;
   size?: number;
+  opacity?: number;
 }
 
 export interface Art {
   id: string;
   name: string;
   shapes: Shape[];
+  /** 흰 테두리와 그림자 없이(도장·낙서·압화) */
+  flat?: boolean;
+  /** 처음 붙일 때의 크기 배수 */
+  scale?: number;
 }
 
 export interface ArtPage {
@@ -22,13 +27,13 @@ export interface ArtPage {
   arts: Art[];
 }
 
-const INK = '#4a3f3a';
+export const INK = '#4a3f3a';
 
-const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
-const oval = (cx: number, cy: number, rx: number, ry: number) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0Z`;
-const box = (x: number, y: number, w: number, h: number, r: number) =>
+export const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
+export const oval = (cx: number, cy: number, rx: number, ry: number) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0Z`;
+export const box = (x: number, y: number, w: number, h: number, r: number) =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
-const star = (cx: number, cy: number, outer: number, inner: number, points = 5) =>
+export const star = (cx: number, cy: number, outer: number, inner: number, points = 5) =>
   'M' +
   Array.from({ length: points * 2 }, (_, i) => {
     const r = i % 2 ? inner : outer;
@@ -36,11 +41,11 @@ const star = (cx: number, cy: number, outer: number, inner: number, points = 5) 
     return `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`;
   }).join('L') +
   'Z';
-const heart = 'M50 86C20 66 8 50 10 34C12 20 24 13 35 16C43 18 48 24 50 30C52 24 57 18 65 16C76 13 88 20 90 34C92 50 80 66 50 86Z';
+export const heart = 'M50 86C20 66 8 50 10 34C12 20 24 13 35 16C43 18 48 24 50 30C52 24 57 18 65 16C76 13 88 20 90 34C92 50 80 66 50 86Z';
 
-const fill = (d: string, color: string): Shape => ({ d, fill: color });
-const line = (d: string, color = INK, width = 4): Shape => ({ d, stroke: color, width });
-const text = (value: string, y: number, size: number, color = INK): Shape => ({ text: value, x: 50, y, size, fill: color });
+export const fill = (d: string, color: string): Shape => ({ d, fill: color });
+export const line = (d: string, color = INK, width = 4): Shape => ({ d, stroke: color, width });
+export const text = (value: string, y: number, size: number, color = INK): Shape => ({ text: value, x: 50, y, size, fill: color });
 
 const eyes = (y: number, gap = 14) => [fill(circle(50 - gap, y, 4), INK), fill(circle(50 + gap, y, 4), INK)];
 const cheeks = (y: number, gap = 24) => [fill(oval(50 - gap, y, 6, 4), '#ff9d9d'), fill(oval(50 + gap, y, 6, 4), '#ff9d9d')];
@@ -50,7 +55,7 @@ const face = (...extra: Shape[]) => [fill(circle(50, 50, 40), '#ffd966'), ...ext
 const animal = (color: string, ears: Shape[], ...extra: Shape[]) => [...ears, fill(oval(50, 56, 36, 32), color), ...eyes(52), ...cheeks(64), ...extra];
 const label = (word: string, color: string, size = 22) => [fill(box(6, 32, 88, 36, 18), color), text(word, 58, size, '#fff')];
 
-const a = (id: string, name: string, shapes: Shape[]): Art => ({ id, name, shapes });
+export const a = (id: string, name: string, shapes: Shape[]): Art => ({ id, name, shapes });
 
 export const ART_PAGES: ArtPage[] = [
   {
@@ -167,5 +172,3 @@ export const ART_PAGES: ArtPage[] = [
     ],
   },
 ];
-
-export const ART = new Map(ART_PAGES.flatMap((page) => page.arts).map((art) => [art.id, art]));

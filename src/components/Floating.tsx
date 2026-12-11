@@ -9,13 +9,15 @@ interface Props {
   onMove(spot: Spot): void;
   className: string;
   label: string;
+  /** 여기를 누르고 끌면 옮겨진다. 없으면 어디든. */
+  canDrag?(element: Element): boolean;
   children: ReactNode;
 }
 
 /** 아래 끝에서 이만큼 안에서 놓으면 바닥에 붙는다(px) */
 const DOCK = 70;
 
-export function Floating({ spot, fallback, onMove, className, label, children }: Props) {
+export function Floating({ spot, fallback, onMove, className, label, canDrag, children }: Props) {
   const [dragged, setDragged] = useState<Spot | null>(null);
   /** 마지막 누름이 끌기였는지 */
   const moved = useRef(false);
@@ -30,11 +32,12 @@ export function Floating({ spot, fallback, onMove, className, label, children }:
   }, []);
 
   function startDrag(event: React.PointerEvent<HTMLDivElement>) {
+    moved.current = false;
+    if (canDrag && !canDrag(event.target as Element)) return;
     const element = event.currentTarget;
     const bounds = element.getBoundingClientRect();
     const { pointerId, clientX, clientY } = event;
     let last: Spot | null = null;
-    moved.current = false;
 
     // 빠르게 끌면 첫 움직임부터 도구함 밖이라, 창 전체에서 따라간다.
     const move = (next: PointerEvent) => {

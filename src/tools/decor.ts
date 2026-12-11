@@ -1,12 +1,14 @@
 // 꾸미기 붙이기 도구. 도구 모음에는 없고, 테이프 걸이와 스티커 다이어리에서 고른다.
 import { Bandage, Sticker } from 'lucide-react';
-import { snapEnd } from '../decor/geometry';
+import { ART } from '../decor/catalog';
+import { inside, snapEnd } from '../decor/geometry';
 import type { PointerTool, StickerItem, TapeItem } from './types';
 
 const newId = () => crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 /** 영역 크기에 맞는 기본 크기. 하루 칸은 작아서 비율이 더 크다. */
 const tapeWidth = (surface: number) => (surface > 1000 ? 34 : surface * 0.07);
-const stickerSize = (surface: number) => (surface > 1000 ? 100 : surface * 0.2);
+export const stickerSize = (surface: number, art: string) => (surface > 1000 ? 100 : surface * 0.2) * (art.startsWith('frame:') ? 2.2 : (ART.get(art)?.scale ?? 1));
+export { newId, tapeWidth };
 
 export const tape: PointerTool = {
   kind: 'pointer',
@@ -17,13 +19,18 @@ export const tape: PointerTool = {
   sizes: [1],
   defaultSize: 1,
   anyPointer: true,
-  start(context, [x, y]) {
+  start(context, [startX, startY]) {
+    let [x, y] = [startX, startY];
+    const m = tapeWidth(context.width) / 2;
+    const keep = (value: number, limit: number) => Math.max(m, Math.min(limit - m, value));
+    [x, y] = [keep(x, context.width), keep(y, context.height)];
     let item: TapeItem = { type: 'tape', id: newId(), pattern: context.variant ?? 'sky', x1: x, y1: y, x2: x, y2: y, width: tapeWidth(context.width) };
     return {
       move(points) {
         const [px, py] = points[points.length - 1];
-        const end = snapEnd(x, y, px, py);
+        const end = snapEnd(x, y, keep(px, context.width), keep(py, context.height));
         item = { ...item, x2: end.x, y2: end.y };
+        item = inside(item, context.width, context.height) as TapeItem;
         context.draft([...context.items, item]);
       },
       end() {
@@ -31,7 +38,7 @@ export const tape: PointerTool = {
         if (Math.hypot(item.x2 - x, item.y2 - y) < item.width) {
           item = { ...item, x1: x - item.width * 2, x2: x + item.width * 2, y2: y };
         }
-        context.commit([...context.items, item]);
+        context.commit([...context.items, inside(item, context.width, context.height)]);
         context.draft(null);
       },
       cancel: () => context.draft(null),
@@ -49,12 +56,15 @@ export const sticker: PointerTool = {
   defaultSize: 1,
   anyPointer: true,
   start(context, [x, y]) {
-    let item: StickerItem = { type: 'sticker', id: newId(), art: context.variant ?? 'heart', x, y, size: stickerSize(context.width), rotation: 0 };
+    const art = context.variant ?? 'heart';
+    const place = (px: number, py: number) => inside({ type: 'sticker', id, art, x: px, y: py, size: stickerSize(context.width, art), rotation: 0 }, context.width, context.height) as StickerItem;
+    const id = newId();
+    let item = place(x, y);
     context.draft([...context.items, item]);
     return {
       move(points) {
         const [px, py] = points[points.length - 1];
-        item = { ...item, x: px, y: py };
+        item = place(px, py);
         context.draft([...context.items, item]);
       },
       end() {

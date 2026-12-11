@@ -615,73 +615,159 @@ button.chip {
 }
 
 .rack {
-  /* 달력 옆 좁은 여백에 들어가는 한 줄 */
-  --w: 56px;
+  --w: 118px;
   display: grid;
   justify-items: center;
-  padding: 4px;
-  border-radius: 14px;
-  background: linear-gradient(#d9b98c, #c59e6c);
+  padding: 4px 4px 6px;
+  border-radius: 10px;
+  /* 나무 틀 */
+  background: repeating-linear-gradient(93deg, #0000 0 11px, #8a5f2f14 11px 13px), linear-gradient(#dcbb8c, #c0955f);
   box-shadow: 0 4px 12px #0004, inset 0 0 0 2px #ffffff40;
 }
 
-/* 화면 아래에 놓으면 가로로 눕고, 책은 그만큼 위로 비켜난다 */
+.rack-top {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  cursor: grab;
+}
+
+.rack-top button {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5b4327;
+  white-space: nowrap;
+}
+
+.rack-top button:disabled {
+  opacity: 0.35;
+}
+
+.shelves {
+  display: grid;
+  gap: 3px;
+  max-height: calc(100dvh - 215px);
+  overflow: hidden auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+/* 한 칸: 양옆 나무 기둥, 가로지른 막대, 아래의 톱날 */
+.shelf {
+  position: relative;
+  display: flex;
+  width: 106px;
+  padding: 0 2px;
+  border-inline: 3px solid #96693a;
+  background: linear-gradient(#f4f4f4, #8d9299) 0 19px / 100% 4px no-repeat;
+}
+
+.shelf::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 45px;
+  height: 6px;
+  pointer-events: none;
+  background: linear-gradient(135deg, #b9bec6 50%, #0000 51%) 0 0 / 5px 6px repeat-x, linear-gradient(225deg, #8d929b 50%, #0000 51%) 0 0 / 5px 6px repeat-x;
+  opacity: 0.85;
+}
+
+.rack .roll {
+  position: relative;
+  min-width: 32px;
+  width: 32px;
+  height: 58px;
+  padding: 0;
+  border-radius: 6px;
+  touch-action: pan-y;
+}
+
+.rack .roll[aria-pressed='true'] {
+  background: #fff9;
+}
+
+.rack .roll.pinned::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 5px;
+  width: 7px;
+  height: 14px;
+  background: #e8606f;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
+}
+
+/* 화면 아래에 놓으면 한 줄로 길게 눕는다 */
 .rack.flat {
   --w: max-content;
   display: flex;
   align-items: center;
   max-width: calc(100vw - 8px);
+  padding: 3px 6px;
 }
 
 .rack.flat .rack-top {
-  width: 52px;
+  flex-direction: column;
+  width: auto;
   flex-shrink: 0;
 }
 
-.rack.flat .rack-rolls {
-  display: flex;
+.rack.flat .rack-top button {
+  height: 20px;
+}
+
+.rack.flat .shelves {
+  display: block;
   min-width: 0;
+  max-height: none;
   overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
 }
 
-.rack.flat .rack-rolls button {
-  flex-shrink: 0;
+.rack.flat .shelf {
+  width: max-content;
+}
+
+.rack.flat .roll {
+  touch-action: pan-x;
 }
 
 main.rack-bottom .stage {
-  margin-bottom: 52px;
+  margin-bottom: 64px;
 }
 
-.rack-top {
-  display: flex;
-  gap: 1px;
-  width: 100%;
-  min-width: 0;
-  height: 30px;
-  padding: 0;
-  font-size: 11px;
-  font-weight: 700;
-  color: #5b4327;
-  cursor: grab;
+main.rack-left .stage {
+  margin-left: 118px;
 }
 
-.rack-rolls {
-  display: grid;
-  justify-items: center;
-  max-height: calc(100dvh - 170px);
-  overflow-y: auto;
+.pull-ghost {
+  position: fixed;
+  z-index: 30;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 8px #0005);
 }
 
-.rack-rolls button {
-  min-width: 46px;
-  height: 42px;
-  /* 롤이 걸린 못과 가로대 */
-  background: linear-gradient(#8b6a45, #8b6a45) center top / 100% 3px no-repeat;
-  border-radius: 6px;
+.pull-ghost svg {
+  width: 64px;
+  height: auto;
 }
 
-.rack-rolls button[aria-pressed='true'] {
-  background-color: #fff8;
+.pull-ghost.sticker svg {
+  width: 80px;
 }
 
 .binder-closed {
@@ -769,11 +855,42 @@ main.rack-bottom .stage {
   background: #0006;
 }
 
-.binder-open {
-  position: relative;
-  width: min(92vw, 780px, 150dvh);
-  aspect-ratio: 3 / 2;
-  padding: 14px;
+.floating.binder-open {
+  --w: min(540px, 92vw);
+  z-index: 9;
+  height: min(360px, 78dvh);
+  padding: 14px 14px 42px;
+  cursor: grab;
+  transform-origin: left top;
+  animation: unfold 0.35s ease-out;
+}
+
+@keyframes unfold {
+  from {
+    transform: perspective(900px) rotateY(-70deg) scale(0.55);
+    opacity: 0.4;
+  }
+}
+
+.binder-page,
+.binder-open .turn,
+.binder-open .jump {
+  cursor: auto;
+}
+
+.jump {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  max-width: 62%;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 10px;
+  background: #fffd;
+  font: inherit;
+  font-size: 12px;
 }
 
 .binder-skin {
@@ -921,15 +1038,15 @@ main.rack-bottom .stage {
 }
 
 .turn {
-  bottom: 18px;
+  bottom: 4px;
 }
 
 .turn.prev {
-  left: 20px;
+  left: 14px;
 }
 
 .turn.next {
-  right: 20px;
+  right: 14px;
 }
 
 .shut {
@@ -1020,4 +1137,9 @@ main.rack-bottom .stage {
   top: 12px;
   right: 12px;
   background: #0000000d;
+}
+
+/* 붙인 것은 다이어리 밖으로 삐져나가지 않는다 */
+.surface > svg.decor {
+  overflow: hidden;
 }

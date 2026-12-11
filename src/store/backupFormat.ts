@@ -9,7 +9,7 @@ const SURFACE_ID = /^((month|check):\d{4}-\d{2}|day:\d{4}-\d{2}-\d{2}|(year|cove
 
 export interface Asset {
   id: string;
-  kind: 'sticker' | 'cover';
+  kind: 'sticker' | 'cover' | 'tape';
   data: string;
   /** 목록에서 뺀 것. 이미 붙인 곳에는 계속 보인다. */
   hidden?: boolean;
@@ -39,6 +39,8 @@ export interface Prefs {
   bookmarks: Record<string, Bookmark>;
   /** 도구함 위치(화면 비율). 없으면 기본 자리 */
   rack: Spot | null;
+  /** 걸이 맨 위에 고정한 테이프 */
+  favorites: string[];
   binder: Spot | null;
 }
 
@@ -99,6 +101,7 @@ export function cleanPrefs(value: unknown): Prefs {
     binderCover: isName(p.binderCover) ? p.binderCover : 'gingham',
     bookmarks,
     rack: spot(p.rack),
+    favorites: Array.isArray(p.favorites) ? p.favorites.filter(isName).slice(0, 100) : [],
     binder: spot(p.binder),
   };
 }
@@ -128,7 +131,7 @@ export function parseBackup(text: string): Backup {
   }
   const colors = Array.isArray(data.customColors) ? data.customColors : [];
   const assets = (Array.isArray(data.assets) ? data.assets : []).filter(
-    (a) => isName(a?.id) && (a.kind === 'sticker' || a.kind === 'cover') && isImageData(a.data),
+    (a) => isName(a?.id) && ['sticker', 'cover', 'tape'].includes(a.kind) && isImageData(a.data),
   );
   return { ...data, customColors: colors.map((c) => (isColor(c) ? c : null)), assets, prefs: cleanPrefs(data.prefs) };
 }

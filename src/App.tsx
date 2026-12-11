@@ -235,7 +235,7 @@ export function App() {
   );
 
   return (
-    <main className={isDocked(look.rack) ? 'rack-bottom' : undefined} style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
+    <main className={isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : undefined} style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
       <header>
         {toolbar}
         <MonthPicker year={config.year} leaf={leaf} />
@@ -360,6 +360,9 @@ export function App() {
         onMove={(rack) => prefs.set({ rack })}
         active={tool === tape ? (brush.variant ?? null) : null}
         onPick={(pattern) => (pattern ? decorate(tape, pattern) : stopDecorating())}
+        favorites={look.favorites}
+        onFavorites={(favorites) => prefs.set({ favorites })}
+        onError={setNotice}
       />
       <StickerBinder
         spot={look.binder}

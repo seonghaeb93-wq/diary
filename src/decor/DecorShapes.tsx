@@ -2,27 +2,50 @@
 import { useId } from 'react';
 import { assets } from '../store/assets';
 import type { DecorItem, Item, StickerItem, TapeItem } from '../tools/types';
-import { ART, type Shape } from './art';
+import type { Shape } from './art';
+import { ART } from './catalog';
 import { handles, isDecor } from './geometry';
 import { TapePattern, tapeStyle } from './tapes';
 
 function Part({ shape, border }: { shape: Shape; border: boolean }) {
+  const opacity = border ? undefined : shape.opacity;
   const paint = border
     ? { fill: '#fff', stroke: '#fff', strokeWidth: (shape.width ?? 0) + 9 }
     : { fill: shape.fill ?? 'none', stroke: shape.stroke ?? 'none', strokeWidth: shape.width };
   if (shape.text) {
     return (
-      <text x={shape.x} y={shape.y} fontSize={shape.size} fontWeight={800} textAnchor="middle" fontFamily="system-ui, sans-serif" {...paint}>
+      <text x={shape.x} y={shape.y} fontSize={shape.size} fontWeight={800} textAnchor="middle" fontFamily="system-ui, sans-serif" {...paint} opacity={opacity}>
         {shape.text}
       </text>
     );
   }
-  return <path d={shape.d} strokeLinecap="round" strokeLinejoin="round" {...paint} />;
+  return <path d={shape.d} strokeLinecap="round" strokeLinejoin="round" {...paint} opacity={opacity} />;
 }
 
 /** 100×100 크기의 스티커. 흰 테두리를 두른다. */
 export function StickerArt({ art }: { art: string }) {
   const builtin = ART.get(art);
+  if (builtin?.flat) {
+    return (
+      <g opacity={0.92}>
+        {builtin.shapes.map((shape, i) => (
+          <Part key={i} shape={shape} border={false} />
+        ))}
+      </g>
+    );
+  }
+  // 내 그림을 즉석사진 틀에 넣은 것
+  if (art.startsWith('frame:')) {
+    const photo = assets.get(art.slice(6));
+    if (!photo) return null;
+    return (
+      <>
+        <rect x={9} y={5} width={86} height={96} rx={2} fill="#000" opacity={0.14} />
+        <rect x={7} y={2} width={86} height={96} rx={2} fill="#fff" />
+        <image href={photo.data} x={13} y={8} width={74} height={70} preserveAspectRatio="xMidYMid slice" />
+      </>
+    );
+  }
   if (builtin) {
     return (
       <>

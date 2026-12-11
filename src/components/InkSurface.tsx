@@ -3,7 +3,7 @@ import { isDoubleTap, isTap, type Stroke } from '../ink/doubletap';
 import { gestureRecent, hasBarrel, markPen, penRecent, setGrabbing } from '../ink/input';
 import { render } from '../ink/render';
 import { DecorLayer } from '../decor/DecorShapes';
-import { decorAt, handles, isDecor, moved, resized } from '../decor/geometry';
+import { decorAt, handles, inside, isDecor, moved, resized } from '../decor/geometry';
 import { assets } from '../store/assets';
 import { store } from '../store/surfaces';
 import { eraser } from '../tools';
@@ -152,6 +152,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onPlace
         draft: setDraft,
         commit: (next) => store.commit(id, next),
         width,
+        height,
         select: (itemId) => {
           setChosen(itemId);
           onPlaced?.();
@@ -253,7 +254,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onPlace
     const [x, y] = point;
     // 손이 조금 떨린 것은 옮긴 것으로 치지 않는다.
     if (edit.mode === 'remove' || (!edit.next && Math.hypot(x - edit.x, y - edit.y) < 5 * unit)) return;
-    edit.next = edit.mode === 'move' ? moved(edit.item, x - edit.x, y - edit.y) : resized(edit.item, x, y, width);
+    edit.next = inside(edit.mode === 'move' ? moved(edit.item, x - edit.x, y - edit.y) : resized(edit.item, x, y, width), width, height);
     setDraft((store.items(id) ?? []).map((item) => (item.id === edit.item.id ? edit.next! : item)));
   }
 
@@ -411,6 +412,8 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onPlace
       ref={box}
       className={`surface ${className ?? ''}`}
       style={style}
+      data-w={width}
+      data-h={height}
       data-surface={id}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

@@ -68,6 +68,7 @@ export interface ToolContext {
   select?(id: string): void;
   /** 이 영역의 가로 길이(페이지 좌표). 꾸미기의 기본 크기를 정한다. */
   width: number;
+  height: number;
 }
 
 export interface ToolSession {

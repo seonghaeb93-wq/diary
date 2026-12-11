@@ -1,26 +1,42 @@
-// 마스킹 테이프 걸이. 나무 막대에 롤이 걸려 있고, 고르면 끝이 살짝 풀려 나온다.
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useState } from 'react';
-import { TAPES, TapePattern, type TapeStyle } from '../decor/tapes';
+// 마스킹 테이프 걸이. 나무 틀의 막대에 롤이 옆으로 끼워져 있고, 늘어진 끝을 당겨 톱날에 뜯어 쓴다.
+import { Bookmark, ChevronDown, ChevronUp, ImagePlus } from 'lucide-react';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import { TAPES, TapePattern, tapeStyle } from '../decor/tapes';
+import { assets } from '../store/assets';
 import type { Spot } from '../store/backupFormat';
 import { Floating } from './Floating';
+import { didPull, startPull } from './pull';
 
-function Roll({ tape, active }: { tape: TapeStyle; active: boolean }) {
-  const id = `rack-${tape.id}`;
+/** 앞에서 본 롤 하나. 폭이 테이프 폭, 위아래의 음영이 둥근 몸통이다. */
+function Roll({ id, active }: { id: string; active: boolean }) {
+  const pattern = `rack-${id}`;
+  const tail = active ? 'M6 34h20v22l-4-3l-4 3l-4-3l-4 3l-4-3Z' : 'M6 34h20v12l-4-3l-4 3l-4-3l-4 3l-4-3Z';
   return (
-    <svg viewBox="0 0 52 52" width={38} height={38} aria-hidden>
+    <svg viewBox="0 0 32 58" width={32} height={58} aria-hidden>
       <defs>
-        <TapePattern id={id} tape={tape} />
+        <TapePattern id={pattern} tape={tapeStyle(id)} />
+        <linearGradient id={`${pattern}-round`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#000" stopOpacity="0.22" />
+          <stop offset="0.28" stopColor="#fff" stopOpacity="0.45" />
+          <stop offset="0.55" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.32" />
+        </linearGradient>
       </defs>
-      <circle cx={26} cy={27} r={23} fill="#000" opacity={0.12} />
-      <circle cx={25} cy={25} r={23} fill={`url(#${id})`} stroke="#0000001f" />
-      {active && <path d="M25 40h26l-4 4l4 4H25Z" fill={`url(#${id})`} stroke="#0000001f" />}
-      <circle cx={25} cy={25} r={11} fill="#d8bd92" stroke="#b5976b" strokeWidth={2} />
-      <circle cx={25} cy={25} r={5} fill="#8b6a45" />
-      <path d="M8 18a19 19 0 0 1 13-11" stroke="#fff" strokeWidth={3} opacity={0.6} fill="none" strokeLinecap="round" />
+      <path d={tail} fill={`url(#${pattern})`} />
+      <path d={tail} fill="#000" opacity={0.08} />
+      <rect x={4} y={3} width={24} height={34} rx={5} fill={`url(#${pattern})`} />
+      <rect x={4} y={3} width={24} height={34} rx={5} fill={`url(#${pattern}-round)`} stroke="#0003" />
     </svg>
   );
 }
+
+/** 늘어놓은 순서: 고정한 것 → 기본 → 내 테이프 */
+const order = (favorites: string[], own: string[]) => {
+  const all = [...TAPES.map((tape) => tape.id), ...own];
+  return [...favorites.filter((id) => all.includes(id)), ...all.filter((id) => !favorites.includes(id))];
+};
+
+const PER_SHELF = 3;
 
 interface Props {
   spot: Spot | null;
@@ -28,32 +44,94 @@ interface Props {
   /** 붙이는 중인 무늬 */
   active: string | null;
   onPick(id: string | null): void;
+  favorites: string[];
+  onFavorites(favorites: string[]): void;
+  onError(message: string): void;
 }
 
 /** 화면 아래에 눕혀 둔 상태 */
 export const isDocked = (spot: Spot | null) => spot?.y === 1;
 
-export function TapeRack({ spot, onMove, active, onPick }: Props) {
+export function TapeRack({ spot, onMove, active, onPick, favorites, onFavorites, onError }: Props) {
   const [open, setOpen] = useState(() => window.innerWidth > 900);
+  /** 마지막으로 만진 롤. 책갈피 단추가 이것을 고정한다. */
+  const [held, setHeld] = useState<string | null>(null);
+  const picking = useRef<HTMLInputElement | null>(null);
+  useSyncExternalStore(assets.subscribe, assets.version);
   const flat = isDocked(spot);
+  const ids = order(favorites, assets.list('tape').map((asset) => asset.id));
+  const shelves = flat ? [ids] : Array.from({ length: Math.ceil(ids.length / PER_SHELF) }, (_, i) => ids.slice(i * PER_SHELF, (i + 1) * PER_SHELF));
+  const target = held ?? active;
+  const pinned = !!target && favorites.includes(target);
+
+  const addOwn = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      assets.add(file, 'tape').catch((cause: unknown) => onError(cause instanceof Error ? cause.message : '이미지를 넣지 못했습니다.'));
+    };
+    picking.current = input;
+    input.click();
+  };
+
+  const roll = (id: string) => (
+    <button
+      key={id}
+      className={favorites.includes(id) ? 'roll pinned' : 'roll'}
+      title={tapeStyle(id).name}
+      aria-label={`${tapeStyle(id).name} 테이프`}
+      aria-pressed={id === active}
+      onPointerDown={(event) => {
+        setHeld(id);
+        startPull(event, event.currentTarget.querySelector('svg')!, { type: 'tape', pattern: id });
+      }}
+      onClick={(event) => {
+        if (!didPull(event)) onPick(id === active ? null : id);
+      }}
+    >
+      <Roll id={id} active={id === active} />
+    </button>
+  );
 
   return (
-    <Floating spot={spot} fallback={{ x: 0.003, y: 0.23 }} onMove={onMove} className={flat ? 'rack flat' : 'rack'} label="마스킹 테이프 걸이">
-      <button className="rack-top" aria-expanded={open} onClick={() => setOpen(!open)}>
-        테이프 {open ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
-      </button>
+    <Floating
+      spot={spot}
+      fallback={{ x: 0.003, y: 0.2 }}
+      onMove={onMove}
+      className={flat ? 'rack flat' : 'rack'}
+      label="마스킹 테이프 걸이"
+      canDrag={(element) => !!element.closest('.rack-top')}
+    >
+      <div className="rack-top">
+        <button aria-expanded={open} onClick={() => setOpen(!open)}>
+          테이프 {open ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
+        </button>
+        {open && (
+          <button
+            title={pinned ? '위에 고정 풀기' : '고른 테이프를 위에 고정'}
+            aria-label={pinned ? '위에 고정 풀기' : '고른 테이프를 위에 고정'}
+            aria-pressed={pinned}
+            disabled={!target}
+            onClick={() => target && onFavorites(pinned ? favorites.filter((id) => id !== target) : [target, ...favorites])}
+          >
+            <Bookmark size={15} fill={pinned ? '#e8606f' : 'none'} aria-hidden />
+          </button>
+        )}
+        {open && (
+          <button title="내 그림으로 테이프 만들기" aria-label="내 테이프 넣기" onClick={addOwn}>
+            <ImagePlus size={15} aria-hidden />
+          </button>
+        )}
+      </div>
       {open && (
-        <div className="rack-rolls">
-          {TAPES.map((tape) => (
-            <button
-              key={tape.id}
-              title={tape.name}
-              aria-label={`${tape.name} 테이프`}
-              aria-pressed={tape.id === active}
-              onClick={() => onPick(tape.id === active ? null : tape.id)}
-            >
-              <Roll tape={tape} active={tape.id === active} />
-            </button>
+        <div className="shelves">
+          {shelves.map((shelf, i) => (
+            <div className="shelf" key={i}>
+              {shelf.map(roll)}
+            </div>
           ))}
         </div>
       )}

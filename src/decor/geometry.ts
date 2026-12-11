@@ -21,6 +21,26 @@ function contains(item: DecorItem, x: number, y: number): boolean {
   return Math.hypot(x - item.x1 - t * dx, y - item.y1 - t * dy) <= item.width / 2;
 }
 
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(Math.max(low, high), value));
+
+/** 다이어리(그 장) 밖으로 나가지 않게 밀어 넣는다. 테이프는 길이를 지키며 옮기고, 장보다 길면 끝을 자른다. */
+export function inside(item: DecorItem, width: number, height: number): DecorItem {
+  if (item.type === 'sticker') {
+    const size = Math.min(item.size, width, height);
+    return { ...item, size, x: clamp(item.x, size / 2, width - size / 2), y: clamp(item.y, size / 2, height - size / 2) };
+  }
+  const m = item.width / 2;
+  const shift = (a: number, b: number, limit: number) => (Math.min(a, b) < m ? m - Math.min(a, b) : Math.max(a, b) > limit - m ? limit - m - Math.max(a, b) : 0);
+  const [dx, dy] = [shift(item.x1, item.x2, width), shift(item.y1, item.y2, height)];
+  return {
+    ...item,
+    x1: clamp(item.x1 + dx, m, width - m),
+    y1: clamp(item.y1 + dy, m, height - m),
+    x2: clamp(item.x2 + dx, m, width - m),
+    y2: clamp(item.y2 + dy, m, height - m),
+  };
+}
+
 /** 맨 위에 있는 것 */
 export function decorAt(items: Item[], x: number, y: number): DecorItem | undefined {
   for (let i = items.length - 1; i >= 0; i--) {

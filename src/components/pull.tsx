@@ -1,0 +1,65 @@
+// 걸이나 스티커북에서 끌어다 다이어리에 놓기.
+import { inside } from '../decor/geometry';
+import { store } from '../store/surfaces';
+import { newId, stickerSize, tapeWidth } from '../tools/decor';
+import type { DecorItem } from '../tools/types';
+
+export type Pulled = { type: 'tape'; pattern: string } | { type: 'sticker'; art: string };
+
+/** 놓은 자리의 장에 붙인다. 다이어리 밖이면 아무것도 하지 않는다. */
+function drop(pulled: Pulled, clientX: number, clientY: number) {
+  const surface = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-surface]');
+  const id = surface?.dataset.surface;
+  const items = id ? store.items(id) : undefined;
+  if (!surface || !id || !items) return;
+  const [width, height] = [Number(surface.dataset.w), Number(surface.dataset.h)];
+  const bounds = surface.getBoundingClientRect();
+  const x = ((clientX - bounds.left) / bounds.width) * width;
+  const y = ((clientY - bounds.top) / bounds.height) * height;
+
+  const strip = tapeWidth(width);
+  const item: DecorItem =
+    pulled.type === 'tape'
+      ? { type: 'tape', id: newId(), pattern: pulled.pattern, x1: x - strip * 3, y1: y, x2: x + strip * 3, y2: y, width: strip }
+      : { type: 'sticker', id: newId(), art: pulled.art, x, y, size: stickerSize(width, pulled.art), rotation: 0 };
+  store.commit(id, [...items, inside(item, width, height)]);
+}
+
+/**
+ * 누른 채 움직이면 ghost의 복사본이 따라오고, 장 위에서 놓으면 붙는다.
+ * 끌었는지는 didPull()로 확인한다(끈 뒤의 클릭을 무시하려고).
+ */
+let pulledLast = false;
+/** 키보드로 누른 것(detail 0)은 끌기와 상관이 없다. */
+export const didPull = (event: React.MouseEvent) => event.detail > 0 && pulledLast;
+
+export function startPull(event: React.PointerEvent, ghost: Element, pulled: Pulled) {
+  const { pointerId, clientX, clientY } = event;
+  let copy: HTMLElement | null = null;
+  pulledLast = false;
+
+  const move = (next: PointerEvent) => {
+    if (next.pointerId !== pointerId) return;
+    if (!copy && Math.hypot(next.clientX - clientX, next.clientY - clientY) < 12) return;
+    if (!copy) {
+      pulledLast = true;
+      copy = document.createElement('div');
+      copy.className = `pull-ghost ${pulled.type}`;
+      copy.appendChild(ghost.cloneNode(true));
+      document.body.appendChild(copy);
+    }
+    copy.style.transform = `translate(${next.clientX}px, ${next.clientY}px) translate(-50%, -50%)`;
+  };
+  const end = (next: PointerEvent) => {
+    if (next.pointerId !== pointerId) return;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    if (!copy) return;
+    copy.remove();
+    if (next.type === 'pointerup') drop(pulled, next.clientX, next.clientY);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
