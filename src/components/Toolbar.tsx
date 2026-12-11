@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tools } from '../tools';
 import { levelOf, sizeAt } from '../tools/sizes';
 import type { AppActions, PointerTool } from '../tools/types';
@@ -15,9 +15,11 @@ interface Props {
   onTool(tool: PointerTool): void;
   onColor(color: string): void;
   onSize(size: number): void;
+  /** 굵기 밀대의 손잡이 그림. 빈 값이면 동그라미 */
+  knob: string;
 }
 
-export function Toolbar({ app, current, color, size, palette, variant, onVariant, onTool, onColor, onSize }: Props) {
+export function Toolbar({ app, current, color, size, palette, variant, onVariant, onTool, onColor, onSize, knob }: Props) {
   const shown = tools.filter((tool) => !(tool.kind === 'action' && tool.hidden?.(app)));
   /** 도구 아래 작은 창의 위치. null이면 닫힘 */
   const [menu, setMenu] = useState<{ top: number; left: number } | null>(null);
@@ -54,7 +56,16 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
       <span className="size-dot">
         <span className="dot" style={{ width: dot, height: dot }} />
       </span>
-      <input type="range" aria-label="굵기" min={0} max={100} value={level} onChange={(event) => onSize(sizeAt(Number(event.target.value), current.sizes))} />
+      <input
+        type="range"
+        aria-label="굵기"
+        className={knob ? 'with-picture' : undefined}
+        style={{ '--level': `${level}%`, ...(knob && { '--knob': `url("${knob}")` }) } as CSSProperties}
+        min={0}
+        max={100}
+        value={level}
+        onChange={(event) => onSize(sizeAt(Number(event.target.value), current.sizes))}
+      />
       <output>{level}</output>
     </label>
   );

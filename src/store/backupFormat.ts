@@ -47,6 +47,12 @@ export interface Prefs {
   layout: 3;
   /** 기본 순서를 새로 정한 횟수. 낮게 저장된 기기는 그 장들의 옛 순서를 한 번 버린다. */
   arranged: 1;
+  /** 달마다 잠그는 단추를 쓸지 */
+  lockOn: boolean;
+  /** 잠근 달("2027-01") */
+  locked: string[];
+  /** 굵기 밀대의 손잡이 그림. 빈 값이면 동그라미 */
+  knob: string;
   /** 스티커북에서 사용자가 옮긴 순서. 장 묶음 이름표 → 스티커 id */
   order: Record<string, string[]>;
   /** 도구함 위치(화면 비율). 없으면 기본 자리 */
@@ -143,6 +149,9 @@ export function cleanPrefs(value: unknown): Prefs {
     bookmarks,
     layout: 3,
     arranged: 1,
+    lockOn: p.lockOn !== false,
+    locked: Array.isArray(p.locked) ? [...new Set(p.locked.filter((month) => typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)))] : [],
+    knob: isImageData(p.knob) && p.knob.length < 200_000 ? p.knob : '',
     order,
     rack: spot(p.rack),
     favorites: Array.isArray(p.favorites) ? p.favorites.filter(isName).slice(0, 100) : [],

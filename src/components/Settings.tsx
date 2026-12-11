@@ -2,6 +2,7 @@
 import { ImageDown, ImagePlus, X } from 'lucide-react';
 import { useRef, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
+import { cutAuto, openPicture, toData } from '../decor/cutImage';
 import { assets } from '../store/assets';
 import type { Prefs } from '../store/backupFormat';
 import { INKS, THEMES, themeFor } from '../themes';
@@ -36,6 +37,25 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
       assets.add(file, 'cover').then(
         (id) => onChange({ cover: id }),
         (cause: unknown) => onError(cause instanceof Error ? cause.message : '이미지를 넣지 못했습니다.'),
+      );
+    };
+    picking.current = input;
+    input.click();
+  };
+  /** 고른 사진에서 가장 큰 그림을 따서 손잡이로 쓴다. 배경을 못 가리면 사진 그대로 */
+  const addKnob = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      openPicture(file).then(
+        (source) => {
+          const [largest = source] = cutAuto(source, 20).sort((a, b) => b.width * b.height - a.width * a.height);
+          onChange({ knob: toData(largest, 96) });
+        },
+        () => onError('이 이미지는 읽을 수 없어요. JPG나 PNG로 바꿔서 넣어 주세요.'),
       );
     };
     picking.current = input;
@@ -82,9 +102,23 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
           <button className="chip" aria-pressed={prefs.gutter} onClick={() => onChange({ gutter: !prefs.gutter })}>
             가운데 선 {prefs.gutter ? '켜짐' : '꺼짐'}
           </button>
+          <button className="chip" aria-pressed={prefs.lockOn} onClick={() => onChange({ lockOn: !prefs.lockOn })}>
+            페이지 잠금 {prefs.lockOn ? '켜짐' : '꺼짐'}
+          </button>
           <button className="chip" onClick={onSaveImage}>
             <ImageDown size={16} aria-hidden />
             지금 장을 그림으로 저장
+          </button>
+        </div>
+        <h3>굵기 손잡이</h3>
+        <div className="row">
+          {prefs.knob && <img className="knob-preview" src={prefs.knob} alt="지금 손잡이 그림" />}
+          <button className="chip" onClick={addKnob}>
+            <ImagePlus size={16} aria-hidden />
+            사진에서 누끼 따기
+          </button>
+          <button className="chip" aria-pressed={!prefs.knob} onClick={() => onChange({ knob: '' })}>
+            기본 동그라미
           </button>
         </div>
         <h3>책 표지</h3>

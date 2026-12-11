@@ -78,7 +78,42 @@ button:disabled {
 .size-slider input {
   width: 130px;
   height: 36px;
+  margin: 0;
+  background: none;
+  appearance: none;
   touch-action: none;
+}
+
+/* 지난 만큼은 노트 색으로 */
+.size-slider input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--level), #0000001a var(--level));
+}
+
+.size-slider input::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 1px 3px #0005;
+  appearance: none;
+}
+
+.size-slider input.with-picture::-webkit-slider-thumb {
+  width: 30px;
+  height: 30px;
+  margin-top: -12px;
+  border-radius: 0;
+  background: var(--knob) center / contain no-repeat;
+  box-shadow: none;
+}
+
+.knob-preview {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
 }
 
 .size-slider output {
@@ -91,6 +126,64 @@ button:disabled {
   place-items: center;
   width: 22px;
   height: 22px;
+}
+
+.lock-switch {
+  position: absolute;
+  top: 2.5%;
+  right: 2%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  touch-action: none;
+}
+
+.lock-switch button {
+  min-width: 26px;
+  height: 30px;
+  background: none;
+  color: var(--accent);
+  opacity: 0.35;
+}
+
+.lock-switch button[aria-pressed='true'] {
+  background: none;
+  opacity: 1;
+}
+
+.lock-switch input {
+  width: 34px;
+  height: 30px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  touch-action: none;
+}
+
+.lock-switch input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--accent);
+}
+
+.lock-switch input::-webkit-slider-thumb {
+  width: 10px;
+  height: 10px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--accent);
+  appearance: none;
+}
+
+/* 잠근 장: 손이 닿지 않는다. 달 넘기기와 확대는 그대로 */
+.page.locked .surface,
+.page.locked .surface * {
+  pointer-events: none !important;
+}
+
+.page.locked .decor-selection,
+.page.locked .decor-menu,
+.panel-buttons[hidden] {
+  display: none;
 }
 
 .divider {

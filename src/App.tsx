@@ -5,6 +5,7 @@ import { LAST_LEAF, leafFromHash, leafHash, leafName, leafOfMonth, monthOf } fro
 import { PAGE, PANEL, calendarCells, cellAt, dateKey, miniCells, monthKey } from './calendar/grid';
 import { CoverBackground } from './components/CoverBackground';
 import { saveImage } from './components/exportImage';
+import { LockSwitch } from './components/LockSwitch';
 import { clonePage, coverWith, finishFlip, flip } from './components/flip';
 import { InkSurface, type Brush } from './components/InkSurface';
 import { UpdateButton } from './components/UpdateButton';
@@ -140,7 +141,9 @@ export function App() {
   const panelId = selected ? `day:${selected}` : `check:${key}`;
   const pageIds = leaf === 0 ? [COVER_ID] : leaf === 1 ? [YEAR_ID] : [monthId, panelId];
   // 크게 보기 중에는 뒤에 가려진 달력의 필기를 되돌리지 않는다.
-  const visible = expanded ? [panelId] : pageIds;
+  /** 잠근 달은 쓰거나 만질 수 없다 */
+  const locked = leaf >= 2 && look.lockOn && look.locked.includes(key);
+  const visible = locked ? [] : expanded ? [panelId] : pageIds;
 
   const brush: Brush = {
     tool,
@@ -224,6 +227,7 @@ export function App() {
       onTool={choose}
       onColor={(color) => set({ color })}
       onSize={(size) => set({ size })}
+      knob={look.knob}
     />
   );
 
@@ -283,7 +287,7 @@ export function App() {
 
       <div className="stage" ref={zoom.stage}>
         <div
-          className={leaf === 0 ? 'page closed' : 'page'}
+          className={leaf === 0 ? 'page closed' : locked ? 'page locked' : 'page'}
           ref={zoom.page}
           style={zoom.view.scale > 1 ? { transform: `translate(${zoom.view.x}px, ${zoom.view.y}px) scale(${zoom.view.scale})` } : undefined}
         >
@@ -347,7 +351,8 @@ export function App() {
               </InkSurface>
 
               {!expanded && panel('panel', panelStyle)}
-              <div className="panel-buttons" style={{ top: panelStyle.top, right: percent(PAGE.width - PANEL.x - PANEL.width, PAGE.width) }}>
+              {look.lockOn && <LockSwitch locked={locked} onChange={(on) => prefs.set({ locked: on ? [...look.locked, key] : look.locked.filter((month) => month !== key) })} />}
+              <div className="panel-buttons" hidden={locked} style={{ top: panelStyle.top, right: percent(PAGE.width - PANEL.x - PANEL.width, PAGE.width) }}>
                 <button title="크게 보기" aria-label="크게 보기" onClick={() => setExpanded(true)}>
                   <Maximize2 size={15} aria-hidden />
                 </button>

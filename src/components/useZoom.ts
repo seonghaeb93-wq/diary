@@ -78,6 +78,8 @@ export function useZoom(gestures: Gestures) {
 
     const down = (event: PointerEvent) => {
       if (event.pointerType !== 'touch' || penRecent()) return;
+      // 잠금 밀대를 미는 것은 달 넘기기가 아니다.
+      if ((event.target as Element).closest('.lock-switch')) return;
       if (!fingers.size) session = { count: 0, travel: 0, mode: 'idle' };
       const at = spot(event);
       fingers.set(event.pointerId, { now: at, origin: at });
