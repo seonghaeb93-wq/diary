@@ -242,7 +242,7 @@ export function App() {
     const large = className === 'large';
     return (
       <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} pad={large ? MARGIN : 0} zoom={large ? 1 : zoom.settled} className={className} style={style} {...common}>
-        <PanelBackground title={panelTitle} theme={theme} paper={look.paper} />
+        {large && <PanelBackground title={panelTitle} theme={theme} paper={look.paper} />}
         {/* 작게 보기에 보이는 범위 */}
         {large && [-8, PANEL.width + 8].map((x) => <line key={x} x1={x} x2={x} y1={0} y2={PANEL.height} stroke={theme.line} strokeDasharray="3 5" />)}
       </InkSurface>
@@ -340,6 +340,10 @@ export function App() {
                 {...common}
               >
                 <MonthBackground year={config.year} month={month} selected={selected} holidays={holidays ?? {}} theme={theme} today={today} written={written} lunar={look.lunar} />
+                {/* 오른쪽 칸의 줄도 여기에 그려야, 붙인 스티커가 줄 위에 온다 */}
+                <g transform={`translate(${PANEL.x} ${PANEL.y})`}>
+                  <PanelBackground title={panelTitle} theme={theme} paper={look.paper} />
+                </g>
               </InkSurface>
 
               {!expanded && panel('panel', panelStyle)}

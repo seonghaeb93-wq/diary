@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { tools } from '../tools';
+import { levelOf, sizeAt } from '../tools/sizes';
 import type { AppActions, PointerTool } from '../tools/types';
 import { ColorPicker } from './ColorPicker';
 
@@ -45,11 +46,18 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
       {option.label}
     </button>
   ));
-  const sizes = current.sizes.map((option, i) => (
-    <button key={option} aria-label={`굵기 ${i + 1}`} aria-pressed={option === size} onClick={() => onSize(option)}>
-      <span className="dot" style={{ width: 6 + i * 5, height: 6 + i * 5 }} />
-    </button>
-  ));
+  const level = levelOf(size, current.sizes);
+  // 점의 크기는 눈금을 따라 자란다.
+  const dot = 3 + level * 0.17;
+  const sizes = (
+    <label className="size-slider">
+      <span className="size-dot">
+        <span className="dot" style={{ width: dot, height: dot }} />
+      </span>
+      <input type="range" aria-label="굵기" min={0} max={100} value={level} onChange={(event) => onSize(sizeAt(Number(event.target.value), current.sizes))} />
+      <output>{level}</output>
+    </label>
+  );
 
   return (
     <>

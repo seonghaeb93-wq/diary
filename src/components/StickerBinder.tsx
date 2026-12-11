@@ -18,6 +18,19 @@ const PER_PAGE = 25;
 const PER_MINE = 20;
 const PER_COVER = 9;
 
+/** 작은 아이콘 → 닫힌 책 → 펼침. mini는 펼친 채로 작게 */
+type View = 'icon' | 'shut' | 'open' | 'mini';
+const VIEW_KEY = 'diary.binder';
+
+function loadView(): { view: View; spread: number } {
+  try {
+    const { view, spread } = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}');
+    return { view: ['shut', 'open', 'mini'].includes(view) ? view : 'icon', spread: Number.isInteger(spread) && spread > 0 ? spread : 0 };
+  } catch {
+    return { view: 'icon', spread: 0 };
+  }
+}
+
 /** 꾹 누른 것으로 보는 시간(ms) */
 const HOLD = 550;
 
@@ -142,10 +155,18 @@ interface Props {
 }
 
 export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, order, onOrder, onPick, onError }: Props) {
-  /** 작은 아이콘 → 닫힌 책 → 펼침. mini는 펼친 채로 작게 */
-  const [view, setView] = useState<'icon' | 'shut' | 'open' | 'mini'>('icon');
+  const [saved] = useState(loadView);
+  const [view, setView] = useState<View>(saved.view);
   const open = view === 'open' || view === 'mini';
-  const [spread, setSpread] = useState(0);
+  const [spread, setSpread] = useState(saved.spread);
+  // 새로고침해도 펼친 모습과 보던 장이 그대로다.
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEW_KEY, JSON.stringify({ view, spread }));
+    } catch (cause) {
+      console.warn('스티커북 모습을 저장하지 못했습니다.', cause);
+    }
+  }, [view, spread]);
   /** 꾹 눌러 지우기 단추가 뜬 스티커 */
   const [doomed, setDoomed] = useState<string | null>(null);
   /** 꾹 누른 손을 떼는 것은 붙이기가 아니다 */

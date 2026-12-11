@@ -22,7 +22,7 @@ export const TEXTURES: Record<Grain, Texture> = {
 };
 
 /** 자글거림의 크기. 가는 연필일수록 결과 흔들림도 잘다. */
-export const fineness = (size: number) => Math.max(0.3, Math.min(0.8, size / 10));
+export const fineness = (size: number) => Math.max(0.12, Math.min(0.8, size / 10));
 
 /** 같은 입력이면 항상 같은 0~1 값. 다시 그려도 질감이 흔들리지 않는다. */
 export function noise(x: number, y: number): number {
