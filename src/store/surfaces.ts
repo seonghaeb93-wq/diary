@@ -77,6 +77,24 @@ export const store = {
     write(id, items);
   },
 
+  /** 저장된 모든 영역 */
+  all: () => database.then((db) => db.getAll('surfaces') as Promise<SurfaceRecord[]>),
+
+  /** 가져온 것을 영역마다 합친다. 달라진 곳은 되돌리기로 취소할 수 있다. 더해진 항목 수를 돌려준다. */
+  async merge(records: SurfaceRecord[], combine: (current: Item[], incoming: Item[]) => Item[]) {
+    const db = await database;
+    let added = 0;
+    for (const { id, items } of records) {
+      if (!cache.has(id)) cache.set(id, ((await db.get('surfaces', id)) as SurfaceRecord | undefined)?.items ?? []);
+      const current = cache.get(id)!;
+      const next = combine(current, items);
+      if (next === current) continue;
+      added += next.length - current.length;
+      store.commit(id, next);
+    }
+    return added;
+  },
+
   /** 방금 저장한 것(after)을 다시 하기 기록 없이 없앤다 */
   discard(id: string, after: Item[]) {
     const change = takeExact(undoStack, id, after);

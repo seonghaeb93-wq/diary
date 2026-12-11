@@ -10,6 +10,7 @@ import { erase, erasePartial } from './tools/eraser';
 import { recognizeShape } from './ink/shapes';
 import { follow, type Ends, type Trail } from './components/barrel';
 import { nibPoints } from './ink/fountain';
+import { makeBackup, mergeColors, mergeItems, parseBackup } from './store/backupFormat';
 import type { Point } from './tools/types';
 import { isDoubleTap } from './ink/doubletap';
 import type { Item } from './tools/types';
@@ -272,5 +273,34 @@ describe('만년필 필압', () => {
     expect(brush[30][2]).toBeGreaterThan(brush[10][2] * 5);
     expect(brush[55][2]).toBeCloseTo(brush[10][2], 1);
     expect(brush[30][2]).toBeGreaterThan(nibPoints(line, 'medium')[30][2] * 1.5);
+  });
+});
+
+describe('파일 백업', () => {
+  const stroke = (id: string) => ({ type: 'stroke' as const, id, tool: 'pen' as const, color: '#000', size: 5, simulatePressure: false, points: [[1, 2, 0.5] as [number, number, number]] });
+
+  it('내보낸 파일을 그대로 읽고 빈 곳은 뺀다', () => {
+    const backup = makeBackup(
+      [{ id: 'month:2027-01', items: [stroke('a')], updatedAt: 1 }, { id: 'day:2027-01-05', items: [], updatedAt: 2 }],
+      ['#abcdef', null],
+      new Date(0),
+    );
+    const read = parseBackup(JSON.stringify(backup));
+    expect(read.surfaces.map((s) => s.id)).toEqual(['month:2027-01']);
+    expect(read.customColors).toEqual(['#abcdef', null]);
+  });
+
+  it('다른 파일이나 망가진 내용은 거절한다', () => {
+    expect(() => parseBackup('안녕')).toThrow();
+    expect(() => parseBackup('{"app":"other","surfaces":[]}')).toThrow();
+    const broken = makeBackup([{ id: 'month:2027-01', items: [{ ...stroke('a'), points: [] }], updatedAt: 1 }], [], new Date(0));
+    expect(() => parseBackup(JSON.stringify(broken))).toThrow();
+  });
+
+  it('합치기는 없는 획만 더하고 지금 것은 건드리지 않는다', () => {
+    const current = [stroke('a'), stroke('b')];
+    expect(mergeItems(current, [stroke('b'), stroke('c')]).map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    expect(mergeItems(current, [stroke('a')])).toBe(current);
+    expect(mergeColors(['#111111', null], ['#222222', '#111111'])).toEqual(['#111111', '#222222', null, null]);
   });
 });

@@ -88,6 +88,8 @@ export interface AppActions {
   toggleMouseWrites(): void;
   canInstall: boolean;
   install(): void;
+  exportBackup(): void;
+  importBackup(): void;
 }
 
 export type Tool = PointerTool | ActionTool;

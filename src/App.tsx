@@ -11,6 +11,7 @@ import { slide, snapshot } from './components/slide';
 import { Toolbar } from './components/Toolbar';
 import { useZoom } from './components/useZoom';
 import { holidaysFor } from './holidays';
+import { chooseBackup, exportBackup } from './store/backup';
 import { install } from './store/install';
 import { store } from './store/surfaces';
 import { theme } from './themes';
@@ -39,6 +40,13 @@ export function App() {
   const [tool, setTool] = useState<PointerTool>(pencil);
   const [settings, setSettings] = useState(toolDefaults);
   const [mouseWrites, setMouseWrites] = useState(false);
+  /** 잠깐 보여 주는 안내 */
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   useSyncExternalStore(store.subscribe, store.version);
   const canInstall = useSyncExternalStore(install.subscribe, install.available);
 
@@ -100,6 +108,13 @@ export function App() {
     toggleMouseWrites: () => setMouseWrites((on) => !on),
     canInstall,
     install: install.run,
+    exportBackup: () => {
+      exportBackup().then(setNotice, (cause) => {
+        console.error('백업을 만들지 못했습니다.', cause);
+        setNotice('백업을 만들지 못했습니다.');
+      });
+    },
+    importBackup: () => chooseBackup(setNotice),
   };
 
   const calendar = calendarCells(config.year, month);
@@ -217,6 +232,11 @@ export function App() {
             {panel('large')}
           </div>
         </div>
+      )}
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
       )}
       {new URLSearchParams(location.search).has('pen') && <PenDebug />}
     </main>
