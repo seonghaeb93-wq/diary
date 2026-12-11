@@ -1,5 +1,5 @@
-// 달 넘기기 방향: 오른쪽으로 당기면 다음 달. 반대로 바꾸려면 -1
-const DIRECTION = 1;
+// 달 넘기기 방향: 왼쪽으로 밀면(오른쪽 쪽을 당겨 오면) 다음 달. 반대로 바꾸려면 1
+const DIRECTION = -1;
 
 /** 끌 수 있는 거리. 넘어갈 달이 없는 쪽으로는 움직이지 않는다. */
 export function swipeOffset(dx: number, canNext: boolean, canPrevious: boolean): number {

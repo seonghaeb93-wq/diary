@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 import type { Item } from '../tools/types';
-import { takeLast, type Change } from './history';
+import { takeExact, takeLast, type Change } from './history';
 
 export interface SurfaceRecord {
   id: string; // month:2027-01, check:2027-01, day:2027-01-05
@@ -75,6 +75,12 @@ export const store = {
     // 다시 하기 기록은 같은 영역 것만 버린다.
     for (let i = redoStack.length - 1; i >= 0; i--) if (redoStack[i].id === id) redoStack.splice(i, 1);
     write(id, items);
+  },
+
+  /** 방금 저장한 것(after)을 다시 하기 기록 없이 없앤다 */
+  discard(id: string, after: Item[]) {
+    const change = takeExact(undoStack, id, after);
+    if (change) write(id, change.before);
   },
 
   undo(visible: string[]) {

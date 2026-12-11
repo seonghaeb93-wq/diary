@@ -1,5 +1,5 @@
 import { Maximize2, RotateCcw, X } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { config } from '../diary.config';
 import { PAGE, PANEL, calendarCells, cellAt, miniCells, monthKey } from './calendar/grid';
 import { InkSurface, type Brush } from './components/InkSurface';
@@ -14,7 +14,6 @@ import { install } from './store/install';
 import { store } from './store/surfaces';
 import { theme } from './themes';
 import { eraser, pen, pointerTools } from './tools';
-import type { Grain } from './ink/grain';
 import type { AppActions, PointerTool } from './tools/types';
 
 const holidays = holidaysFor(config.country, config.year);
@@ -29,7 +28,7 @@ function monthFromHash(): number {
 }
 
 const toolDefaults = Object.fromEntries(
-  pointerTools.map((tool) => [tool.id, { color: tool.palette ? theme[tool.palette][0] : '', size: tool.defaultSize, grain: tool.variants?.[0].id }]),
+  pointerTools.map((tool) => [tool.id, { color: tool.palette ? theme[tool.palette][0] : '', size: tool.defaultSize, variant: tool.variants?.[0].id }]),
 );
 
 export function App() {
@@ -42,17 +41,11 @@ export function App() {
   useSyncExternalStore(store.subscribe, store.version);
   const canInstall = useSyncExternalStore(install.subscribe, install.available);
 
-  /** 두 손가락 톡으로 지우개에서 돌아갈 도구 */
-  const beforeEraser = useRef<PointerTool>(pen);
   const zoom = useZoom({
     canNext: month < 12,
     canPrevious: month > 1,
     onSwipe: (step) => {
       location.hash = monthKey(config.year, month + step);
-    },
-    onTwoFingerTap: () => {
-      if (tool !== eraser) beforeEraser.current = tool;
-      setTool(tool === eraser ? beforeEraser.current : eraser);
     },
   });
   const { reset } = zoom;
@@ -78,6 +71,7 @@ export function App() {
     tool,
     ...settings[tool.id],
     eraserSize: settings[eraser.id].size,
+    eraserVariant: settings[eraser.id].variant,
     mouseWrites,
   };
 
@@ -103,7 +97,7 @@ export function App() {
     panelTitle = `${m}월 ${d}일 (${weekday}) ${holidays?.[selected] ?? ''}`;
   }
 
-  const set = (change: Partial<{ color: string; size: number; grain: Grain }>) =>
+  const set = (change: Partial<{ color: string; size: number; variant: string }>) =>
     setSettings((all) => ({ ...all, [tool.id]: { ...all[tool.id], ...change } }));
 
   const toolbar = (
@@ -113,8 +107,8 @@ export function App() {
       color={brush.color}
       size={brush.size}
       palette={tool.palette ? theme[tool.palette] : []}
-      variant={brush.grain}
-      onVariant={(grain) => set({ grain })}
+      variant={brush.variant}
+      onVariant={(variant) => set({ variant })}
       onTool={setTool}
       onColor={(color) => set({ color })}
       onSize={(size) => set({ size })}
@@ -130,7 +124,7 @@ export function App() {
   };
 
   const panel = (className: string, style?: CSSProperties) => (
-    <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} brush={brush} zoom={className === 'panel' ? zoom.settled : 1} className={className} style={style}>
+    <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} brush={brush} onUndo={actions.undo} zoom={className === 'panel' ? zoom.settled : 1} className={className} style={style}>
       <PanelBackground title={panelTitle} theme={theme} />
     </InkSurface>
   );
@@ -164,6 +158,7 @@ export function App() {
             height={PAGE.height}
             brush={brush}
             zoom={zoom.settled}
+            onUndo={actions.undo}
             onTap={(x, y) => {
               const cell = cellAt(cells, x, y);
               if (cell) select(cell.date);

@@ -24,7 +24,8 @@ export interface ToolContext {
   items: Item[];
   color: string;
   size: number;
-  grain?: Grain;
+  /** 도구에서 고른 종류 */
+  variant?: string;
   simulatePressure: boolean;
   /** 그리는 중인 항목 표시 */
   preview(item: Item | null): void;
@@ -37,6 +38,8 @@ export interface ToolContext {
 export interface ToolSession {
   move(points: Point[]): void;
   end(): void;
+  /** 저장하지 않고 버린다 */
+  cancel(): void;
 }
 
 interface ToolBase {
@@ -54,7 +57,7 @@ export interface PointerTool extends ToolBase {
   sizes: number[];
   defaultSize: number;
   /** 같은 도구 안에서 고르는 종류. 첫 번째가 기본값 */
-  variants?: { id: Grain; label: string }[];
+  variants?: { id: string; label: string }[];
   start(context: ToolContext, point: Point): ToolSession;
 }
 

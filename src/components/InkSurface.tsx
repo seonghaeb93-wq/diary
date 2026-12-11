@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import type { Grain } from '../ink/grain';
+import { isDoubleTap, isTap, type Stroke } from '../ink/doubletap';
 import { gestureRecent, hasBarrel, hoverBarrel, markPen, penRecent } from '../ink/input';
 import { render } from '../ink/render';
 import { store } from '../store/surfaces';
@@ -10,8 +10,9 @@ export interface Brush {
   tool: PointerTool;
   color: string;
   size: number;
-  grain?: Grain;
+  variant?: string;
   eraserSize: number;
+  eraserVariant?: string;
   mouseWrites: boolean;
 }
 
@@ -22,6 +23,8 @@ interface Props {
   brush: Brush;
   /** 확대 배율. 글씨가 흐려지지 않게 해상도를 맞춘다. */
   zoom?: number;
+  /** 펜으로 톡톡 쳤을 때 */
+  onUndo(): void;
   /** 손가락(또는 마우스 클릭)으로 누른 위치 */
   onTap?(x: number, y: number): void;
   /** 마우스로 쓰는 중에도 클릭을 선택으로 처리할 곳(날짜 숫자) */
@@ -37,13 +40,16 @@ let barrelHeld = false;
 /** 캔버스 하나의 최대 픽셀 수. 태블릿 메모리를 넘기지 않는다. */
 const MAX_PIXELS = 9_000_000;
 
-export function InkSurface({ id, width, height, brush, zoom = 1, onTap, isTapZone, className, style, children }: Props) {
+/** 직전의 펜 톡. added는 그 톡이 남긴 저장 상태(점)이다. */
+let lastTap: (Stroke & { id: string; added: Item[] | null }) | null = null;
+
+export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, isTapZone, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
   const liveCanvas = useRef<HTMLCanvasElement>(null);
   const [pixels, setPixels] = useState({ width: 0, height: 0 });
   const [draft, setDraft] = useState<Item[] | null>(null);
-  const writing = useRef<{ pointerId: number; session: ToolSession } | null>(null);
+  const writing = useRef<{ pointerId: number; session: ToolSession; stroke: Stroke; pen: boolean; before: Item[] } | null>(null);
   const tap = useRef<{ pointerId: number; x: number; y: number; time: number } | null>(null);
 
   useSyncExternalStore(store.subscribe, store.version);
@@ -115,7 +121,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onTap, isTapZon
         items,
         color: brush.color,
         size: tool === eraser ? brush.eraserSize : brush.size,
-        grain: tool.variants ? brush.grain : undefined,
+        variant: tool === eraser ? brush.eraserVariant : brush.variant,
         simulatePressure: pointerType !== 'pen',
         preview: (item) => render(liveCanvas.current!, item ? [item] : [], width),
         draft: setDraft,
@@ -123,7 +129,13 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onTap, isTapZon
       },
       point,
     );
-    writing.current = { pointerId: event.pointerId, session };
+    writing.current = {
+      pointerId: event.pointerId,
+      session,
+      pen: pointerType === 'pen',
+      before: items,
+      stroke: { x: event.clientX, y: event.clientY, time: performance.now(), duration: 0, travel: 0 },
+    };
   }
 
   function onPointerMove(event: React.PointerEvent) {
@@ -136,15 +148,34 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onTap, isTapZon
       }
     }
     if (writing.current?.pointerId !== event.pointerId) return;
+    const { stroke } = writing.current;
+    stroke.travel = Math.max(stroke.travel, Math.hypot(event.clientX - stroke.x, event.clientY - stroke.y));
     const native = event.nativeEvent;
     const coalesced = native.getCoalescedEvents?.() ?? [];
     writing.current.session.move((coalesced.length ? coalesced : [native]).map(toPoint));
   }
 
+  function finishStroke(lifted: boolean) {
+    const { session, stroke, pen, before } = writing.current!;
+    writing.current = null;
+    stroke.duration = performance.now() - stroke.time;
+
+    if (pen && lifted && lastTap?.id === id && isDoubleTap(lastTap, stroke)) {
+      session.cancel();
+      // 첫 번째 톡이 남긴 점은 흔적 없이 없애고, 그 전 작업을 되돌린다.
+      if (lastTap.added) store.discard(id, lastTap.added);
+      lastTap = null;
+      onUndo();
+      return;
+    }
+    session.end();
+    const after = store.items(id)!;
+    lastTap = pen && lifted && isTap(stroke) ? { ...stroke, id, added: after === before ? null : after } : null;
+  }
+
   function onPointerEnd(event: React.PointerEvent) {
     if (writing.current?.pointerId === event.pointerId) {
-      writing.current.session.end();
-      writing.current = null;
+      finishStroke(event.type === 'pointerup');
       return;
     }
     const start = tap.current;

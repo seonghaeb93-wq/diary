@@ -4,9 +4,9 @@
   "line": "#dcdcdc",
   "text": "#555555",
   "subtext": "#9a9a9a",
-  "accent": "#e8533f",
-  "sunday": "#e8533f",
+  "accent": "#89cff0",
+  "sunday": "#5fb4e3",
   "saturday": "#4a7fc8",
-  "penColors": ["#8ecdf5", "#2b2b2b", "#1f5fbf", "#d63c3c", "#2e8b57", "#8a4fbf"],
+  "penColors": ["#2b2b2b", "#1f5fbf", "#d63c3c", "#2e8b57", "#8a4fbf"],
   "highlighterColors": ["#ffd84d", "#7ec8ff", "#ff9ec0", "#9be29b"]
 }

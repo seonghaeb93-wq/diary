@@ -1,5 +1,4 @@
 import { Fragment } from 'react';
-import type { Grain } from '../ink/grain';
 import { tools } from '../tools';
 import { ColorPicker } from './ColorPicker';
 import type { AppActions, PointerTool } from '../tools/types';
@@ -11,7 +10,7 @@ interface Props {
   size: number;
   palette: string[];
   variant?: string;
-  onVariant(variant: Grain): void;
+  onVariant(variant: string): void;
   onTool(tool: PointerTool): void;
   onColor(color: string): void;
   onSize(size: number): void;

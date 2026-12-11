@@ -10,12 +10,11 @@ export interface Gestures {
   canPrevious: boolean;
   /** 1 = 다음 달, -1 = 이전 달 */
   onSwipe(step: number): void;
-  onTwoFingerTap(): void;
 }
 
 /**
- * 화면의 손가락 동작: 두 손가락 확대, 확대한 상태의 한 손가락 이동, 좌우로 밀어 달 넘기기,
- * 두 손가락 톡. PC의 Ctrl+휠 확대도 처리한다.
+ * 화면의 손가락 동작: 두 손가락 확대, 확대한 상태의 한 손가락 이동, 좌우로 밀어 달 넘기기.
+ * PC의 Ctrl+휠 확대도 처리한다.
  */
 export function useZoom(gestures: Gestures) {
   const stage = useRef<HTMLDivElement>(null);
@@ -52,7 +51,7 @@ export function useZoom(gestures: Gestures) {
     const fingers = new Map<number, { now: Spot; origin: Spot }>();
     let start: { view: View; middle: Spot; spread: number } | null = null;
     /** 첫 손가락이 닿고 모두 뗄 때까지 */
-    let session = { time: 0, count: 0, travel: 0, mode: 'idle' as 'idle' | 'zoom' | 'swipe' };
+    let session = { count: 0, travel: 0, mode: 'idle' as 'idle' | 'zoom' | 'swipe' };
     let pulled = 0;
     let timer = 0;
 
@@ -82,7 +81,7 @@ export function useZoom(gestures: Gestures) {
 
     const down = (event: PointerEvent) => {
       if (event.pointerType !== 'touch' || penRecent()) return;
-      if (!fingers.size) session = { time: performance.now(), count: 0, travel: 0, mode: 'idle' };
+      if (!fingers.size) session = { count: 0, travel: 0, mode: 'idle' };
       const at = spot(event);
       fingers.set(event.pointerId, { now: at, origin: at });
       session.count = Math.max(session.count, fingers.size);
@@ -112,7 +111,7 @@ export function useZoom(gestures: Gestures) {
 
       if (session.mode === 'idle') {
         if (fingers.size > 1) {
-          // 톡 치는 동안의 작은 떨림은 확대로 보지 않는다.
+          // 두 손가락을 대기만 했을 때의 작은 떨림은 확대로 보지 않는다.
           const shifted = Math.hypot(now.middle.x - start.middle.x, now.middle.y - start.middle.y);
           if (Math.abs(now.spread - start.spread) > 14 || shifted > 14) session.mode = 'zoom';
         } else if (session.travel > 10) {
@@ -145,8 +144,6 @@ export function useZoom(gestures: Gestures) {
         setPulled(0);
         if (step) latest.current.onSwipe(step);
       }
-      const tapped = session.count === 2 && session.travel < 14 && performance.now() - session.time < 350;
-      if (tapped && !cancelled) latest.current.onTwoFingerTap();
     };
     const penDown = (event: PointerEvent) => {
       if (event.pointerType !== 'pen') return;

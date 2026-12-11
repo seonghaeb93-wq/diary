@@ -5,8 +5,9 @@ import { swipeOffset, swipeStep } from './ink/swipe';
 import { HOME, MAX_SCALE, clampView, zoomAt } from './ink/view';
 import { calendarCells, miniCells, CALENDAR } from './calendar/grid';
 import holidays from './holidays/KR/2027.json';
-import { takeLast } from './store/history';
-import { erase } from './tools/eraser';
+import { takeExact, takeLast } from './store/history';
+import { erase, erasePartial } from './tools/eraser';
+import { isDoubleTap } from './ink/doubletap';
 import type { Item } from './tools/types';
 
 describe('달력 배치', () => {
@@ -126,15 +127,46 @@ describe('색 코드', () => {
 });
 
 describe('달 넘기기', () => {
-  it('1월에서는 오른쪽으로만 당겨진다', () => {
-    expect(swipeOffset(200, true, false)).toBe(200);
-    expect(swipeOffset(-200, true, false)).toBe(0);
-    expect(swipeStep(200, 1000)).toBe(1);
+  it('1월에서는 왼쪽으로만 밀린다', () => {
+    expect(swipeOffset(-200, true, false)).toBe(-200);
+    expect(swipeOffset(200, true, false)).toBe(0);
+    expect(swipeStep(-200, 1000)).toBe(1);
   });
 
-  it('조금만 당기면 넘어가지 않고, 반대쪽은 이전 달이다', () => {
-    expect(swipeStep(60, 1000)).toBe(0);
-    expect(swipeOffset(-200, true, true)).toBe(-200);
-    expect(swipeStep(-200, 1000)).toBe(-1);
+  it('조금만 밀면 넘어가지 않고, 반대쪽은 이전 달이다', () => {
+    expect(swipeStep(-60, 1000)).toBe(0);
+    expect(swipeOffset(200, true, true)).toBe(200);
+    expect(swipeStep(200, 1000)).toBe(-1);
+  });
+});
+
+describe('부분 지우개와 펜 톡톡', () => {
+  const line: Item = { type: 'stroke', id: 'a', tool: 'pen', color: '#000', size: 4, simulatePressure: false, points: [[0, 0, 0.5], [100, 0, 0.5]] };
+
+  it('가운데를 지우면 두 조각이 남는다', () => {
+    const pieces = erasePartial([line], [50, -20, 0], [50, 20, 0], 8);
+    expect(pieces).toHaveLength(2);
+    expect(pieces[0].points.at(-1)![0]).toBeLessThan(42);
+    expect(pieces[1].points[0][0]).toBeGreaterThan(58);
+  });
+
+  it('닿지 않은 획은 그대로 둔다', () => {
+    expect(erasePartial([line], [50, 40, 0], [60, 40, 0], 8)[0]).toBe(line);
+  });
+
+  it('같은 자리를 빠르게 두 번 쳐야 한다', () => {
+    const first = { x: 10, y: 10, time: 0, duration: 60, travel: 1 };
+    expect(isDoubleTap(first, { ...first, time: 200 })).toBe(true);
+    expect(isDoubleTap(first, { ...first, time: 800 })).toBe(false);
+    expect(isDoubleTap(first, { ...first, time: 200, y: 30 })).toBe(false);
+    expect(isDoubleTap(first, { ...first, time: 200, travel: 20 })).toBe(false);
+  });
+
+  it('점을 흔적 없이 빼낸다', () => {
+    const after = [line];
+    const stack = [{ id: 'a', before: [], after }];
+    expect(takeExact(stack, 'a', [line])).toBeUndefined();
+    expect(takeExact(stack, 'a', after)).toBeDefined();
+    expect(stack).toHaveLength(0);
   });
 });

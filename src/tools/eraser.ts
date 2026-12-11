@@ -10,22 +10,54 @@ function distance(p: Point, a: Point, b: Point): number {
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
 
-/** from→to로 지우개가 지나갈 때 닿은 획을 뺀 목록 */
-export function erase(items: Item[], from: Point, to: Point, radius: number): Item[] {
-  // 빠르게 움직여도 사이를 건너뛰지 않도록 경로를 잘게 나눈다.
-  const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / radius));
-  const path = Array.from({ length: steps + 1 }, (_, i): Point => [
-    from[0] + ((to[0] - from[0]) * i) / steps,
-    from[1] + ((to[1] - from[1]) * i) / steps,
-    0,
-  ]);
+const between = (from: Point, to: Point, t: number): Point => [
+  from[0] + (to[0] - from[0]) * t,
+  from[1] + (to[1] - from[1]) * t,
+  from[2] + (to[2] - from[2]) * t,
+];
 
-  return items.filter((item) => {
+/** 두 점 사이를 step 이하 간격으로 채운 점들(끝점 포함, 시작점 제외) */
+const walk = (from: Point, to: Point, step: number): Point[] => {
+  const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / step));
+  return Array.from({ length: steps }, (_, i) => between(from, to, (i + 1) / steps));
+};
+
+/** 지우개가 from→to로 지나간 경로와 획이 닿았는지 */
+function touches(item: Item, path: Point[], reach: number): boolean {
+  return item.points.some((point, i) => {
+    const next = item.points[i + 1] ?? point;
+    return path.some((p) => distance(p, point, next) <= reach);
+  });
+}
+
+// 빠르게 움직여도 사이를 건너뛰지 않도록 경로를 잘게 나눈다.
+const sweep = (from: Point, to: Point, radius: number) => [from, ...walk(from, to, radius)];
+
+/** 획 지우개: 닿은 획을 통째로 뺀 목록 */
+export function erase(items: Item[], from: Point, to: Point, radius: number): Item[] {
+  const path = sweep(from, to, radius);
+  return items.filter((item) => !touches(item, path, radius + item.size / 2));
+}
+
+/** 부분 지우개: 닿은 곳만 지우고 남은 부분은 따로 떨어진 획이 된다 */
+export function erasePartial(items: Item[], from: Point, to: Point, radius: number): Item[] {
+  const path = sweep(from, to, radius);
+
+  return items.flatMap((item) => {
     const reach = radius + item.size / 2;
-    return !item.points.some((point, i) => {
-      const next = item.points[i + 1] ?? point;
-      return path.some((p) => distance(p, point, next) <= reach);
-    });
+    if (!touches(item, path, reach)) return [item];
+
+    // 점 사이가 넓으면 지운 자리가 크게 비므로 촘촘히 채운 뒤 자른다.
+    const dense = item.points.slice(0, 1).concat(item.points.slice(1).flatMap((p, i) => walk(item.points[i], p, 3)));
+    const pieces: Point[][] = [[]];
+    for (const point of dense) {
+      const hit = path.some((p) => distance(point, p, p) <= reach);
+      if (!hit) pieces[pieces.length - 1].push(point);
+      else if (pieces[pieces.length - 1].length) pieces.push([]);
+    }
+    return pieces
+      .filter((points) => points.length > 1)
+      .map((points, i) => ({ ...item, id: `${item.id}.${i}`, points }));
   });
 }
 
@@ -37,21 +69,30 @@ export const eraser: PointerTool = {
   group: 'write',
   sizes: [8, 18, 36],
   defaultSize: 18,
+  variants: [
+    { id: 'stroke', label: '획' },
+    { id: 'partial', label: '부분' },
+  ],
   start(context, start) {
-    let items = erase(context.items, start, start, context.size);
+    const rub = context.variant === 'partial' ? erasePartial : erase;
+    let items = rub(context.items, start, start, context.size);
     let last = start;
     context.draft(items);
 
     return {
       move(points) {
         for (const point of points) {
-          items = erase(items, last, point, context.size);
+          items = rub(items, last, point, context.size);
           last = point;
         }
         context.draft(items);
       },
       end() {
-        if (items.length !== context.items.length) context.commit(items);
+        const changed = items.length !== context.items.length || items.some((item, i) => item !== context.items[i]);
+        if (changed) context.commit(items);
+        context.draft(null);
+      },
+      cancel() {
         context.draft(null);
       },
     };
