@@ -1,9 +1,12 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tools } from '../tools';
 import { levelOf, sizeAt } from '../tools/sizes';
 import type { AppActions, PointerTool } from '../tools/types';
 import { ColorPicker } from './ColorPicker';
 import { Palette } from './Palette';
+
+const FOLDED = 'diary.toolbarFolded';
 
 interface Props {
   app: AppActions;
@@ -44,6 +47,18 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
     setMenu(menu && current === tool ? null : { top: bounds.bottom + 8, left: Math.max(8, bounds.left - 60) });
   }
 
+  /** 접으면 지금 도구 단추 하나만 남는다 */
+  const [folded, setFolded] = useState(() => localStorage.getItem(FOLDED) === 'yes');
+  const fold = (next: boolean) => {
+    setFolded(next);
+    setMenu(null);
+    try {
+      localStorage.setItem(FOLDED, next ? 'yes' : 'no');
+    } catch (cause) {
+      console.warn('도구 모음 상태를 저장하지 못했습니다.', cause);
+    }
+  };
+
   const variants = current.variants?.map((option) => (
     <button key={option.id} className="chip" aria-pressed={option.id === variant} onClick={() => onVariant(option.id)}>
       {option.label}
@@ -71,9 +86,22 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
     </label>
   );
 
+  if (folded)
+    return (
+      <div className="toolbar">
+        <button title="도구 펼치기" aria-label="도구 펼치기" className="unfold" onClick={() => fold(false)}>
+          <current.icon size={20} aria-hidden />
+          <ChevronRight size={16} aria-hidden />
+        </button>
+      </div>
+    );
+
   return (
     <>
       <div className="toolbar">
+        <button title="도구 접기" aria-label="도구 접기" onClick={() => fold(true)}>
+          <ChevronLeft size={18} aria-hidden />
+        </button>
         {shown.map((tool, i) => (
           <Fragment key={tool.id}>
             {i > 0 && shown[i - 1].group !== tool.group && <span className="divider" />}

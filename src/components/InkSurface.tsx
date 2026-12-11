@@ -6,6 +6,8 @@ import { DecorLayer } from '../decor/DecorShapes';
 import { decorAt, handles, inside, isDecor, moved, reorder, resized } from '../decor/geometry';
 import { assets } from '../store/assets';
 import { store } from '../store/surfaces';
+import { boundsOf, pickInside, shiftStrokes } from '../ink/lasso';
+import { lasso } from '../tools/lasso';
 import { eraser } from '../tools';
 import { tapeWidth } from '../tools/decor';
 import type { DecorItem, Item, Point, PointerTool, ToolSession } from '../tools/types';
@@ -87,6 +89,12 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
   const unit = pixel / zoom;
   const total = width + pad * 2;
   const [menu, setMenu] = useState(false);
+  /** 올가미로 고른 획 */
+  const [lassoed, setLassoed] = useState<string[]>([]);
+  /** 올가미로 두르는 중인 선 */
+  const [loop, setLoop] = useState<Point[] | null>(null);
+  /** 두르거나(loop) 고른 것을 옮기는(move) 중 */
+  const lassoing = useRef<{ pointerId: number; mode: 'loop' | 'move'; from: Point; points: Point[]; items: Item[]; ids: string[]; next: Item[] | null } | null>(null);
   /** 길게 눌러 골라서, 펜으로도 옮길 수 있는 상태 */
   const armed = useRef(false);
   const press = useRef<{ pointerId: number; x: number; y: number; timer: number } | null>(null);
@@ -155,6 +163,17 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     document.addEventListener('pointerdown', drop, true);
     return () => document.removeEventListener('pointerdown', drop, true);
   }, [chosen]);
+
+  // 다른 도구를 고르거나 다른 곳을 누르면 올가미로 고른 것을 놓는다.
+  useEffect(() => setLassoed([]), [brush.tool, id]);
+  useEffect(() => {
+    if (!lassoed.length) return;
+    const drop = (event: PointerEvent) => {
+      if (!box.current!.contains(event.target as Element)) setLassoed([]);
+    };
+    document.addEventListener('pointerdown', drop, true);
+    return () => document.removeEventListener('pointerdown', drop, true);
+  }, [lassoed]);
 
   useEffect(() => () => setGrabbing(false), []);
   useEffect(() => setMenu(false), [chosen]);
@@ -350,6 +369,57 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     else if (edit.next) change(edit.next);
   }
 
+  /** 올가미의 누름이면 처리하고 true. 펜은 두르고, 고른 네모 안은 펜이나 손가락으로 끈다. */
+  function startLasso(event: React.PointerEvent, point: Point, current: Item[]): boolean {
+    const [x, y] = point;
+    const area = boundsOf(current, lassoed);
+    const reach = 10 * unit;
+    const onRemove = !!area && Math.hypot(x - area.right - reach, y - area.top + reach) <= 18 * unit;
+    const onBox = !!area && x >= area.left - reach && x <= area.right + reach && y >= area.top - reach && y <= area.bottom + reach;
+    if (event.pointerType !== 'pen' && !onBox && !onRemove) return false;
+    event.preventDefault();
+    tap.current = null;
+    if (onRemove) {
+      store.commit(id, current.filter((item) => !lassoed.includes(item.id)));
+      setLassoed([]);
+      return true;
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
+    lassoing.current = { pointerId: event.pointerId, mode: onBox ? 'move' : 'loop', from: point, points: [point], items: current, ids: lassoed, next: null };
+    if (onBox) setGrabbing(true);
+    else setLassoed([]);
+    return true;
+  }
+
+  function dragLasso(points: Point[]) {
+    const active = lassoing.current!;
+    if (active.mode === 'loop') {
+      active.points.push(...points);
+      setLoop([...active.points]);
+      return;
+    }
+    const area = boundsOf(active.items, active.ids)!;
+    const [x, y] = points[points.length - 1];
+    // 고른 것이 장 밖으로 나가 잃어버리지 않게 가운데는 안에 남긴다.
+    const middle = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
+    const dx = Math.max(-pad - middle.x, Math.min(width + pad - middle.x, x - active.from[0]));
+    const dy = Math.max(-middle.y, Math.min(height - middle.y, y - active.from[1]));
+    if (!active.next && Math.hypot(dx, dy) < 3 * unit) return;
+    active.next = shiftStrokes(active.items, active.ids, dx, dy);
+    setDraft(active.next);
+  }
+
+  function dropLasso(done: boolean) {
+    const active = lassoing.current!;
+    lassoing.current = null;
+    setGrabbing(false);
+    setLoop(null);
+    setDraft(null);
+    if (!done) return;
+    if (active.mode === 'loop') setLassoed(pickInside(active.items, active.points));
+    else if (active.next) store.commit(id, active.next);
+  }
+
   function onPointerDown(event: React.PointerEvent) {
     const point = toPoint(event);
     const { pointerType } = event;
@@ -381,6 +451,8 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
 
     // 고른 것의 단추는 펜으로도 누른다. 꾸미기 자체는 손가락·마우스로 옮긴다(펜은 그 위에 쓴다).
     if (items && !palm && !writing.current && grabDecor(event, point, items, !writes && pointerType !== 'pen')) return;
+
+    if (brush.tool === lasso && items && !palm && !writing.current && !lassoing.current && !hasBarrel(event) && startLasso(event, point, items)) return;
 
     if (!writes) {
       tap.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() };
@@ -427,6 +499,11 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
       dragDecor(toPoint(event));
       return;
     }
+    if (lassoing.current?.pointerId === event.pointerId) {
+      const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
+      dragLasso((samples.length ? samples : [event.nativeEvent]).map(toPoint));
+      return;
+    }
     const active = writing.current;
     if (active?.pointerId !== event.pointerId) return;
     const { stroke, rest, session } = active;
@@ -470,6 +547,10 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
       dropDecor(event.type === 'pointerup');
       return;
     }
+    if (lassoing.current?.pointerId === event.pointerId) {
+      dropLasso(event.type === 'pointerup');
+      return;
+    }
     if (writing.current?.pointerId === event.pointerId) {
       finishStroke(event.type === 'pointerup');
       return;
@@ -487,6 +568,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
   }
 
   const picked = draft ? undefined : items?.filter(isDecor).find((item) => item.id === chosen);
+  const circled = boundsOf(draft ?? items ?? [], lassoed);
 
   return (
     <div
@@ -525,6 +607,20 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
       )}
       <canvas ref={inkCanvas} width={pixels.width} height={pixels.height} />
       <canvas ref={liveCanvas} width={pixels.width} height={pixels.height} />
+      {(loop || circled) && (
+        <svg className="lasso-layer" viewBox={`${-pad} 0 ${total} ${height}`} strokeWidth={1.5 * unit} strokeDasharray={`${5 * unit} ${4 * unit}`}>
+          {loop && <polyline points={loop.map(([x, y]) => `${x},${y}`).join(' ')} />}
+          {circled && (
+            <>
+              <rect x={circled.left - 10 * unit} y={circled.top - 10 * unit} width={circled.right - circled.left + 20 * unit} height={circled.bottom - circled.top + 20 * unit} rx={6 * unit} />
+              <g transform={`translate(${circled.right + 10 * unit} ${circled.top - 10 * unit}) scale(${unit})`} strokeDasharray="none" strokeWidth={1.8} aria-label="고른 필기 지우기">
+                <circle r={11} />
+                <path d="M-4 -4 4 4 M4 -4 -4 4" />
+              </g>
+            </>
+          )}
+        </svg>
+      )}
       {/* S펜 버튼을 누른 채 대면 안드로이드가 이 글자를 선택한다 */}
       {!isApple() && (
         <div ref={grid} className="barrel-grid" aria-hidden>
