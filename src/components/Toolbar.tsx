@@ -75,7 +75,7 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
             {variants}
           </>
         )}
-        {current.popover !== 'all' && (
+        {current.popover !== 'all' && current.sizes.length > 1 && (
           <>
             <span className="divider" />
             {sizes}

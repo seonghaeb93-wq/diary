@@ -13,7 +13,7 @@ import { nibPoints } from './ink/fountain';
 import { makeBackup, mergeColors, mergeItems, parseBackup } from './store/backupFormat';
 import type { Point } from './tools/types';
 import { isDoubleTap } from './ink/doubletap';
-import type { Item } from './tools/types';
+import type { Item, StrokeItem } from './tools/types';
 
 describe('달력 배치', () => {
   it.each([2027, 2028])('%i년의 모든 날짜가 겹치지 않고 달력 안에 들어간다', (year) => {
@@ -149,8 +149,8 @@ describe('부분 지우개와 펜 톡톡', () => {
   it('가운데를 지우면 두 조각이 남는다', () => {
     const pieces = erasePartial([line], [50, -20, 0], [50, 20, 0], 8);
     expect(pieces).toHaveLength(2);
-    expect(pieces[0].points.at(-1)![0]).toBeLessThan(42);
-    expect(pieces[1].points[0][0]).toBeGreaterThan(58);
+    expect((pieces[0] as StrokeItem).points.at(-1)![0]).toBeLessThan(42);
+    expect((pieces[1] as StrokeItem).points[0][0]).toBeGreaterThan(58);
   });
 
   it('닿지 않은 획은 그대로 둔다', () => {

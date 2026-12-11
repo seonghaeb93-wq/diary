@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { isDoubleTap, isTap, type Stroke } from '../ink/doubletap';
-import { gestureRecent, hasBarrel, markPen, penRecent } from '../ink/input';
+import { gestureRecent, hasBarrel, markPen, penRecent, setGrabbing } from '../ink/input';
 import { render } from '../ink/render';
+import { DecorLayer } from '../decor/DecorShapes';
+import { decorAt, handles, isDecor, moved, resized } from '../decor/geometry';
+import { assets } from '../store/assets';
 import { store } from '../store/surfaces';
 import { eraser } from '../tools';
-import type { Item, Point, PointerTool, ToolSession } from '../tools/types';
+import type { DecorItem, Item, Point, PointerTool, ToolSession } from '../tools/types';
 import { follow, gridText, selectionPoints, type Trail } from './barrel';
 
 export interface Brush {
@@ -24,6 +27,8 @@ interface Props {
   brush: Brush;
   /** 확대 배율. 글씨가 흐려지지 않게 해상도를 맞춘다. */
   zoom?: number;
+  /** 스티커처럼 한 번 붙이면 끝나는 것을 붙였을 때 */
+  onPlaced?(): void;
   /** 펜으로 톡톡 쳤을 때 */
   onUndo(): void;
   /** 손가락(또는 마우스 클릭)으로 누른 위치 */
@@ -58,7 +63,7 @@ interface Writing {
   rest: { x: number; y: number; time: number; timer: number };
 }
 
-export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, isTapZone, className, style, children }: Props) {
+export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onPlaced, onTap, isTapZone, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
@@ -71,7 +76,15 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
   const selecting = useRef<{ session: ToolSession; timer: number } | null>(null);
   const trail = useRef<Trail | null>(null);
 
+  /** 고른 꾸미기 */
+  const [chosen, setChosen] = useState<string | null>(null);
+  /** 화면 1px이 페이지 좌표로 얼마인지 */
+  const [unit, setUnit] = useState(1);
+  /** 꾸미기를 옮기거나 키우는 중 */
+  const editing = useRef<{ pointerId: number; mode: 'move' | 'resize' | 'remove'; item: DecorItem; x: number; y: number; next: DecorItem | null } | null>(null);
+
   useSyncExternalStore(store.subscribe, store.version);
+  useSyncExternalStore(assets.subscribe, assets.version);
   const items = store.items(id);
 
   useEffect(() => store.load(id), [id]);
@@ -93,12 +106,25 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
       const area = element.clientWidth * element.clientHeight || 1;
       const ratio = Math.min(density * zoom, Math.max(density, Math.sqrt(MAX_PIXELS / area)));
       setPixels({ width: Math.round(element.clientWidth * ratio), height: Math.round(element.clientHeight * ratio) });
+      setUnit(width / (element.clientWidth || width));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [zoom]);
+  }, [zoom, width]);
+
+  // 다른 곳을 누르면 고른 것을 놓는다.
+  useEffect(() => {
+    if (!chosen) return;
+    const drop = (event: PointerEvent) => {
+      if (!box.current!.contains(event.target as Node)) setChosen(null);
+    };
+    document.addEventListener('pointerdown', drop, true);
+    return () => document.removeEventListener('pointerdown', drop, true);
+  }, [chosen]);
+
+  useEffect(() => () => setGrabbing(false), []);
 
   useLayoutEffect(() => {
     render(inkCanvas.current!, draft ?? items ?? [], width);
@@ -125,6 +151,11 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
         preview: (item) => render(liveCanvas.current!, item ? [item] : [], width),
         draft: setDraft,
         commit: (next) => store.commit(id, next),
+        width,
+        select: (itemId) => {
+          setChosen(itemId);
+          onPlaced?.();
+        },
       },
       point,
     );
@@ -192,15 +223,87 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
     if (grid.current) grid.current.style.userSelect = locked ? 'none' : 'text';
   }
 
+  /** 꾸미기를 누른 것이면 옮기기·크기 바꾸기를 시작하고 true */
+  function grabDecor(event: React.PointerEvent, point: Point, current: Item[], canPick: boolean): boolean {
+    const [x, y] = point;
+    const selected = current.filter(isDecor).find((item) => item.id === chosen);
+    let mode: 'move' | 'resize' | 'remove' = 'move';
+    let item: DecorItem | undefined;
+    if (selected) {
+      const { remove, resize } = handles(selected);
+      const reach = 22 * unit;
+      if (Math.hypot(x - remove.x, y - remove.y) <= reach) [mode, item] = ['remove', selected];
+      else if (Math.hypot(x - resize.x, y - resize.y) <= reach) [mode, item] = ['resize', selected];
+    }
+    if (!item && canPick) item = decorAt(current, x, y);
+    if (!item) {
+      if (chosen) setChosen(null);
+      return false;
+    }
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setChosen(item.id);
+    setGrabbing(true);
+    editing.current = { pointerId: event.pointerId, mode, item, x, y, next: null };
+    return true;
+  }
+
+  function dragDecor(point: Point) {
+    const edit = editing.current!;
+    const [x, y] = point;
+    // 손이 조금 떨린 것은 옮긴 것으로 치지 않는다.
+    if (edit.mode === 'remove' || (!edit.next && Math.hypot(x - edit.x, y - edit.y) < 5 * unit)) return;
+    edit.next = edit.mode === 'move' ? moved(edit.item, x - edit.x, y - edit.y) : resized(edit.item, x, y, width);
+    setDraft((store.items(id) ?? []).map((item) => (item.id === edit.item.id ? edit.next! : item)));
+  }
+
+  function dropDecor(done: boolean) {
+    const edit = editing.current!;
+    editing.current = null;
+    setGrabbing(false);
+    setDraft(null);
+    const current = store.items(id);
+    if (!done || !current) return;
+    if (edit.mode === 'remove') {
+      store.commit(id, current.filter((item) => item.id !== edit.item.id));
+      setChosen(null);
+    } else if (edit.next) {
+      store.commit(id, current.map((item) => (item.id === edit.item.id ? edit.next! : item)));
+    }
+  }
+
   function onPointerDown(event: React.PointerEvent) {
     const point = toPoint(event);
     const { pointerType } = event;
     if (pointerType === 'pen') markPen();
     lockGrid(true);
 
+    // 손바닥이 닿은 것은 꾸미기를 붙이거나 옮기지 않는다.
+    const palm = pointerType === 'touch' && penRecent();
+    const placing = !!brush.tool.anyPointer && !palm && (pointerType !== 'mouse' || event.button === 0);
     const writes =
-      pointerType === 'pen' ||
+      placing ||
+      (pointerType === 'pen' && !brush.tool.anyPointer) ||
       (pointerType === 'mouse' && brush.mouseWrites && event.button === 0 && !isTapZone?.(point[0], point[1]));
+
+    // 두 번째 손가락이 닿으면 두 손가락 확대다. 하던 붙이기·옮기기는 없던 일로 한다.
+    if (pointerType === 'touch' && !palm) {
+      if (editing.current && editing.current.pointerId !== event.pointerId) {
+        dropDecor(false);
+        return;
+      }
+      const placingNow = writing.current;
+      if (brush.tool.anyPointer && placingNow && !placingNow.pen && placingNow.pointerId !== event.pointerId) {
+        writing.current = null;
+        clearTimeout(placingNow.rest.timer);
+        placingNow.session.cancel();
+        setGrabbing(false);
+        return;
+      }
+    }
+
+    // 고른 것의 단추는 펜으로도 누른다. 꾸미기 자체는 손가락·마우스로 옮긴다(펜은 그 위에 쓴다).
+    if (items && !palm && !writing.current && grabDecor(event, point, items, !writes && pointerType !== 'pen')) return;
 
     if (!writes) {
       tap.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() };
@@ -214,6 +317,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
 
     // 버튼(또는 지우개 끝)을 접촉 신호로 알려 주는 기기에서는 바로 지우개
     const penButton = hasBarrel(event);
+    if (brush.tool.anyPointer) setGrabbing(true);
     const session = startSession(penButton ? eraser : brush.tool, point, pointerType !== 'pen', items);
     writing.current = {
       pointerId: event.pointerId,
@@ -239,6 +343,10 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
         if (event.pressure > 0 && hasBarrel(event)) onPointerDown(event);
       }
     }
+    if (editing.current?.pointerId === event.pointerId) {
+      dragDecor(toPoint(event));
+      return;
+    }
     const active = writing.current;
     if (active?.pointerId !== event.pointerId) return;
     const { stroke, rest, session } = active;
@@ -260,7 +368,8 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
     clearTimeout(rest.timer);
     stroke.duration = performance.now() - stroke.time;
 
-    if (pen && lifted && lastTap?.id === id && isDoubleTap(lastTap, stroke)) {
+    setGrabbing(false);
+    if (pen && lifted && !brush.tool.anyPointer && lastTap?.id === id && isDoubleTap(lastTap, stroke)) {
       session.cancel();
       // 첫 번째 톡이 남긴 점은 흔적 없이 없애고, 그 전 작업을 되돌린다.
       if (lastTap.added) store.discard(id, lastTap.added);
@@ -276,6 +385,10 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
 
   function onPointerEnd(event: React.PointerEvent) {
     lockGrid(false);
+    if (editing.current?.pointerId === event.pointerId) {
+      dropDecor(event.type === 'pointerup');
+      return;
+    }
     if (writing.current?.pointerId === event.pointerId) {
       finishStroke(event.type === 'pointerup');
       return;
@@ -305,6 +418,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
       onContextMenu={(event) => event.preventDefault()}
     >
       <svg viewBox={`0 0 ${width} ${height}`}>{children}</svg>
+      <DecorLayer items={draft ?? items ?? []} width={width} height={height} selected={chosen} unit={unit} />
       <canvas ref={inkCanvas} width={pixels.width} height={pixels.height} />
       <canvas ref={liveCanvas} width={pixels.width} height={pixels.height} />
       {/* S펜 버튼을 누른 채 대면 안드로이드가 이 글자를 선택한다 */}

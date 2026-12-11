@@ -1,11 +1,11 @@
 import { getStroke } from 'perfect-freehand';
-import type { Item, Point } from '../tools/types';
+import type { Item, Point, StrokeItem } from '../tools/types';
 import { nibPoints } from './fountain';
 import { TEXTURES, grainFill, noise } from './grain';
 
-const paths = new WeakMap<Item, Path2D>();
+const paths = new WeakMap<StrokeItem, Path2D>();
 
-function pathFor(item: Item): Path2D {
+function pathFor(item: StrokeItem): Path2D {
   const cached = paths.get(item);
   if (cached) return cached;
 
@@ -53,7 +53,7 @@ function pathFor(item: Item): Path2D {
 }
 
 /** 보정한 도형은 모서리가 뭉개지지 않게 곧은 선으로 긋는다 */
-function strokeShape(context: CanvasRenderingContext2D, item: Item) {
+function strokeShape(context: CanvasRenderingContext2D, item: StrokeItem) {
   const grain = item.tool === 'pencil' ? (item.grain ?? 'hb') : null;
   context.strokeStyle = grain ? grainFill(context, grain, item.color) : item.color;
   context.lineWidth = item.size * (grain ? TEXTURES[grain].width : 1);
@@ -91,7 +91,7 @@ export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: n
   for (const highlight of [true, false]) {
     context.globalAlpha = highlight ? 0.4 : 1;
     for (const item of items) {
-      if ((item.tool === 'highlighter') !== highlight) continue;
+      if (item.type !== 'stroke' || (item.tool === 'highlighter') !== highlight) continue;
       if (item.shape) {
         strokeShape(context, item);
         continue;

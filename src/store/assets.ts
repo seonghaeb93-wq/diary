@@ -1,0 +1,68 @@
+// 사용자가 넣은 이미지(내 스티커, 표지 사진). 크기를 줄여 data URL로 저장한다.
+import { database } from './db';
+import { isImageData, type Asset } from './backupFormat';
+
+const MAX_SIDE = 640;
+const cache = new Map<string, Asset>();
+const listeners = new Set<() => void>();
+let version = 0;
+
+function emit() {
+  version++;
+  listeners.forEach((listener) => listener());
+}
+
+database
+  .then((db) => db.getAll('assets') as Promise<Asset[]>)
+  .then((all) => {
+    all.forEach((asset) => cache.set(asset.id, asset));
+    emit();
+  })
+  .catch((cause) => console.error('내 이미지를 불러오지 못했습니다.', cause));
+
+async function shrink(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const ratio = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+  canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  // 투명한 부분을 지키면서 작게 저장한다.
+  return canvas.toDataURL('image/webp', 0.9);
+}
+
+export const assets = {
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  version: () => version,
+  get: (id: string) => cache.get(id),
+  list: (kind: Asset['kind']) => [...cache.values()].filter((asset) => asset.kind === kind),
+  all: () => [...cache.values()],
+
+  async add(file: File, kind: Asset['kind']): Promise<string> {
+    if (!file.type.startsWith('image/') || file.type.includes('svg')) throw new Error('사진이나 그림 파일만 넣을 수 있어요.');
+    const data = await shrink(file);
+    if (!isImageData(data)) throw new Error('이 이미지는 읽을 수 없어요.');
+    const asset: Asset = { id: `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, kind, data };
+    await (await database).put('assets', asset);
+    cache.set(asset.id, asset);
+    emit();
+    return asset.id;
+  },
+
+  /** 백업에서 가져온 것 중 없는 것만 더한다. */
+  async restore(incoming: Asset[]) {
+    const db = await database;
+    for (const asset of incoming) {
+      if (cache.has(asset.id)) continue;
+      await db.put('assets', asset);
+      cache.set(asset.id, asset);
+    }
+    emit();
+  },
+};

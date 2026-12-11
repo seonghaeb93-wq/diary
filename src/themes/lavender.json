@@ -1,0 +1,12 @@
+{
+  "desk": "#ebe7f2",
+  "paper": "#fefdff",
+  "line": "#e0daec",
+  "text": "#574f6b",
+  "subtext": "#9a93ad",
+  "accent": "#a996dd",
+  "sunday": "#d0679b",
+  "saturday": "#5d78c4",
+  "penColors": ["#2b2b2b", "#1f5fbf", "#d63c3c", "#2e8b57", "#8a4fbf"],
+  "highlighterColors": ["#ffd84d", "#7ec8ff", "#ff9ec0", "#9be29b"]
+}

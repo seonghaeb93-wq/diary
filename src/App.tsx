@@ -1,45 +1,59 @@
-import { Maximize2, RotateCcw, X } from 'lucide-react';
+import { Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { config } from '../diary.config';
-import { PAGE, PANEL, calendarCells, cellAt, miniCells, monthKey } from './calendar/grid';
+import { LAST_LEAF, leafFromHash, leafHash, leafName, leafOfMonth, monthOf } from './book';
+import { PAGE, PANEL, calendarCells, cellAt, dateKey, miniCells, monthKey } from './calendar/grid';
+import { monthAt, yearBlocks } from './calendar/year';
+import { CoverBackground } from './components/CoverBackground';
+import { saveImage } from './components/exportImage';
+import { clonePage, coverWith, finishFlip, flip } from './components/flip';
 import { InkSurface, type Brush } from './components/InkSurface';
 import { MonthBackground } from './components/MonthBackground';
 import { MonthPicker } from './components/MonthPicker';
 import { PanelBackground } from './components/PanelBackground';
 import { PenDebug } from './components/PenDebug';
-import { slide, snapshot } from './components/slide';
+import { Settings } from './components/Settings';
+import { StickerBinder } from './components/StickerBinder';
+import { TapeRack } from './components/TapeRack';
 import { Toolbar } from './components/Toolbar';
 import { useZoom } from './components/useZoom';
+import { YearBackground } from './components/YearBackground';
 import { holidaysFor } from './holidays';
 import { chooseBackup, exportBackup } from './store/backup';
 import { install } from './store/install';
+import { prefs } from './store/prefs';
 import { store } from './store/surfaces';
-import { theme } from './themes';
-import { eraser, pencil, pointerTools } from './tools';
+import { themeFor } from './themes';
+import { eraser, pencil, pointerTools, sticker, tape } from './tools';
 import type { AppActions, PointerTool } from './tools/types';
 
 const holidays = holidaysFor(config.country, config.year);
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-
-function monthFromHash(): number {
-  const match = location.hash.match(/^#(\d{4})-(\d{2})$/);
-  const month = match ? Number(match[2]) : 0;
-  if (month >= 1 && month <= 12) return month;
-  const today = new Date();
-  return today.getFullYear() === config.year ? today.getMonth() + 1 : 1;
-}
+const YEAR_ID = `year:${config.year}`;
+const COVER_ID = `cover:${config.year}`;
 
 const toolDefaults = Object.fromEntries(
-  pointerTools.map((tool) => [tool.id, { color: tool.palette ? theme[tool.palette][0] : '', size: tool.defaultSize, variant: tool.variants?.[0].id }]),
+  [...pointerTools, tape, sticker].map((tool) => [
+    tool.id,
+    { color: tool.palette ? themeFor(prefs.get().theme, '')[tool.palette][0] : '', size: tool.defaultSize, variant: tool.variants?.[0].id },
+  ]),
 );
 
+const todayKey = () => {
+  const now = new Date();
+  return dateKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+};
+
 export function App() {
-  const [month, setMonth] = useState(monthFromHash);
+  const [leaf, setLeaf] = useState(() => leafFromHash(location.hash));
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [tool, setTool] = useState<PointerTool>(pencil);
   const [settings, setSettings] = useState(toolDefaults);
   const [mouseWrites, setMouseWrites] = useState(false);
+  /** 꾸미기를 고르기 전에 쓰던 도구. 붙이고 나면 돌아간다. */
+  const lastWritingTool = useRef<PointerTool>(pencil);
   /** 잠깐 보여 주는 안내 */
   const [notice, setNotice] = useState('');
   useEffect(() => {
@@ -49,29 +63,35 @@ export function App() {
   }, [notice]);
   useSyncExternalStore(store.subscribe, store.version);
   const canInstall = useSyncExternalStore(install.subscribe, install.available);
+  const look = useSyncExternalStore(prefs.subscribe, prefs.get);
+  const theme = themeFor(look.theme, look.ink);
+  useEffect(() => store.loadAll(), []);
 
   const zoom = useZoom({
-    canNext: month < 12,
-    canPrevious: month > 1,
+    canNext: leaf < LAST_LEAF,
+    canPrevious: leaf > 0,
     onSwipe: (step) => {
-      location.hash = monthKey(config.year, month + step);
+      location.hash = leafHash(config.year, leaf + step);
     },
   });
   const { reset } = zoom;
-  useEffect(() => reset(), [month, reset]);
+  useEffect(() => reset(), [leaf, reset]);
 
-  /** 넘기는 효과에 쓸 지난 페이지의 복사본 */
+  /** 넘기는 효과에 쓸 지난 장의 복사본 */
   const leaving = useRef<{ copy: HTMLElement; direction: number } | null>(null);
-  const shownMonth = useRef(month);
+  const shownLeaf = useRef(leaf);
   const { page } = zoom;
 
   useEffect(() => {
     const onHashChange = () => {
-      const next = monthFromHash();
-      if (next === shownMonth.current) return;
-      leaving.current = { copy: snapshot(page.current!), direction: Math.sign(next - shownMonth.current) };
-      shownMonth.current = next;
-      setMonth(next);
+      const next = leafFromHash(location.hash);
+      if (next === shownLeaf.current) return;
+      finishFlip();
+      const copy = clonePage(page.current!);
+      coverWith(copy, page.current!);
+      leaving.current = { copy, direction: Math.sign(next - shownLeaf.current) };
+      shownLeaf.current = next;
+      setLeaf(next);
       setSelected(null);
       setExpanded(false);
     };
@@ -80,16 +100,37 @@ export function App() {
   }, [page]);
 
   useLayoutEffect(() => {
-    if (!leaving.current) return;
-    slide(leaving.current.copy, page.current!, leaving.current.direction);
+    const turning = leaving.current;
+    if (!turning) return;
     leaving.current = null;
-  }, [month, page]);
+    // 새 장의 필기가 캔버스에 그려진 뒤에 복사해야 뒷면이 비지 않는다.
+    requestAnimationFrame(() => flip(turning.copy, page.current!, turning.direction));
+  }, [leaf, page]);
 
+  // PC: 화살표로 책장 넘기기, Esc로 창 닫기
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement) return;
+      if (event.key === 'Escape') {
+        setSettingsOpen(false);
+        setExpanded(false);
+        return;
+      }
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      const next = leaf + step;
+      if (step && !expanded && !settingsOpen && next >= 0 && next <= LAST_LEAF) location.hash = leafHash(config.year, next);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [leaf, expanded, settingsOpen]);
+
+  const month = leaf >= 2 ? monthOf(leaf) : 1;
   const key = monthKey(config.year, month);
   const monthId = `month:${key}`;
   const panelId = selected ? `day:${selected}` : `check:${key}`;
+  const pageIds = leaf === 0 ? [COVER_ID] : leaf === 1 ? [YEAR_ID] : [monthId, panelId];
   // 크게 보기 중에는 뒤에 가려진 달력의 필기를 되돌리지 않는다.
-  const visible = expanded ? [panelId] : [monthId, panelId];
+  const visible = expanded ? [panelId] : pageIds;
 
   const brush: Brush = {
     tool,
@@ -98,6 +139,18 @@ export function App() {
     eraserVariant: settings[eraser.id].variant,
     mouseWrites,
   };
+
+  const set = (change: Partial<{ color: string; size: number; variant: string }>) =>
+    setSettings((all) => ({ ...all, [tool.id]: { ...all[tool.id], ...change } }));
+  const choose = (next: PointerTool) => {
+    if (!next.anyPointer) lastWritingTool.current = next;
+    setTool(next);
+  };
+  const decorate = (decor: PointerTool, variant: string) => {
+    setSettings((all) => ({ ...all, [decor.id]: { ...all[decor.id], variant } }));
+    setTool(decor);
+  };
+  const stopDecorating = () => setTool(lastWritingTool.current);
 
   const actions: AppActions = {
     undo: () => store.undo(visible),
@@ -115,7 +168,28 @@ export function App() {
       });
     },
     importBackup: () => chooseBackup(setNotice),
+    openSettings: () => setSettingsOpen(true),
   };
+
+  const saveCurrent = () => {
+    setSettingsOpen(false);
+    saveImage(page.current!, theme.paper, `diary-${config.year}-${leafName(leaf)}`).then(
+      () => setNotice('그림 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요.'),
+      (cause: unknown) => {
+        console.error('그림으로 저장하지 못했습니다.', cause);
+        setNotice('그림으로 저장하지 못했습니다.');
+      },
+    );
+  };
+
+  const today = todayKey();
+  /** 그날의 글이나 꾸미기가 있는 날 */
+  const written = new Set(
+    Array.from({ length: 12 }, (_, i) => calendarCells(config.year, i + 1))
+      .flat()
+      .map((cell) => cell.date)
+      .filter((date) => store.items(`day:${date}`)?.length),
+  );
 
   const calendar = calendarCells(config.year, month);
   const cells = [...calendar, ...miniCells(config.year, month)];
@@ -128,9 +202,6 @@ export function App() {
     panelTitle = `${m}월 ${d}일 (${weekday}) ${holidays?.[selected] ?? ''}`;
   }
 
-  const set = (change: Partial<{ color: string; size: number; variant: string }>) =>
-    setSettings((all) => ({ ...all, [tool.id]: { ...all[tool.id], ...change } }));
-
   const toolbar = (
     <Toolbar
       app={actions}
@@ -140,7 +211,7 @@ export function App() {
       palette={tool.palette ? theme[tool.palette] : []}
       variant={brush.variant}
       onVariant={(variant) => set({ variant })}
-      onTool={setTool}
+      onTool={choose}
       onColor={(color) => set({ color })}
       onSize={(size) => set({ size })}
     />
@@ -154,9 +225,12 @@ export function App() {
     height: percent(PANEL.height, PAGE.height),
   };
 
+  /** 어느 장의 표면에나 같은 것 */
+  const common = { brush, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
+
   const panel = (className: string, style?: CSSProperties) => (
-    <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} brush={brush} onUndo={actions.undo} zoom={className === 'panel' ? zoom.settled : 1} className={className} style={style}>
-      <PanelBackground title={panelTitle} theme={theme} />
+    <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} zoom={className === 'panel' ? zoom.settled : 1} className={className} style={style} {...common}>
+      <PanelBackground title={panelTitle} theme={theme} paper={look.paper} />
     </InkSurface>
   );
 
@@ -164,7 +238,7 @@ export function App() {
     <main style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
       <header>
         {toolbar}
-        <MonthPicker year={config.year} month={month} />
+        <MonthPicker year={config.year} leaf={leaf} />
       </header>
 
       {store.error() && <p role="alert">{store.error()}</p>}
@@ -172,47 +246,94 @@ export function App() {
 
       <div className="stage" ref={zoom.stage}>
         <div
-          className="page"
+          className={leaf === 0 ? 'page closed' : 'page'}
           ref={zoom.page}
-          style={
-            zoom.view.scale > 1
-              ? { transform: `translate(${zoom.view.x}px, ${zoom.view.y}px) scale(${zoom.view.scale})` }
-              : zoom.pull
-                ? { transform: `translateX(${zoom.pull}px)`, transition: 'none' }
-                : undefined
-          }
+          style={zoom.view.scale > 1 ? { transform: `translate(${zoom.view.x}px, ${zoom.view.y}px) scale(${zoom.view.scale})` } : undefined}
         >
-          <InkSurface
-            key={monthId}
-            id={monthId}
-            width={PAGE.width}
-            height={PAGE.height}
-            brush={brush}
-            zoom={zoom.settled}
-            onUndo={actions.undo}
-            onTap={(x, y) => {
-              const cell = cellAt(cells, x, y);
-              if (cell) select(cell.date);
-            }}
-            isTapZone={(x, y) => {
-              const cell = cellAt(cells, x, y);
-              return !!cell && y - cell.rect.y < 28 && x - cell.rect.x < 46;
-            }}
-          >
-            <MonthBackground year={config.year} month={month} selected={selected} holidays={holidays ?? {}} theme={theme} />
-          </InkSurface>
+          {/* 넘긴 장과 남은 장의 두께 */}
+          {leaf > 0 && <div className="stack left" style={{ width: 2 + leaf * 1.2 }} />}
+          {leaf < LAST_LEAF && <div className="stack right" style={{ width: 2 + (LAST_LEAF - leaf) * 1.2 }} />}
 
-          {!expanded && panel('panel', panelStyle)}
-          <div className="panel-buttons" style={{ top: panelStyle.top, right: percent(PAGE.width - PANEL.x - PANEL.width, PAGE.width) }}>
-            <button title="크게 보기" aria-label="크게 보기" onClick={() => setExpanded(true)}>
-              <Maximize2 size={15} aria-hidden />
-            </button>
-            {selected && (
-              <button title="닫기" aria-label="닫기" onClick={() => setSelected(null)}>
-                <X size={16} aria-hidden />
-              </button>
-            )}
-          </div>
+          {leaf === 0 && (
+            <InkSurface
+              key={COVER_ID}
+              id={COVER_ID}
+              width={800}
+              height={1000}
+              zoom={zoom.settled}
+              className="front-cover"
+              onTap={() => {
+                location.hash = leafHash(config.year, 1);
+              }}
+              {...common}
+            >
+              <CoverBackground cover={look.cover} year={config.year} />
+            </InkSurface>
+          )}
+
+          {leaf === 1 && (
+            <InkSurface
+              key={YEAR_ID}
+              id={YEAR_ID}
+              width={PAGE.width}
+              height={PAGE.height}
+              zoom={zoom.settled}
+              onTap={(x, y) => {
+                const picked = monthAt(yearBlocks(config.year), x, y);
+                if (picked) location.hash = monthKey(config.year, picked);
+              }}
+              isTapZone={(x, y) => !!monthAt(yearBlocks(config.year), x, y)}
+              {...common}
+            >
+              <YearBackground year={config.year} holidays={holidays ?? {}} theme={theme} today={today} written={written} />
+            </InkSurface>
+          )}
+
+          {leaf >= 2 && (
+            <>
+              <InkSurface
+                key={monthId}
+                id={monthId}
+                width={PAGE.width}
+                height={PAGE.height}
+                zoom={zoom.settled}
+                onTap={(x, y) => {
+                  const cell = cellAt(cells, x, y);
+                  if (cell) select(cell.date);
+                }}
+                isTapZone={(x, y) => {
+                  const cell = cellAt(cells, x, y);
+                  return !!cell && y - cell.rect.y < 28 && x - cell.rect.x < 46;
+                }}
+                {...common}
+              >
+                <MonthBackground year={config.year} month={month} selected={selected} holidays={holidays ?? {}} theme={theme} today={today} written={written} />
+              </InkSurface>
+
+              {!expanded && panel('panel', panelStyle)}
+              <div className="panel-buttons" style={{ top: panelStyle.top, right: percent(PAGE.width - PANEL.x - PANEL.width, PAGE.width) }}>
+                <button title="크게 보기" aria-label="크게 보기" onClick={() => setExpanded(true)}>
+                  <Maximize2 size={15} aria-hidden />
+                </button>
+                {selected && (
+                  <button title="닫기" aria-label="닫기" onClick={() => setSelected(null)}>
+                    <X size={16} aria-hidden />
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
+          {look.gutter && leaf > 0 && <div className="gutter" />}
+
+          {/* 책 옆의 월 인덱스 */}
+          <nav className="month-tabs" aria-label="월 인덱스" style={{ marginLeft: leaf < LAST_LEAF ? (LAST_LEAF - leaf) * 1.2 : 0 }}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <a key={i} href={leafHash(config.year, leafOfMonth(i + 1))} aria-current={leaf === leafOfMonth(i + 1) ? 'page' : undefined}>
+                {i + 1}
+              </a>
+            ))}
+          </nav>
         </div>
         {zoom.view.scale > 1 && (
           <button className="zoom-reset" onClick={reset}>
@@ -222,15 +343,43 @@ export function App() {
         )}
       </div>
 
-      {expanded && (
+      {expanded && leaf >= 2 && (
         <div className="overlay">
           <div className="sheet">
-            {toolbar}
-            <button className="close" onClick={() => setExpanded(false)}>
-              작게 보기
+            <button className="shrink" title="작게 보기" aria-label="작게 보기" onClick={() => setExpanded(false)}>
+              <Minimize2 size={18} aria-hidden />
             </button>
+            <div className="sheet-tools">{toolbar}</div>
             {panel('large')}
           </div>
+        </div>
+      )}
+
+      <TapeRack
+        spot={look.rack}
+        onMove={(rack) => prefs.set({ rack })}
+        active={tool === tape ? (brush.variant ?? null) : null}
+        onPick={(pattern) => (pattern ? decorate(tape, pattern) : stopDecorating())}
+      />
+      <StickerBinder
+        spot={look.binder}
+        onMove={(binder) => prefs.set({ binder })}
+        cover={look.binderCover}
+        onCover={(binderCover) => prefs.set({ binderCover })}
+        marks={look.bookmarks}
+        onMarks={(bookmarks) => prefs.set({ bookmarks })}
+        onPick={(art) => decorate(sticker, art)}
+        onError={setNotice}
+      />
+
+      {settingsOpen && (
+        <Settings prefs={look} onChange={(change) => prefs.set(change)} onSaveImage={saveCurrent} onError={setNotice} onClose={() => setSettingsOpen(false)} />
+      )}
+
+      {!!tool.anyPointer && (
+        <div className="decor-hint">
+          {tool === tape ? '테이프: 붙일 곳을 대고 그으세요' : '스티커: 붙일 곳을 누르세요'}
+          <button onClick={stopDecorating}>끝내기</button>
         </div>
       )}
       {notice && (

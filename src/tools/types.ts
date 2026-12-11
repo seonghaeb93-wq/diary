@@ -21,8 +21,34 @@ export interface StrokeItem {
   shape?: boolean;
 }
 
-/** 저장되는 모든 항목. 새 종류(스티커 등)는 type 값을 달리해 여기에 더한다. */
-export type Item = StrokeItem;
+/** 마스킹 테이프 한 조각. 두 끝점 사이에 붙는다. */
+export interface TapeItem {
+  type: 'tape';
+  id: string;
+  pattern: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width: number;
+}
+
+/** 스티커. art는 기본 스티커 이름이거나 내 이미지 id */
+export interface StickerItem {
+  type: 'sticker';
+  id: string;
+  art: string;
+  x: number;
+  y: number;
+  size: number;
+  /** 도(deg) */
+  rotation: number;
+}
+
+export type DecorItem = TapeItem | StickerItem;
+
+/** 저장되는 모든 항목. 새 종류는 type 값을 달리해 여기에 더한다. */
+export type Item = StrokeItem | DecorItem;
 
 export interface ToolContext {
   /** 시작 시점의 항목 */
@@ -38,6 +64,10 @@ export interface ToolContext {
   draft(items: Item[] | null): void;
   /** 저장. 되돌리기 한 단계가 된다. */
   commit(items: Item[]): void;
+  /** 붙인 꾸미기를 바로 고를 수 있게 선택한다 */
+  select?(id: string): void;
+  /** 이 영역의 가로 길이(페이지 좌표). 꾸미기의 기본 크기를 정한다. */
+  width: number;
 }
 
 export interface ToolSession {
@@ -67,6 +97,8 @@ export interface PointerTool extends ToolBase {
   variants?: { id: string; label: string }[];
   /** 도구 아래 작은 창에서 고른다. 'all'은 종류와 굵기, 'variants'는 종류만(굵기는 도구 모음에) */
   popover?: 'all' | 'variants';
+  /** 손가락·마우스로도 쓰는 도구(꾸미기 붙이기) */
+  anyPointer?: boolean;
   start(context: ToolContext, point: Point): ToolSession;
 }
 
@@ -90,6 +122,7 @@ export interface AppActions {
   install(): void;
   exportBackup(): void;
   importBackup(): void;
+  openSettings(): void;
 }
 
 export type Tool = PointerTool | ActionTool;

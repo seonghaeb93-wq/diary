@@ -113,10 +113,9 @@ nav a[aria-current='page'] {
 }
 
 .page {
-  /* 덜 당기고 놓으면 부드럽게 제자리로 */
-  transition: transform 0.18s;
   position: relative;
-  width: min(100cqw, 160cqh);
+  /* 옆의 책장 두께와 월 인덱스 자리를 남긴다 */
+  width: min(100cqw - 90px, 160cqh - 12px);
   aspect-ratio: 16 / 10;
   background: var(--paper);
   border-radius: 12px;
@@ -125,6 +124,8 @@ nav a[aria-current='page'] {
 
 .surface {
   position: relative;
+  /* 안쪽 겹침 순서가 크게 보기 창 위로 새지 않게 */
+  isolation: isolate;
   width: 100%;
   height: 100%;
   touch-action: none;
@@ -158,6 +159,7 @@ nav a[aria-current='page'] {
 
 .overlay {
   position: fixed;
+  z-index: 6;
   inset: 0;
   display: grid;
   place-items: center;
@@ -181,7 +183,7 @@ nav a[aria-current='page'] {
 
 .surface.large {
   /* 35:38 = 패널 비율 */
-  width: min(88vw, calc((100dvh - 150px) * 350 / 380));
+  width: min(88vw, calc((100dvh - 190px) * 350 / 380));
   height: auto;
   aspect-ratio: 350 / 380;
 }
@@ -462,4 +464,509 @@ button.chip {
 .barrel-grid::selection {
   background: transparent;
   color: transparent;
+}
+
+/* ── 책 ── */
+.page.closed {
+  background: none;
+  box-shadow: none;
+}
+
+.surface.front-cover {
+  position: absolute;
+  left: 50%;
+  width: 50%;
+  overflow: hidden;
+  border-radius: 4px 14px 14px 4px;
+  box-shadow: 4px 6px 18px #0004;
+}
+
+/* 겹겹이 쌓인 종이 */
+.stack {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  background: repeating-linear-gradient(to right, #fffdf8 0 1.2px, #cfc8bc 1.2px 2px);
+  box-shadow: 0 2px 6px #0002;
+}
+
+.stack.left {
+  right: 100%;
+  margin-right: -2px;
+  border-radius: 6px 0 0 6px;
+}
+
+.stack.right {
+  left: 100%;
+  margin-left: -2px;
+  border-radius: 0 6px 6px 0;
+}
+
+.page.closed .stack.right {
+  top: 8px;
+  bottom: 8px;
+}
+
+.gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 14px);
+  width: 28px;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent, #0000000b 45%, #0000001f 50%, #0000000b 55%, transparent);
+}
+
+.month-tabs {
+  position: absolute;
+  top: 4%;
+  bottom: 4%;
+  left: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.month-tabs a {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  min-height: 0;
+  padding: 0;
+  font-size: 11px;
+  background: var(--paper);
+  border: 0;
+  border-radius: 0 8px 8px 0;
+  box-shadow: 1px 1px 3px #0003;
+}
+
+.month-tabs a[aria-current='page'] {
+  width: 30px;
+  background: var(--accent);
+  color: #fff;
+}
+
+/* 넘기는 동안에도 책 옆 두께와 월 인덱스는 그대로 보인다 */
+.stage > .page .month-tabs,
+.stage > .page .stack {
+  visibility: visible;
+}
+
+.flip-half {
+  overflow: hidden;
+  background: transparent;
+}
+
+.flip-leaf {
+  z-index: 3;
+  transform-style: preserve-3d;
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face.back {
+  transform: rotateY(180deg);
+}
+
+.flip-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, #0000001f, transparent 30%, transparent 70%, #0000001f);
+  animation: leaf-shade 0.75s ease-in-out;
+  opacity: 0;
+}
+
+@keyframes leaf-shade {
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ── 꾸미기 ── */
+.surface > svg.decor,
+.surface > svg.decor-selection {
+  pointer-events: none;
+  overflow: visible;
+}
+
+.surface > svg.decor-selection {
+  z-index: 2;
+}
+
+.floating {
+  position: fixed;
+  z-index: 8;
+  width: var(--w);
+  height: max-content;
+  touch-action: none;
+}
+
+.floating button {
+  touch-action: none;
+}
+
+.rack {
+  /* 달력 옆 좁은 여백에 들어가는 한 줄 */
+  --w: 56px;
+  display: grid;
+  justify-items: center;
+  padding: 4px;
+  border-radius: 14px;
+  background: linear-gradient(#d9b98c, #c59e6c);
+  box-shadow: 0 4px 12px #0004, inset 0 0 0 2px #ffffff40;
+}
+
+.rack-top {
+  display: flex;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5b4327;
+  cursor: grab;
+}
+
+.rack-rolls {
+  display: grid;
+  justify-items: center;
+  max-height: calc(100dvh - 170px);
+  overflow-y: auto;
+}
+
+.rack-rolls button {
+  min-width: 46px;
+  height: 42px;
+  /* 롤이 걸린 못과 가로대 */
+  background: linear-gradient(#8b6a45, #8b6a45) center top / 100% 3px no-repeat;
+  border-radius: 6px;
+}
+
+.rack-rolls button[aria-pressed='true'] {
+  background-color: #fff8;
+}
+
+.binder-closed {
+  --w: 60px;
+}
+
+.binder-cover {
+  position: relative;
+  display: block;
+  width: 54px;
+  height: 70px;
+  padding: 0;
+  margin-left: 5px;
+  cursor: grab;
+}
+
+.binder-cover svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px 12px 12px 4px;
+  box-shadow: 0 4px 10px #0005;
+}
+
+.rings {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+}
+
+.rings span {
+  width: 18px;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(#fff, #9aa0a8 60%, #d6dade);
+  box-shadow: 0 1px 2px #0006;
+}
+
+.binder-cover .rings {
+  position: absolute;
+  inset: 4px auto 4px -6px;
+}
+
+.binder-cover .rings span {
+  width: 15px;
+  height: 5px;
+}
+
+.tab {
+  position: absolute;
+  min-width: 0;
+  padding: 0;
+  box-shadow: 1px 1px 4px #0004;
+}
+
+.tab.right {
+  right: -9px;
+  width: 16px;
+  height: 13%;
+  border-radius: 0 6px 6px 0;
+}
+
+.tab.top,
+.tab.bottom {
+  width: 13%;
+  height: 16px;
+}
+
+.tab.top {
+  top: -9px;
+  border-radius: 6px 6px 0 0;
+}
+
+.tab.bottom {
+  bottom: -9px;
+  border-radius: 0 0 6px 6px;
+}
+
+.binder-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  background: #0006;
+}
+
+.binder-open {
+  position: relative;
+  width: min(92vw, 780px, 150dvh);
+  aspect-ratio: 3 / 2;
+  padding: 14px;
+}
+
+.binder-skin {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px #0006;
+}
+
+.binder-paper {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 30px 1fr;
+  height: 100%;
+}
+
+.binder-paper > .rings span {
+  width: 40px;
+  height: 9px;
+}
+
+.binder-paper > .rings {
+  z-index: 1;
+}
+
+.binder-page {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 8px 12px;
+  background: #fffdf8;
+  border-radius: 8px;
+}
+
+.binder-page header {
+  justify-content: space-between;
+}
+
+.binder-page h3 {
+  font-size: 15px;
+  color: #6b6056;
+}
+
+.mark-colors {
+  display: flex;
+}
+
+.mark-colors button {
+  min-width: 26px;
+  height: 24px;
+}
+
+.mark-colors span {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+
+.stickers {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: start;
+  gap: 4px;
+}
+
+.pick {
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.pick svg {
+  width: 100%;
+  height: 100%;
+}
+
+.pick.add,
+.swatch.add {
+  align-content: center;
+  gap: 4px;
+  border: 2px dashed #0003;
+  font-size: 12px;
+  color: #777;
+}
+
+.covers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 8px;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.swatch {
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 200 / 260;
+  padding: 3px;
+}
+
+.swatch svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  box-shadow: 0 1px 4px #0004;
+}
+
+.turn,
+.shut {
+  position: absolute;
+  background: #fffc;
+  border-radius: 50%;
+  box-shadow: 0 1px 6px #0003;
+}
+
+.turn {
+  bottom: 18px;
+}
+
+.turn.prev {
+  left: 20px;
+}
+
+.turn.next {
+  right: 20px;
+}
+
+.shut {
+  top: -14px;
+  right: -14px;
+}
+
+.settings {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  width: min(92vw, 560px);
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: 18px 20px;
+  background: var(--paper);
+  border-radius: 16px;
+}
+
+.settings h3 {
+  font-size: 13px;
+  color: #777;
+}
+
+.settings .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #0002;
+}
+
+.settings .shut {
+  top: 8px;
+  right: 8px;
+}
+
+.chip.theme span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.decor-hint {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  padding: 4px 6px 4px 16px;
+  background: #000c;
+  color: #fff;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.decor-hint button {
+  padding: 0 12px;
+  background: #fff;
+  color: #333;
+  border-radius: 999px;
+}
+
+.sheet {
+  position: relative;
+}
+
+.sheet {
+  /* 오른쪽 위 작게 보기 자리를 비워 둔다 */
+  padding-inline: 56px;
+}
+
+.sheet-tools {
+  max-width: 100%;
+}
+
+.shrink {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: #0000000d;
 }

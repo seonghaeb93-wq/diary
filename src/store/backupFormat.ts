@@ -3,8 +3,42 @@ import type { Item } from '../tools/types';
 import type { SurfaceRecord } from './surfaces';
 
 const APP = 'handwriting-diary';
-const VERSION = 1;
-const SURFACE_ID = /^((month|check):\d{4}-\d{2}|day:\d{4}-\d{2}-\d{2})$/;
+/** 1: 필기만, 2: 꾸미기·내 이미지·설정 포함 */
+const VERSION = 2;
+const SURFACE_ID = /^((month|check):\d{4}-\d{2}|day:\d{4}-\d{2}-\d{2}|(year|cover):\d{4})$/;
+
+export interface Asset {
+  id: string;
+  kind: 'sticker' | 'cover';
+  data: string;
+}
+
+export interface Bookmark {
+  color: string;
+  side: 'top' | 'right' | 'bottom';
+  /** 그 변에서의 위치 0~1 */
+  at: number;
+}
+
+export interface Spot {
+  x: number;
+  y: number;
+}
+
+export interface Prefs {
+  theme: string;
+  /** 인쇄 글씨색. 빈 값이면 테마 색 */
+  ink: string;
+  paper: 'lined' | 'grid' | 'dot' | 'plain';
+  gutter: boolean;
+  cover: string;
+  binderCover: string;
+  /** 스티커 다이어리의 장 번호 → 인덱스 */
+  bookmarks: Record<string, Bookmark>;
+  /** 도구함 위치(화면 비율). 없으면 기본 자리 */
+  rack: Spot | null;
+  binder: Spot | null;
+}
 
 export interface Backup {
   app: typeof APP;
@@ -12,19 +46,25 @@ export interface Backup {
   exportedAt: string;
   surfaces: SurfaceRecord[];
   customColors: (string | null)[];
-}
-
-export function makeBackup(surfaces: SurfaceRecord[], customColors: (string | null)[], now: Date): Backup {
-  return { app: APP, version: VERSION, exportedAt: now.toISOString(), surfaces: surfaces.filter((s) => s.items.length), customColors };
+  assets: Asset[];
+  prefs: Prefs;
 }
 
 export const isColor = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{3,8}$/i.test(value);
+/** 그림 파일만 받는다. SVG는 스크립트를 담을 수 있어 뺀다. */
+export const isImageData = (value: unknown): value is string =>
+  typeof value === 'string' && value.length < 4_000_000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value);
+
+const isName = (value: unknown): value is string => typeof value === 'string' && /^[\w:.-]{1,80}$/.test(value);
+const numbers = (...values: unknown[]) => values.every(Number.isFinite);
 
 function isItem(value: unknown): value is Item {
   const item = value as Item;
+  if (!item || typeof item.id !== 'string') return false;
+  if (item.type === 'tape') return isName(item.pattern) && numbers(item.x1, item.y1, item.x2, item.y2, item.width);
+  if (item.type === 'sticker') return isName(item.art) && numbers(item.x, item.y, item.size, item.rotation);
   return (
-    item?.type === 'stroke' &&
-    typeof item.id === 'string' &&
+    item.type === 'stroke' &&
     ['pen', 'pencil', 'highlighter'].includes(item.tool) &&
     typeof item.color === 'string' &&
     Number.isFinite(item.size) &&
@@ -32,6 +72,43 @@ function isItem(value: unknown): value is Item {
     item.points.length > 0 &&
     item.points.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))
   );
+}
+
+const spot = (value: unknown): Spot | null => {
+  const s = value as Spot;
+  return s && numbers(s.x, s.y) ? { x: s.x, y: s.y } : null;
+};
+
+/** 모르는 값이나 이상한 값은 기본값으로 바꾼다. */
+export function cleanPrefs(value: unknown): Prefs {
+  const p = (value && typeof value === 'object' ? value : {}) as Partial<Prefs>;
+  const bookmarks: Prefs['bookmarks'] = {};
+  for (const [page, mark] of Object.entries(p.bookmarks ?? {})) {
+    if (/^\d{1,2}$/.test(page) && isColor(mark?.color) && ['top', 'right', 'bottom'].includes(mark.side) && Number.isFinite(mark.at)) {
+      bookmarks[page] = { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
+    }
+  }
+  return {
+    theme: isName(p.theme) ? p.theme : '',
+    ink: isColor(p.ink) ? p.ink : '',
+    paper: ['lined', 'grid', 'dot', 'plain'].includes(p.paper!) ? p.paper! : 'lined',
+    gutter: p.gutter !== false,
+    cover: isName(p.cover) ? p.cover : 'sky',
+    binderCover: isName(p.binderCover) ? p.binderCover : 'gingham',
+    bookmarks,
+    rack: spot(p.rack),
+    binder: spot(p.binder),
+  };
+}
+
+export function makeBackup(
+  surfaces: SurfaceRecord[],
+  customColors: (string | null)[],
+  now: Date,
+  assets: Asset[] = [],
+  prefs: Prefs = cleanPrefs({}),
+): Backup {
+  return { app: APP, version: VERSION, exportedAt: now.toISOString(), surfaces: surfaces.filter((s) => s.items.length), customColors, assets, prefs };
 }
 
 /** 백업 파일이 아니거나 망가졌으면 사용자에게 보여 줄 말을 담아 던진다. */
@@ -43,15 +120,18 @@ export function parseBackup(text: string): Backup {
     throw new Error('다이어리 백업 파일이 아닙니다.');
   }
   if (data?.app !== APP || !Array.isArray(data.surfaces)) throw new Error('다이어리 백업 파일이 아닙니다.');
-  if (data.version !== VERSION) throw new Error('이 앱보다 새로운 버전의 백업입니다. 앱을 새로 열어 주세요.');
+  if (data.version !== 1 && data.version !== VERSION) throw new Error('이 앱보다 새로운 버전의 백업입니다. 앱을 새로 열어 주세요.');
   if (!data.surfaces.every((s) => SURFACE_ID.test(s?.id) && Array.isArray(s.items) && s.items.every(isItem))) {
     throw new Error('백업 파일의 일부가 망가져 있어 가져오지 않았습니다.');
   }
   const colors = Array.isArray(data.customColors) ? data.customColors : [];
-  return { ...data, customColors: colors.map((c) => (isColor(c) ? c : null)) };
+  const assets = (Array.isArray(data.assets) ? data.assets : []).filter(
+    (a) => isName(a?.id) && (a.kind === 'sticker' || a.kind === 'cover') && isImageData(a.data),
+  );
+  return { ...data, customColors: colors.map((c) => (isColor(c) ? c : null)), assets, prefs: cleanPrefs(data.prefs) };
 }
 
-/** 지금 필기에 없는 획만 뒤에 더한다. 더할 것이 없으면 지금 목록을 그대로 돌려준다. */
+/** 지금 필기에 없는 것만 뒤에 더한다. 더할 것이 없으면 지금 목록을 그대로 돌려준다. */
 export function mergeItems(current: Item[], incoming: Item[]): Item[] {
   const known = new Set(current.map((item) => item.id));
   const added = incoming.filter((item) => !known.has(item.id));

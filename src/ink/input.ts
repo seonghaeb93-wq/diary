@@ -26,3 +26,10 @@ export const markGesture = () => {
 };
 /** 확대·이동 직후의 손 떼기는 날짜 누르기가 아니다 */
 export const gestureRecent = () => performance.now() - lastGesture < 300;
+
+let grabbing = false;
+/** 꾸미기를 붙이거나 끄는 동안에는 화면 넘기기·이동을 하지 않는다 */
+export const setGrabbing = (on: boolean) => {
+  grabbing = on;
+};
+export const isGrabbing = () => grabbing;

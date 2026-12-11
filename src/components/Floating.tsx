@@ -1,0 +1,78 @@
+// 화면의 남는 곳에 놓고 끌어서 옮길 수 있는 도구함.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Spot } from '../store/backupFormat';
+
+interface Props {
+  /** 화면 비율 좌표. 없으면 fallback */
+  spot: Spot | null;
+  fallback: Spot;
+  onMove(spot: Spot): void;
+  className: string;
+  label: string;
+  children: ReactNode;
+}
+
+export function Floating({ spot, fallback, onMove, className, label, children }: Props) {
+  const [dragged, setDragged] = useState<Spot | null>(null);
+  /** 마지막 누름이 끌기였는지 */
+  const moved = useRef(false);
+  const at = dragged ?? spot ?? fallback;
+  // 아래쪽에 두어도 잘리지 않게, 높이만큼은 화면 안에 남긴다.
+  const box = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(60);
+  useEffect(() => {
+    const observer = new ResizeObserver(() => setHeight(box.current!.offsetHeight));
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  function startDrag(event: React.PointerEvent<HTMLDivElement>) {
+    const element = event.currentTarget;
+    const bounds = element.getBoundingClientRect();
+    const { pointerId, clientX, clientY } = event;
+    let last: Spot | null = null;
+    moved.current = false;
+
+    // 빠르게 끌면 첫 움직임부터 도구함 밖이라, 창 전체에서 따라간다.
+    const move = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
+      const [dx, dy] = [next.clientX - clientX, next.clientY - clientY];
+      if (!moved.current && Math.hypot(dx, dy) < 8) return;
+      moved.current = true;
+      last = {
+        x: Math.max(0, Math.min(window.innerWidth - bounds.width, bounds.left + dx)) / window.innerWidth,
+        y: Math.max(0, Math.min(window.innerHeight - bounds.height, bounds.top + dy)) / window.innerHeight,
+      };
+      setDragged(last);
+    };
+    const end = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (next.type === 'pointerup' && last) onMove(last);
+      setDragged(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
+
+  return (
+    <div
+      ref={box}
+      className={`floating ${className}`}
+      aria-label={label}
+      // 화면 밖으로 나가지 않게 남은 폭 안에서 놓는다.
+      style={{ left: `min(${at.x * 100}vw, calc(100vw - var(--w) - 4px))`, top: `min(${at.y * 100}dvh, max(0px, calc(100dvh - ${height + 4}px)))` }}
+      onPointerDown={startDrag}
+      // 끌어 옮긴 뒤의 클릭은 무시한다.
+      onClickCapture={(event) => {
+        if (moved.current) event.stopPropagation();
+        moved.current = false;
+      }}
+    >
+      {children}
+    </div>
+  );
+}

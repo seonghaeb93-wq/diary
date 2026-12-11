@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { markGesture, markPen, penRecent } from '../ink/input';
+import { isGrabbing, markGesture, markPen, penRecent } from '../ink/input';
 import { HOME, clampView, zoomAt, type View } from '../ink/view';
 import { swipeOffset, swipeStep } from '../ink/swipe';
 
@@ -22,8 +22,6 @@ export function useZoom(gestures: Gestures) {
   const [view, setView] = useState<View>(HOME);
   /** 손을 뗀 뒤의 배율. 필기를 이 해상도로 다시 그린다. */
   const [settled, setSettled] = useState(1);
-  /** 달을 넘기려고 끌어당긴 거리(px) */
-  const [pull, setPull] = useState(0);
   const current = useRef(view);
   const latest = useRef(gestures);
   latest.current = gestures;
@@ -43,7 +41,6 @@ export function useZoom(gestures: Gestures) {
     current.current = HOME;
     setView(HOME);
     setSettled(1);
-    setPull(0);
   }, []);
 
   useEffect(() => {
@@ -67,9 +64,9 @@ export function useZoom(gestures: Gestures) {
     const rebase = () => {
       start = fingers.size ? { view: current.current, ...measure() } : null;
     };
+    // 책장은 끌리지 않고, 손을 뗄 때 넘길지만 정한다.
     const setPulled = (value: number) => {
       pulled = value;
-      setPull(value);
     };
     const abort = () => {
       fingers.clear();
@@ -98,6 +95,10 @@ export function useZoom(gestures: Gestures) {
       if (event.pointerType === 'pen') {
         // 펜이 가까이 오면 손바닥일 수 있는 접촉은 모두 버린다.
         markPen();
+        abort();
+        return;
+      }
+      if (isGrabbing()) {
         abort();
         return;
       }
@@ -180,5 +181,5 @@ export function useZoom(gestures: Gestures) {
     };
   }, [apply]);
 
-  return { stage, page, view, settled, pull, reset };
+  return { stage, page, view, settled, reset };
 }

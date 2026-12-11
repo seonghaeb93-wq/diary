@@ -11,9 +11,12 @@ interface Props {
   selected: string | null;
   holidays: Holidays;
   theme: Theme;
+  today: string;
+  /** 그날의 글이나 꾸미기가 있는 날 */
+  written: Set<string>;
 }
 
-export function MonthBackground({ year, month, selected, holidays, theme }: Props) {
+export function MonthBackground({ year, month, selected, holidays, theme, today, written }: Props) {
   const color = (cell: DayCell) =>
     cell.weekday === 0 || holidays[cell.date] ? theme.sunday : cell.weekday === 6 ? theme.saturday : theme.subtext;
   const [, mm] = monthKey(year, month).split('-');
@@ -56,9 +59,11 @@ export function MonthBackground({ year, month, selected, holidays, theme }: Prop
           {cell.date === selected && (
             <rect {...cell.rect} fill={theme.accent} fillOpacity={0.07} stroke={theme.accent} strokeWidth={2} />
           )}
-          <text x={cell.rect.x + 9} y={cell.rect.y + 22} fontSize={17} fill={color(cell)}>
+          {cell.date === today && <circle cx={cell.rect.x + 18} cy={cell.rect.y + 16} r={14} fill={theme.accent} />}
+          <text x={cell.rect.x + 18} y={cell.rect.y + 22} fontSize={17} textAnchor="middle" fill={cell.date === today ? '#fff' : color(cell)}>
             {cell.day}
           </text>
+          {written.has(cell.date) && <circle cx={cell.rect.x + cell.rect.width - 11} cy={cell.rect.y + 12} r={4} fill={theme.accent} />}
           {holidays[cell.date] && (
             <text x={cell.rect.x + 34} y={cell.rect.y + 21} fontSize={13} fill={theme.sunday}>
               {holidays[cell.date]}
@@ -84,9 +89,11 @@ export function MonthBackground({ year, month, selected, holidays, theme }: Prop
           {cell.date === selected && (
             <rect x={cell.rect.x} y={cell.rect.y} width={cell.rect.width} height={22} fill={theme.accent} fillOpacity={0.18} />
           )}
-          <text x={cell.rect.x + cell.rect.width / 2} y={cell.rect.y + 16} fontSize={13} textAnchor="middle" fill={color(cell)}>
+          {cell.date === today && <circle cx={cell.rect.x + cell.rect.width / 2} cy={cell.rect.y + 11} r={10} fill={theme.accent} />}
+          <text x={cell.rect.x + cell.rect.width / 2} y={cell.rect.y + 16} fontSize={13} textAnchor="middle" fill={cell.date === today ? '#fff' : color(cell)}>
             {cell.day}
           </text>
+          {written.has(cell.date) && <circle cx={cell.rect.x + cell.rect.width - 7} cy={cell.rect.y + 7} r={3} fill={theme.accent} />}
         </g>
       ))}
     </g>

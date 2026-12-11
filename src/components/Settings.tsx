@@ -1,0 +1,104 @@
+// 꾸밈 설정 창: 테마, 글씨색, 속지, 가운데 선, 책 표지, 그림으로 저장
+import { ImageDown, ImagePlus, X } from 'lucide-react';
+import { useRef, useSyncExternalStore } from 'react';
+import { COVERS, CoverFill } from '../covers';
+import { assets } from '../store/assets';
+import type { Prefs } from '../store/backupFormat';
+import { INKS, THEMES, themeFor } from '../themes';
+
+const PAPERS: [Prefs['paper'], string][] = [
+  ['lined', '줄'],
+  ['grid', '모눈'],
+  ['dot', '점'],
+  ['plain', '무지'],
+];
+
+interface Props {
+  prefs: Prefs;
+  onChange(change: Partial<Prefs>): void;
+  onSaveImage(): void;
+  onError(message: string): void;
+  onClose(): void;
+}
+
+export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Props) {
+  const picking = useRef<HTMLInputElement | null>(null);
+  useSyncExternalStore(assets.subscribe, assets.version);
+  const theme = themeFor(prefs.theme, '');
+
+  const addCover = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      assets.add(file, 'cover').then(
+        (id) => onChange({ cover: id }),
+        (cause: unknown) => onError(cause instanceof Error ? cause.message : '이미지를 넣지 못했습니다.'),
+      );
+    };
+    picking.current = input;
+    input.click();
+  };
+  const covers = [...COVERS, ...assets.list('cover').map((asset) => ({ id: asset.id, name: '내 사진' }))];
+
+  return (
+    <div className="binder-shade" onClick={onClose}>
+      <div className="settings" role="dialog" aria-label="꾸밈 설정" onClick={(event) => event.stopPropagation()}>
+        <button className="shut" aria-label="설정 닫기" onClick={onClose}>
+          <X size={18} aria-hidden />
+        </button>
+        <h3>테마</h3>
+        <div className="row">
+          {THEMES.map((option) => (
+            <button key={option.id} className="chip theme" aria-pressed={option.theme === theme} onClick={() => onChange({ theme: option.id })}>
+              <span style={{ background: option.theme.accent }} />
+              {option.name}
+            </button>
+          ))}
+        </div>
+        <h3>인쇄 글씨색</h3>
+        <div className="row">
+          {INKS.map((ink) => (
+            <button key={ink} className="chip" aria-label={ink ? `글씨색 ${ink}` : '테마 글씨색'} aria-pressed={ink === prefs.ink} onClick={() => onChange({ ink })}>
+              {ink ? <span className="dot" style={{ width: 20, height: 20, background: ink }} /> : '기본'}
+            </button>
+          ))}
+        </div>
+        <h3>하루 칸 속지</h3>
+        <div className="row">
+          {PAPERS.map(([id, name]) => (
+            <button key={id} className="chip" aria-pressed={id === prefs.paper} onClick={() => onChange({ paper: id })}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <h3>책</h3>
+        <div className="row">
+          <button className="chip" aria-pressed={prefs.gutter} onClick={() => onChange({ gutter: !prefs.gutter })}>
+            가운데 선 {prefs.gutter ? '켜짐' : '꺼짐'}
+          </button>
+          <button className="chip" onClick={onSaveImage}>
+            <ImageDown size={16} aria-hidden />
+            지금 장을 그림으로 저장
+          </button>
+        </div>
+        <h3>책 표지</h3>
+        <div className="covers">
+          {covers.map(({ id, name }) => (
+            <button key={id} className="swatch" title={name} aria-label={`${name} 표지`} aria-pressed={id === prefs.cover} onClick={() => onChange({ cover: id })}>
+              <svg viewBox="0 0 200 260" aria-hidden>
+                <CoverFill cover={id} width={200} height={260} />
+              </svg>
+            </button>
+          ))}
+          <button className="swatch add" onClick={addCover}>
+            <ImagePlus size={22} aria-hidden />
+            내 사진
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

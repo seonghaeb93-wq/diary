@@ -1,4 +1,4 @@
-import { openDB } from 'idb';
+import { database } from './db';
 import type { Item } from '../tools/types';
 import { takeExact, takeLast, type Change } from './history';
 
@@ -7,12 +7,6 @@ export interface SurfaceRecord {
   items: Item[];
   updatedAt: number;
 }
-
-const database = openDB('diary', 1, {
-  upgrade(db) {
-    db.createObjectStore('surfaces', { keyPath: 'id' });
-  },
-});
 
 const cache = new Map<string, Item[]>();
 const loading = new Set<string>();
@@ -52,6 +46,17 @@ export const store = {
   error: () => error,
   /** 아직 불러오는 중이면 undefined */
   items: (id: string) => cache.get(id),
+
+  /** 어느 날에 글이 있는지 알 수 있게 처음에 모두 불러온다. */
+  loadAll() {
+    database
+      .then((db) => db.getAll('surfaces') as Promise<SurfaceRecord[]>)
+      .then((records) => {
+        for (const record of records) if (!cache.has(record.id)) cache.set(record.id, record.items);
+        emit();
+      })
+      .catch((cause) => fail('저장된 필기를 불러오지 못했습니다. 새로고침해 주세요.', cause));
+  },
 
   load(id: string) {
     if (cache.has(id) || loading.has(id)) return;
