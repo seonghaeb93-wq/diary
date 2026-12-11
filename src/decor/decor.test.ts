@@ -13,8 +13,8 @@ describe('스티커 목록', () => {
     expect(ART.size).toBe(arts.length);
     expect(arts.every((art) => /^[\w:.-]{1,80}$/.test(art.id))).toBe(true);
   });
-  it('장마다 여덟 칸을 넘지 않는다', () => {
-    expect(ALL_PAGES.every((page) => page.arts.length <= 8)).toBe(true);
+  it('장마다 스물다섯 개씩이다', () => {
+    expect(ALL_PAGES.map((page) => [page.title, page.arts.length])).toEqual(ALL_PAGES.map((page) => [page.title, 25]));
   });
 });
 
@@ -149,8 +149,11 @@ describe('누끼', () => {
 describe('스티커북 장 구성이 바뀌어도 인덱스는 같은 그림을 가리킨다', () => {
   const mark = { color: '#ff8fa8', side: 'right', at: 0 };
   it('예전 설정만 한 번 옮긴다', () => {
-    const next = cleanPrefs({ bookmarks: { 4: mark, 18: mark, 19: mark } });
-    expect(Object.keys(next.bookmarks)).toEqual(['1', '6', '7']);
-    expect(cleanPrefs(next).bookmarks).toEqual(next.bookmarks);
+    const first = cleanPrefs({ bookmarks: { 4: mark, 18: mark, 19: mark } });
+    expect(Object.keys(first.bookmarks)).toEqual(['a:4', 'mine', 'cover']);
+    expect(cleanPrefs(first).bookmarks).toEqual(first.bookmarks);
+    const second = cleanPrefs({ layout: 2, bookmarks: { 1: mark, 6: mark, 7: mark } });
+    expect(Object.keys(second.bookmarks)).toEqual(['a:3', 'mine', 'cover']);
+    expect(Object.keys(cleanPrefs({ layout: 3, bookmarks: { 'c:곰돌이#2': mark, bad: mark } }).bookmarks)).toEqual(['c:곰돌이#2']);
   });
 });

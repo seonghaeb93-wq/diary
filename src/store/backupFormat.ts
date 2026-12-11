@@ -41,10 +41,10 @@ export interface Prefs {
   lunar: boolean;
   cover: string;
   binderCover: string;
-  /** 스티커 다이어리의 장 번호 → 인덱스 */
+  /** 스티커 다이어리의 장 이름표(cover, mine, a:번호, c:내 장) → 인덱스 */
   bookmarks: Record<string, Bookmark>;
-  /** 스티커 다이어리의 장 구성. 2: 한 장에 세 묶음 */
-  layout: 2;
+  /** 스티커 다이어리의 장 구성 */
+  layout: 3;
   /** 도구함 위치(화면 비율). 없으면 기본 자리 */
   rack: Spot | null;
   /** 걸이 맨 위에 고정한 테이프 */
@@ -96,15 +96,27 @@ const spot = (value: unknown): Spot | null => {
   return s && numbers(s.x, s.y) ? { x: s.x, y: s.y } : null;
 };
 
+const PAGE_KEY = /^((cover|mine)(#\d{1,2})?|a:\d{1,2}|c:[\s\S]{1,24})$/;
+
+/**
+ * 장 번호로 저장하던 예전 인덱스의 새 이름표.
+ * 처음에는 묶음마다 한 장(0~17, 내 이미지 18, 표지 19), 2는 세 묶음씩(0~5, 6, 7)이었다.
+ */
+function renamed(page: number, layout: number | undefined): string {
+  const [sheets, per] = layout === 2 ? [6, 3] : [18, 1];
+  if (page < sheets) return `a:${page * per}`;
+  return page === sheets ? 'mine' : page === sheets + 1 ? 'cover' : '';
+}
+
 /** 모르는 값이나 이상한 값은 기본값으로 바꾼다. */
 export function cleanPrefs(value: unknown): Prefs {
   const p = (value && typeof value === 'object' ? value : {}) as Partial<Prefs>;
   const bookmarks: Prefs['bookmarks'] = {};
-  for (const [page, mark] of Object.entries(p.bookmarks ?? {})) {
-    if (/^\d{1,2}$/.test(page) && isColor(mark?.color) && ['top', 'right', 'bottom'].includes(mark.side) && Number.isFinite(mark.at)) {
-      // 전에는 묶음마다 한 장이었다(0~17, 내 이미지 18, 표지 19). 같은 그림이 있는 새 장으로 옮긴다.
-      const now = p.layout === 2 ? page : String(Number(page) < 18 ? Math.floor(Number(page) / 3) : Number(page) - 12);
-      bookmarks[now] ??= { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
+  const layout = (p as { layout?: number }).layout;
+  for (const [saved, mark] of Object.entries(p.bookmarks ?? {})) {
+    const page = layout === 3 ? saved : renamed(Number(saved), layout);
+    if (page && PAGE_KEY.test(page) && isColor(mark?.color) && ['top', 'right', 'bottom'].includes(mark.side) && Number.isFinite(mark.at)) {
+      bookmarks[page] ??= { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
     }
   }
   return {
@@ -116,7 +128,7 @@ export function cleanPrefs(value: unknown): Prefs {
     cover: isName(p.cover) ? p.cover : 'sky',
     binderCover: isName(p.binderCover) ? p.binderCover : 'gingham',
     bookmarks,
-    layout: 2,
+    layout: 3,
     rack: spot(p.rack),
     favorites: Array.isArray(p.favorites) ? p.favorites.filter(isName).slice(0, 100) : [],
     binder: spot(p.binder),

@@ -1,5 +1,6 @@
 // 스티커 전체 목록. 기본 8장(art.ts)에 다꾸 재료와 기록 칸(trackers.ts)을 더한다. 그림은 모두 직접 그린 것.
 import { ART_PAGES, INK, a, box, circle, fill, heart, line, oval, star, text, type Art, type ArtPage, type Shape } from './art';
+import { EXTRA } from './extra';
 import { TRACKERS } from './trackers';
 
 /** 가운데가 아닌 곳의 글자 */
@@ -142,5 +143,6 @@ const MORE: ArtPage[] = [
   },
 ];
 
-export const ALL_PAGES: ArtPage[] = [...ART_PAGES, ...MORE, ...TRACKERS];
+/** 장마다 25개. 먼저 그린 것 뒤에 extra.ts의 것을 붙인다. */
+export const ALL_PAGES: ArtPage[] = [...ART_PAGES, ...MORE, ...TRACKERS].map((page) => ({ ...page, arts: [...page.arts, ...(EXTRA[page.title] ?? [])] }));
 export const ART = new Map(ALL_PAGES.flatMap((page) => page.arts).map((art) => [art.id, art]));

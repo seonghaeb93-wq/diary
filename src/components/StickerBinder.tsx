@@ -1,5 +1,5 @@
 // 8공 스티커 다이어리. 놓인 자리에서 펼쳐지고, 펼친 채로 다이어리에 붙인다.
-import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, X } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, Trash2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { ALL_PAGES } from '../decor/catalog';
@@ -8,19 +8,51 @@ import { assets } from '../store/assets';
 import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
 import { clonePage, coverWith, finishFlip, flip } from './flip';
 import { Floating } from './Floating';
+import { PageMenu } from './PageMenu';
 import { StickerMaker } from './StickerMaker';
 import { didPull, startPull } from './pull';
 
-/** 한 장에 세 묶음씩 담는다. 그림이 작아져 여러 개가 한눈에 보인다. */
-const SHEETS = Array.from({ length: Math.ceil(ALL_PAGES.length / 3) }, (_, i) => {
-  const group = ALL_PAGES.slice(i * 3, i * 3 + 3);
-  return { title: group.map((page) => page.title).join('·'), arts: group.flatMap((page) => page.arts) };
-});
+/** 한 장에 들어가는 수: 스티커 5×5, 표지 3×3. 내 이미지 장은 위에 단추 줄이 있어 4줄 */
+const PER_PAGE = 25;
+const PER_MINE = 20;
+const PER_COVER = 9;
 
-/** 장 순서: 기본 스티커 장들, 내 이미지, 표지 고르기, 내가 만든 장들 */
-const OWN = SHEETS.length;
-const COVER = OWN + 1;
-const FIXED = [...SHEETS.map((sheet) => sheet.title), '내 이미지', '표지'];
+/** 꾹 누른 것으로 보는 시간(ms) */
+const HOLD = 550;
+
+interface Leaf {
+  /** 인덱스를 저장하는 이름표. 장이 늘거나 줄어도 같은 장을 가리킨다. */
+  key: string;
+  title: string;
+  kind: 'cover' | 'mine' | 'art' | 'custom';
+  /** 이 장에 놓이는 것: 스티커나 표지의 id */
+  ids: string[];
+}
+
+/** 넘치는 것은 다음 장으로. 비어 있어도 한 장은 있다. */
+function split(key: string, title: string, kind: Leaf['kind'], ids: string[], per: number): Leaf[] {
+  return Array.from({ length: Math.max(1, Math.ceil(ids.length / per)) }, (_, i) => ({
+    key: i ? `${key}#${i + 1}` : key,
+    title: i ? `${title} ${i + 1}` : title,
+    kind,
+    ids: ids.slice(i * per, (i + 1) * per),
+  }));
+}
+
+/** '내 사진 넣기' 칸 */
+const ADD = '+';
+
+/** 장 순서: 표지, 내 이미지·스티커 만들기, 기본 스티커, 내가 만든 장 */
+function leaves(): Leaf[] {
+  const own = assets.list('sticker');
+  const covers = [...COVERS.map((cover) => cover.id), ...assets.list('cover').map((asset) => asset.id), ADD];
+  return [
+    ...split('cover', '표지', 'cover', covers, PER_COVER),
+    ...split('mine', '내 이미지', 'mine', own.filter((asset) => !asset.page).map((asset) => asset.id), PER_MINE),
+    ...ALL_PAGES.map((page, i): Leaf => ({ key: `a:${i}`, title: page.title, kind: 'art', ids: page.arts.map((art) => art.id) })),
+    ...assets.pages().flatMap((name) => split(`c:${name}`, name, 'custom', own.filter((asset) => asset.page === name).map((asset) => asset.id), PER_PAGE)),
+  ];
+}
 /** 이만큼(px) 옆으로 밀면 넘긴다 */
 const SWIPE = 50;
 const MARK_COLORS = ['#ff8fa8', '#ffb74d', '#ffe066', '#8fd18f', '#7ec8ff', '#b39ddb'];
@@ -34,11 +66,14 @@ const Rings = () => (
 );
 
 /** 다이어리 밖으로 튀어나온 인덱스. 끌어서 위·오른쪽·아래 변으로 옮긴다. */
-function Tabs({ titles, marks, onMove, onOpen }: { titles: string[]; marks: Prefs['bookmarks']; onMove(page: string, mark: Mark): void; onOpen(page: number): void }) {
+function Tabs({ book, marks, onMove, onOpen }: { book: Leaf[]; marks: Prefs['bookmarks']; onMove(page: string, mark: Mark): void; onOpen(page: number): void }) {
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   // 붙인 순서와 상관없이, 앞 장의 인덱스가 변의 앞쪽(위·왼쪽)에 온다.
-  const sorted = Object.entries(marks).sort(([a], [b]) => Number(a) - Number(b));
+  const index = (key: string) => book.findIndex((leaf) => leaf.key === key);
+  const sorted = Object.entries(marks)
+    .filter(([key]) => index(key) >= 0)
+    .sort(([a], [b]) => index(a) - index(b));
   const place = (page: string, side: Mark['side']) => {
     const same = sorted.filter(([, mark]) => mark.side === side);
     return same.findIndex(([other]) => other === page) / Math.max(5, same.length - 1);
@@ -49,9 +84,9 @@ function Tabs({ titles, marks, onMove, onOpen }: { titles: string[]; marks: Pref
       key={page}
       className={`tab ${mark.side}`}
       // 겹칠 만큼 많으면 앞 장 것이 위에 보인다.
-      style={{ background: mark.color, zIndex: titles.length - Number(page), [mark.side === 'right' ? 'top' : 'left']: `${3 + place(page, mark.side) * 82}%` }}
-      title={titles[Number(page)]}
-      aria-label={`${titles[Number(page)]} 인덱스`}
+      style={{ background: mark.color, zIndex: book.length - index(page), [mark.side === 'right' ? 'top' : 'left']: `${3 + place(page, mark.side) * 82}%` }}
+      title={book[index(page)].title}
+      aria-label={`${book[index(page)].title} 인덱스`}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { x: event.clientX, y: event.clientY, moved: false };
@@ -75,7 +110,7 @@ function Tabs({ titles, marks, onMove, onOpen }: { titles: string[]; marks: Pref
         if (side !== mark.side) onMove(page, { ...mark, side });
       }}
       onClick={() => {
-        if (!drag.current?.moved) onOpen(Number(page));
+        if (!drag.current?.moved) onOpen(index(page));
         drag.current = null;
       }}
     />
@@ -96,8 +131,10 @@ interface Props {
 export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, onPick, onError }: Props) {
   const [open, setOpen] = useState(false);
   const [spread, setSpread] = useState(0);
-  /** 내 이미지를 목록에서 빼는 중 */
-  const [tidying, setTidying] = useState(false);
+  /** 꾹 눌러 지우기 단추가 뜬 스티커 */
+  const [doomed, setDoomed] = useState<string | null>(null);
+  /** 꾹 누른 손을 떼는 것은 붙이기가 아니다 */
+  const held = useRef(false);
   /** 내 이미지를 즉석사진 틀에 넣어 붙인다 */
   const [framed, setFramed] = useState(false);
   /** 고르기 창이 닫힐 때까지 입력 요소를 붙잡아 둔다 */
@@ -106,21 +143,9 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
   /** 스티커 만들기 창. 값은 처음에 적어 둘 장 이름 */
   const [making, setMaking] = useState<string | null>(null);
 
-  const mine = assets.pages();
-  const titles = [...FIXED, ...mine];
-  const spreads = Math.ceil(titles.length / 2);
+  const book = leaves();
+  const spreads = Math.ceil(book.length / 2);
   const shown = Math.min(spread, spreads - 1);
-
-  /** 내가 만든 장이 생기거나 없어져 번호가 밀려도 인덱스는 같은 장에 남긴다 */
-  const keepMarks = () => {
-    const after = [...FIXED, ...assets.pages()];
-    const next: Prefs['bookmarks'] = {};
-    for (const [page, mark] of Object.entries(marks)) {
-      const index = Number(page) < FIXED.length ? Number(page) : after.indexOf(titles[Number(page)]);
-      if (index >= 0) next[index] = mark;
-    }
-    onMarks(next);
-  };
 
   useEffect(() => {
     if (!open) return;
@@ -135,6 +160,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
   const leaving = useRef<{ copy: HTMLElement; direction: number } | null>(null);
   const turnTo = (next: number) => {
     if (next < 0 || next >= spreads || next === shown) return;
+    setDoomed(null);
     finishFlip();
     const copy = clonePage(paper.current!);
     coverWith(copy, paper.current!);
@@ -191,44 +217,95 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
     input.click();
   };
 
-  const sticker = (art: string, name: string) => (
-    <button
-      key={art}
-      className="pick"
-      title={name}
-      aria-label={`${name} 스티커`}
-      onPointerDown={(event) => startPull(event, event.currentTarget.querySelector('svg')!, { type: 'sticker', art })}
-      onClick={(event) => {
-        if (!didPull(event)) onPick(art);
-      }}
-    >
+  /** 누른 채 가만히 있으면 지우기 단추를 띄운다 */
+  const hold = (event: React.PointerEvent, asset: string) => {
+    const { pointerId, clientX, clientY } = event;
+    held.current = false;
+    const timer = window.setTimeout(() => {
+      held.current = true;
+      setDoomed(asset);
+    }, HOLD);
+    const stop = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
+      if (next.type === 'pointermove' && Math.hypot(next.clientX - clientX, next.clientY - clientY) < 10) return;
+      clearTimeout(timer);
+      for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) window.removeEventListener(type, stop);
+    };
+    for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, stop);
+  };
+
+  /** asset이 있으면 내 스티커라서 꾹 눌러 지울 수 있다 */
+  const sticker = (art: string, name: string, asset?: string) => {
+    const picture = (
       <svg viewBox="-8 -8 116 116" aria-hidden>
         <StickerArt art={art} />
       </svg>
-    </button>
-  );
-  const swatch = (id: string, name: string) => (
-    <button key={id} className="swatch" title={name} aria-label={`${name} 표지`} aria-pressed={id === cover} onClick={() => onCover(id)}>
+    );
+    if (asset && doomed === asset) {
+      return (
+        // 새 단추로 바꿔야(다른 key) 꾹 누르던 손을 떼는 것이 바로 삭제가 되지 않는다.
+        <button
+          key={`delete-${asset}`}
+          className="pick removing"
+          aria-label="이 스티커 삭제"
+          onClick={() => {
+            setDoomed(null);
+            assets.hide(asset).catch((cause) => onError(`삭제하지 못했습니다. ${cause}`));
+          }}
+        >
+          {picture}
+          <Trash2 size={16} aria-hidden />
+        </button>
+      );
+    }
+    return (
+      <button
+        key={art}
+        className="pick"
+        title={name}
+        aria-label={`${name} 스티커`}
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          setDoomed(null);
+          held.current = false;
+          if (asset) hold(event, asset);
+          startPull(event, event.currentTarget.querySelector('svg')!, { type: 'sticker', art });
+        }}
+        onClick={(event) => {
+          if (!didPull(event) && !held.current) onPick(art);
+        }}
+      >
+        {picture}
+      </button>
+    );
+  };
+  const swatch = (id: string) => (
+    <button key={id} className="swatch" title={COVERS.find((c) => c.id === id)?.name ?? '내 사진'} aria-label={`${COVERS.find((c) => c.id === id)?.name ?? '내 사진'} 표지`} aria-pressed={id === cover} onClick={() => onCover(id)}>
       <svg viewBox="0 0 200 260" aria-hidden>
         <CoverFill cover={id} width={200} height={260} />
       </svg>
     </button>
   );
 
-  const own = assets.list('sticker');
-  const loose = own.filter((asset) => !asset.page);
+  const names = new Map(ALL_PAGES.flatMap((p) => p.arts).map((art) => [art.id, art.name]));
   const page = (index: number) => {
-    if (index >= titles.length) return <section className="binder-page" key={index} />;
-    const mark = marks[index];
+    const leaf = book[index];
+    if (!leaf) return <section className="binder-page" key={`empty-${index}`} />;
+    const mark = marks[leaf.key];
     return (
-      <section className="binder-page" key={index}>
+      <section className="binder-page" key={leaf.key}>
         <header>
-          <h3 title={titles[index]}>{titles[index]}</h3>
+          <h3 title={leaf.title}>{leaf.title}</h3>
+          {leaf.kind === 'custom' && (
+            <button className="more" title="이 장에 더 넣기" aria-label="이 장에 더 넣기" onClick={() => setMaking(leaf.title.replace(/ \d+$/, ''))}>
+              <ImagePlus size={18} aria-hidden />
+            </button>
+          )}
           <button
             title="인덱스 붙이기"
             aria-label="인덱스 붙이기"
             aria-pressed={!!mark}
-            onClick={() => setMark(String(index), mark ? null : { color: MARK_COLORS[index % MARK_COLORS.length], side: 'right', at: 0 })}
+            onClick={() => setMark(leaf.key, mark ? null : { color: MARK_COLORS[index % MARK_COLORS.length], side: 'right', at: 0 })}
           >
             <Bookmark size={18} fill={mark?.color ?? 'none'} aria-hidden />
           </button>
@@ -236,83 +313,41 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
         {mark && (
           <div className="mark-colors">
             {MARK_COLORS.map((color) => (
-              <button key={color} aria-label={`인덱스 색 ${color}`} aria-pressed={color === mark.color} onClick={() => setMark(String(index), { ...mark, color })}>
+              <button key={color} aria-label={`인덱스 색 ${color}`} aria-pressed={color === mark.color} onClick={() => setMark(leaf.key, { ...mark, color })}>
                 <span style={{ background: color }} />
               </button>
             ))}
           </div>
         )}
-        <div className={index === COVER ? 'covers' : 'stickers'}>
-          {index < OWN && SHEETS[index].arts.map((art) => sticker(art.id, art.name))}
-          {index > COVER && (
-            <>
-              {own
-                .filter((asset) => asset.page === titles[index])
-                .map((asset) =>
-                  tidying ? (
-                    <button key={asset.id} className="pick removing" aria-label="이 장에서 빼기" onClick={() => assets.hide(asset.id).then(keepMarks)}>
-                      <svg viewBox="-8 -8 116 116" aria-hidden>
-                        <StickerArt art={asset.id} />
-                      </svg>
-                      <X size={16} aria-hidden />
-                    </button>
-                  ) : (
-                    sticker(asset.id, titles[index])
-                  ),
-                )}
-              <button className="pick add" onClick={() => setMaking(titles[index])}>
-                <ImagePlus size={20} aria-hidden />
-                더 넣기
-              </button>
-              <button className="pick add" aria-pressed={tidying} onClick={() => setTidying(!tidying)}>
-                {tidying ? '끝' : '빼기'}
-              </button>
-            </>
-          )}
-          {index === OWN && (
-            <>
-              <button className="make" onClick={() => setMaking('')}>
-                스티커 만들기 (누끼)
-              </button>
-              {loose.map((asset) =>
-                tidying ? (
-                  <button key={asset.id} className="pick removing" aria-label="내 이미지 목록에서 빼기" onClick={() => assets.hide(asset.id)}>
-                    <svg viewBox="-8 -8 116 116" aria-hidden>
-                      <StickerArt art={asset.id} />
-                    </svg>
-                    <X size={16} aria-hidden />
-                  </button>
-                ) : (
-                  sticker(framed ? `frame:${asset.id}` : asset.id, '내 이미지')
-                ),
-              )}
-              <button className="pick add" onClick={() => addImage('sticker')}>
-                <ImagePlus size={24} aria-hidden />
-                그림 넣기
-              </button>
-              {loose.length > 0 && (
-                <>
-                  <button className="pick add" aria-pressed={framed} onClick={() => setFramed(!framed)}>
-                    즉석사진 틀 {framed ? '켬' : '끔'}
-                  </button>
-                  <button className="pick add" aria-pressed={tidying} onClick={() => setTidying(!tidying)}>
-                    {tidying ? '정리 끝' : '목록 정리'}
-                  </button>
-                </>
-              )}
-            </>
-          )}
-          {index === COVER && (
-            <>
-              {COVERS.map(({ id, name }) => swatch(id, name))}
-              {assets.list('cover').map((asset) => swatch(asset.id, '내 사진'))}
-              <button className="swatch add" onClick={() => addImage('cover')}>
-                <ImagePlus size={22} aria-hidden />
-                내 사진
-              </button>
-            </>
-          )}
-        </div>
+        {leaf.kind === 'mine' && (
+          <div className="mine-tools">
+            <button onClick={() => setMaking('')}>스티커 만들기 (누끼)</button>
+            <button onClick={() => addImage('sticker')}>그림 넣기</button>
+            <button aria-pressed={framed} onClick={() => setFramed(!framed)}>
+              사진 틀 {framed ? '켬' : '끔'}
+            </button>
+          </div>
+        )}
+        {leaf.kind === 'cover' ? (
+          <div className="covers">
+            {leaf.ids.map((id) =>
+              id === ADD ? (
+                <button key={ADD} className="swatch add" onClick={() => addImage('cover')}>
+                  <ImagePlus size={22} aria-hidden />
+                  내 사진
+                </button>
+              ) : (
+                swatch(id)
+              ),
+            )}
+          </div>
+        ) : (
+          <div className="stickers">
+            {leaf.ids.map((id) =>
+              leaf.kind === 'art' ? sticker(id, names.get(id)!) : sticker(leaf.kind === 'mine' && framed ? `frame:${id}` : id, leaf.title, id),
+            )}
+          </div>
+        )}
       </section>
     );
   };
@@ -325,7 +360,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
       className={open ? 'binder-open' : 'binder-closed'}
       label="스티커 다이어리"
       // 펼쳤을 때는 표지 테두리와 링을 잡아 옮긴다.
-      canDrag={(element) => !element.closest(open ? '.binder-page, .turn, .shut, .tab, .jump' : '.tab')}
+      canDrag={(element) => !element.closest(open ? '.binder-page, .turn, .shut, .tab, .jump, .jump-list' : '.tab')}
     >
       {open ? (
         <>
@@ -343,13 +378,14 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
           <button className="turn next" aria-label="다음 장" disabled={shown === spreads - 1} onClick={() => turnTo(shown + 1)}>
             <ChevronRight aria-hidden />
           </button>
-          <select className="jump" aria-label="장 고르기" value={shown} onChange={(event) => setSpread(Number(event.target.value))}>
-            {Array.from({ length: spreads }, (_, i) => (
-              <option key={i} value={i}>
-                {titles.slice(i * 2, i * 2 + 2).join(' / ')}
-              </option>
-            ))}
-          </select>
+          <PageMenu
+            value={shown}
+            labels={Array.from({ length: spreads }, (_, i) => book.slice(i * 2, i * 2 + 2).map((leaf) => leaf.title).join(' / '))}
+            onChange={(next) => {
+              setDoomed(null);
+              setSpread(next);
+            }}
+          />
           <button className="shut" aria-label="스티커 다이어리 닫기" onClick={() => setOpen(false)}>
             <X size={18} aria-hidden />
           </button>
@@ -366,17 +402,16 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
           <Rings />
         </button>
       )}
-      <Tabs titles={titles} marks={marks} onMove={setMark} onOpen={openAt} />
+      <Tabs book={book} marks={marks} onMove={setMark} onOpen={openAt} />
       {making !== null && (
         <StickerMaker
-          pages={mine}
+          pages={assets.pages()}
           initial={making}
           onClose={() => setMaking(null)}
           onMake={async (pieces, name) => {
             await assets.addPieces(pieces, name);
-            keepMarks();
             // 만든 장을 펼친다.
-            setSpread(Math.floor((FIXED.length + assets.pages().indexOf(name)) / 2));
+            setSpread(Math.floor(leaves().findIndex((leaf) => leaf.key === `c:${name}`) / 2));
           }}
         />
       )}

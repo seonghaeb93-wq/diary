@@ -26,6 +26,38 @@ const habit = sheet('k-habit', '해빗 트래커', [
   line(cells(7, 5, 37.5, 33, 8, 12), RULE, 0.6),
 ]);
 
+/** 31칸을 칠하는 기록표 */
+const month31 = (id: string, title: string, color: string, paperColor: string) =>
+  sheet(id, title, [...paper(paperColor), ...head(title, color), line(cells(7, 5, 8, 26, 12, 13, 31), RULE, 0.7), ...days(7, 8, 26, 12, 13)]);
+/** 네모 칸에 표시하며 적는 목록 */
+const todoList = (id: string, title: string, color: string, paperColor: string) =>
+  sheet(id, title, [
+    ...paper(paperColor),
+    ...head(title, color),
+    line([29, 40, 51, 62, 73, 84].map((y) => box(11, y, 6, 6, 1)).join(''), color, 0.9),
+    line([35, 46, 57, 68, 79, 90].map((y) => `M22 ${y}h68`).join(''), RULE, 0.7),
+  ]);
+
+const CHECKS = (
+  [
+    ['gym', '운동', '#f2933c'], ['study', '공부', '#8186c9'],
+    ['pill', '약 먹기', '#e8788f'], ['vita', '영양제', '#f2b13c'], ['clean', '청소', '#7fbfb0'], ['save', '저축', '#c9a25a'],
+    ['diet', '식단 조절', '#9fc77a'], ['sleep', '일찍 자기', '#7a86b8'], ['plant', '식물 물주기', '#5fae62'], ['walk', '만보 걷기', '#ef8a6b'],
+    ['stretch', '스트레칭', '#d07ac0'], ['diary', '일기 쓰기', '#b58563'], ['skin', '피부 관리', '#ffaec6'], ['nosugar', '단것 끊기', '#d9534f'],
+    ['coffee', '커피 줄이기', '#a8754c'], ['early', '아침 기상', '#e0b030'], ['nospend', '무지출', '#6f9a8a'],
+  ] as const
+).map(([id, title, color], i) => month31(`k-c-${id}`, title, color, ['#fffdf6', '#fff5f7', '#f4f9ff', '#f5faf2'][i % 4]));
+
+const LISTS = (
+  [
+    ['todo', '오늘 할 일', '#8fb8de'], ['shop', '장보기', '#8dbb7a'], ['movie', '볼 영화', '#8186c9'], ['book', '읽을 책', '#b58563'],
+    ['food', '맛집', '#ef8a6b'], ['bucket', '버킷리스트', '#d07ac0'], ['thanks', '감사 일기', '#f2b13c'], ['school', '준비물', '#7fbfb0'],
+    ['gift', '선물 목록', '#e8788f'], ['bill', '낼 돈', '#6f9a8a'], ['house', '집안일', '#a8a05a'], ['pack', '챙길 것', '#7fae8a'],
+    ['idea', '아이디어', '#e0b030'], ['music', '플레이리스트', '#a88ae0'], ['date', '기념일', '#ff8fa8'], ['call', '연락할 곳', '#5fa8c8'],
+    ['next', '다음 달', '#9ab0c8'],
+  ] as const
+).map(([id, title, color], i) => todoList(`k-l-${id}`, title, color, ['#fffdf6', '#fff5f7', '#f4f9ff', '#f5faf2'][i % 4]));
+
 export const TRACKERS: ArtPage[] = [
   {
     title: '트래커',
@@ -73,6 +105,7 @@ export const TRACKERS: ArtPage[] = [
         line(Array.from({ length: 8 }, (_, i) => box(11 + i * 10, 26 + (i % 3) * 4, 9, 56 - (i % 3) * 4, 1)).join(''), '#8a6a4a', 0.9),
         fill(box(8, 83, 84, 4, 1), '#c9a27a'),
       ]),
+      ...CHECKS,
     ],
   },
   {
@@ -86,6 +119,7 @@ export const TRACKERS: ArtPage[] = [
       sheet('k-sleep', '수면 기록', [...paper('#f1f0fb'), ...head('SLEEP', '#8186c9'), ...days(7, 8, 24, 12, 13), line(rows(8, 92, 37, 13, 5), RULE, 0.7)]),
       sheet('k-meal', '식단', [...paper('#fffaf0'), ...head('MEAL', '#e3a75a'), word('아침', 18, 36, 6), word('점심', 18, 57, 6), word('저녁', 18, 78, 6), line('M8 45H92M8 66H92M30 22V93', RULE, 0.8)], 2.8),
       sheet('k-photo', '네 컷 칸', [fill(box(18, 3, 64, 94, 3), '#3f3a37'), fill([9, 30, 51, 72].map((y) => box(23, y, 54, 19, 1)).join(''), '#f4f0e8'), fill(oval(50, 93, 3, 1.5), '#8d857a')], 3),
+      ...LISTS,
     ],
   },
 ];
