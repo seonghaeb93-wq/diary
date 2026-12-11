@@ -35,7 +35,7 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const YEAR_ID = `year:${config.year}`;
 const COVER_ID = `cover:${config.year}`;
 /** 크게 보기에서 하루 칸 양옆에 더 쓰는 여백 */
-const MARGIN = 175;
+const MARGIN = 215;
 
 const toolDefaults = Object.fromEntries(
   [...pointerTools, tape, sticker].map((tool) => [

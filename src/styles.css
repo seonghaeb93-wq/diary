@@ -1298,17 +1298,42 @@ main.rack-left .stage {
   height: 11px;
 }
 
+/* 스티커북의 단추는 작고 불투명하게 */
+.binder-open > .shut,
+.binder-mini > .shut,
+.binder-shut > .shut,
+.binder-small {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  background: #fff;
+}
+
+.binder-open > .shut svg,
+.binder-mini > .shut svg,
+.binder-shut > .shut svg,
+.binder-small svg {
+  width: 15px;
+  height: 15px;
+}
+
+html.dark :is(.binder-open, .binder-mini, .binder-shut) > .shut,
+html.dark .binder-small {
+  background: #4a4a50;
+  color: #eee;
+}
+
 /* 펼치거나 작게 한 책의 단추는 책 위쪽에 둔다. */
 .binder-open > .shut,
 .binder-mini > .shut {
-  top: -34px;
+  top: -30px;
 }
 
 .binder-small {
   position: absolute;
-  top: -34px;
-  right: 30px;
-  background: #fffc;
+  top: -30px;
+  right: 22px;
   border-radius: 50%;
   box-shadow: 0 1px 6px #0003;
 }
@@ -1606,16 +1631,16 @@ main.rack-left .stage {
 }
 
 /* 크게 보기: 창 크기는 도구줄과 상관없이 고정(꾸미기를 골라도 작아지지 않게), 걸이와 겹치지 않게 */
-/* 일기장 폭이 곧 쓰는 칸의 폭이다. 높이에 맞춰 남는 화면을 다 쓴다(700:380). */
+/* 일기장 폭이 곧 쓰는 칸의 폭이다. 가운데 칸은 작게 두고 양옆 여백까지 쓴다(780:380). */
 .sheet {
   grid-template-columns: minmax(0, 1fr);
-  width: min(100% - 16px, (100dvh - 96px) * 700 / 380);
+  width: min(100% - 16px, 1100px, (100dvh - 190px) * 780 / 380);
   max-width: none;
 }
 
 .surface.large {
   width: 100%;
-  aspect-ratio: 700 / 380;
+  aspect-ratio: 780 / 380;
 }
 
 main.rack-left .overlay {
@@ -1634,7 +1659,7 @@ main.rack-bottom .overlay {
 }
 
 main.rack-bottom .sheet {
-  width: min(100% - 16px, (100dvh - 170px) * 700 / 380);
+  width: min(100% - 16px, 1100px, (100dvh - 260px) * 780 / 380);
 }
 
 /* 붙인 것의 수정창 */
@@ -2216,15 +2241,14 @@ html.dark .settings .shut {
   box-shadow: 0 4px 12px #0003;
 }
 
-/* 지금 쓰고 있는 서식 */
+/* 지금 쓰고 있는 서식은 조금 어둡게 */
 .text-row button[aria-pressed='true'] {
-  background: #3b82f6;
-  color: #fff;
+  background: #00000021;
   border-radius: 8px;
 }
 
-.text-row button[aria-pressed='true'] .chip-dot {
-  box-shadow: 0 0 0 2px #fff;
+html.dark .text-row button[aria-pressed='true'] {
+  background: #ffffff33;
 }
 
 .text-now {
