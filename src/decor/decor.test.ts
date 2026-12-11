@@ -16,6 +16,11 @@ describe('스티커 목록', () => {
     expect(ART.size).toBeGreaterThan(arts.length + RETIRED.length);
     expect(arts.every((art) => /^[\w:.-]{1,80}$/.test(art.id))).toBe(true);
   });
+  it('두 번 톡 쳐서 되돌리기는 기본으로 켜져 있고, 끈 것은 지켜진다', () => {
+    expect(cleanPrefs({}).tapUndo).toBe(true);
+    expect(cleanPrefs({ tapUndo: false }).tapUndo).toBe(false);
+    expect(cleanPrefs(cleanPrefs({ tapUndo: false })).tapUndo).toBe(false);
+  });
   it('장마다 넘치지 않게 담는다', () => {
     const counts = Object.fromEntries(ALL_PAGES.map((page) => [page.title, page.arts.length]));
     expect(counts).toMatchObject({ 날씨: 25, 티켓: 25, 식물: 25, '식물 2': 25, 메모지: 25, '클립·리본': 25, 문구: 25, 도장: 25, 상태: 25, 계획: 9 });

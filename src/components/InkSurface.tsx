@@ -39,6 +39,8 @@ interface Props {
   onPlaced?(): void;
   /** 펜으로 톡톡 쳤을 때 */
   onUndo(): void;
+  /** 펜으로 같은 자리를 두 번 톡 치면 되돌리는 기능을 쓰는지 */
+  tapUndo?: boolean;
   /** 손가락으로도 쓰기 */
   finger?: boolean;
   /** 어두운 속지 */
@@ -81,7 +83,7 @@ interface Writing {
   rest: { x: number; y: number; time: number; timer: number };
 }
 
-export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, onPlaced, onTap, mouse = false, night = false, readOnly = false, lassoWith = { text: false, decor: false }, className, style, children }: Props) {
+export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, tapUndo = true, onPlaced, onTap, mouse = false, night = false, readOnly = false, lassoWith = { text: false, decor: false }, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
@@ -495,7 +497,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
       onTap(tx, ty);
       return;
     }
-    if (pen && lifted && !brush.tool.anyPointer && lastTap?.id === id && isDoubleTap(lastTap, stroke)) {
+    if (tapUndo && pen && lifted && !brush.tool.anyPointer && lastTap?.id === id && isDoubleTap(lastTap, stroke)) {
       session.cancel();
       // 첫 번째 톡이 남긴 점은 흔적 없이 없애고, 그 전 작업을 되돌린다.
       if (lastTap.added) store.discard(id, lastTap.added);

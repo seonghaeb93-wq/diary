@@ -64,6 +64,10 @@ export async function open(url, { port = 9400, size = [1280, 800] } = {}) {
     await mouse('mouseReleased', points.at(-1), pointerType);
     await sleep(250);
   }
+  /** 펜으로 빠르게 톡 친다. 이어서 또 치면 '두 번 톡'이 된다 */
+  const tapPen = async (p) => { await mouse('mousePressed', p, 'pen'); await sleep(40); await mouse('mouseReleased', p, 'pen'); };
+  /** 저장된 필기 수 */
+  const saved = (key) => run(`(async () => { await new Promise((r) => setTimeout(r, 500)); const db = await new Promise((r) => { const o = indexedDB.open('diary'); o.onsuccess = () => r(o.result); }); const row = await new Promise((r) => { const g = db.transaction('surfaces').objectStore('surfaces').get(${JSON.stringify(key)}); g.onsuccess = () => r(g.result); }); db.close(); return (row?.items ?? []).length; })()`);
   const click = async (selector) => { await run(`document.querySelector(${JSON.stringify(selector)}).click()`); await sleep(250); };
   /** 새로 시작한 것처럼 저장값을 바꾸고 다시 읽는다 */
   const reset = async (prefs, binder) => {
@@ -72,5 +76,5 @@ export async function open(url, { port = 9400, size = [1280, 800] } = {}) {
     await sleep(2200);
   };
   const close = () => { socket.close(); proc.kill(); };
-  return { send, run, point, drag, click, reset, close, errors };
+  return { send, run, point, drag, tapPen, saved, click, reset, close, errors };
 }

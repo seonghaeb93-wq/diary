@@ -150,6 +150,9 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
           <button className="chip" aria-pressed={prefs.lockOn} onClick={() => onChange({ lockOn: !prefs.lockOn })}>
             페이지 잠금 {prefs.lockOn ? 'on' : 'off'}
           </button>
+          <button className="chip" aria-pressed={prefs.tapUndo} onClick={() => onChange({ tapUndo: !prefs.tapUndo })}>
+            두 번 톡 쳐서 되돌리기 {prefs.tapUndo ? 'on' : 'off'}
+          </button>
           <button className="chip" aria-pressed={prefs.lassoText} onClick={() => onChange({ lassoText: !prefs.lassoText })}>
             올가미로 글도 고르기 {prefs.lassoText ? 'on' : 'off'}
           </button>

@@ -56,6 +56,19 @@ try {
   const leftover = await run(`document.querySelectorAll('.flip-leaf, .flip-half').length`);
   check('다 넘기면 새 장이 보이고 넘기던 장식은 사라진다', after !== before && leftover === 0, `${before} → ${after}, 남은 ${leftover}`);
 
+  // 5) 두 번 톡 쳐서 되돌리기: 켜면 필기가 줄고(되돌림), 끄면 되돌리지 않고 점만 늘어난다
+  for (const on of [true, false]) {
+    await reset({ ...prefs, tapUndo: on }, { view: 'icon', spread: 0 });
+    await drag([await at(300, 700), await at(380, 760), await at(460, 700)], 'pen');
+    const drawn = await page.saved('month:2027-06');
+    const spot = await at(1000, 800);
+    await page.tapPen(spot);
+    await sleep(60);
+    await page.tapPen(spot);
+    const left = await page.saved('month:2027-06');
+    check(on ? '두 번 톡 치면 직전 필기가 되돌려진다(켬)' : '두 번 톡 쳐도 되돌리지 않는다(끔)', drawn >= 1 && (on ? left < drawn : left > drawn), `그린 뒤 ${drawn}개, 톡톡 뒤 ${left}개`);
+  }
+
   check('콘솔에 오류가 없다', errors.length === 0, errors.join(' / '));
 } catch (cause) {
   results.push(false);

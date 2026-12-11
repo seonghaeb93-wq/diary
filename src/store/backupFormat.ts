@@ -51,6 +51,8 @@ export interface Prefs {
   gutter: boolean;
   /** 올가미가 글·스티커도 고르는지 */
   lassoText: boolean;
+  /** 펜으로 같은 자리를 빠르게 두 번 톡 치면 되돌리기 */
+  tapUndo: boolean;
   lassoDecor: boolean;
   /** 달력에 음력 초하루·보름 적기 */
   lunar: boolean;
@@ -167,6 +169,7 @@ export function cleanPrefs(value: unknown): Prefs {
     mouse: p.mouse === true,
     gutter: p.gutter !== false,
     lassoText: p.lassoText !== false,
+    tapUndo: p.tapUndo !== false,
     lassoDecor: p.lassoDecor === true,
     lunar: p.lunar === true,
     cover: isName(p.cover) ? p.cover : 'sky',
