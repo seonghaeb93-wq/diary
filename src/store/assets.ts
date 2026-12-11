@@ -95,6 +95,15 @@ export const assets = {
     return [...new Set(sorted.map((asset) => asset.page!))].filter((page) => shown.has(page));
   },
 
+  /** 내가 만든 장의 이름을 바꾼다. 지운(숨긴) 것까지 함께 옮긴다. */
+  async renamePage(from: string, to: string) {
+    const moved = [...cache.values()].filter((asset) => asset.page === from).map((asset) => ({ ...asset, page: to }));
+    const transaction = (await database).transaction('assets', 'readwrite');
+    await Promise.all([...moved.map((asset) => transaction.store.put(asset)), transaction.done]);
+    moved.forEach((asset) => cache.set(asset.id, asset));
+    emit();
+  },
+
   /** 목록에서만 뺀다. 데이터는 남겨 붙여 둔 곳이 비지 않게 한다. */
   async hide(id: string) {
     const asset = cache.get(id);

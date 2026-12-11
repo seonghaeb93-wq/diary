@@ -1,5 +1,5 @@
 // 8공 스티커 다이어리. 놓인 자리에서 펼쳐지고, 펼친 채로 다이어리에 붙인다.
-import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, Maximize2, Minus, Trash2, X } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, Maximize2, Minus, Pencil, Trash2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { ALL_PAGES, PAGE_NO } from '../decor/catalog';
@@ -37,7 +37,10 @@ const HOLD = 550;
 interface Leaf {
   /** 인덱스를 저장하는 이름표. 장이 늘거나 줄어도 같은 장을 가리킨다. */
   key: string;
+  /** 장 위에 적는 제목. 넘쳐서 이어지는 내 장은 비운다. */
   title: string;
+  /** 번호 없는 장 이름 */
+  name: string;
   kind: 'cover' | 'mine' | 'art' | 'custom';
   /** 이 장에 놓이는 것: 스티커나 표지의 id */
   ids: string[];
@@ -51,7 +54,8 @@ interface Leaf {
 function split(key: string, title: string, kind: Leaf['kind'], ids: string[], per: number): Leaf[] {
   return Array.from({ length: Math.max(1, Math.ceil(ids.length / per)) }, (_, i) => ({
     key: i ? `${key}#${i + 1}` : key,
-    title: i ? `${title} ${i + 1}` : title,
+    title: !i ? title : kind === 'cover' ? `${title} ${i + 1}` : '',
+    name: title,
     kind,
     ids: ids.slice(i * per, (i + 1) * per),
     group: key,
@@ -72,7 +76,7 @@ function leaves(order: Prefs['order']): Leaf[] {
     ...ALL_PAGES.map((page): Leaf => {
       const key = `a:${PAGE_NO[page.title]}`;
       const ids = arranged(page.arts.map((art) => art.id), order[key]);
-      return { key, title: page.title, kind: 'art', ids, group: key, all: ids };
+      return { key, title: page.title, name: page.title, kind: 'art', ids, group: key, all: ids };
     }),
     ...assets.pages().flatMap((name) => split(`c:${name}`, name, 'custom', arranged(own.filter((asset) => asset.page === name).map((asset) => asset.id), order[`c:${name}`]), PER_PAGE)),
   ];
@@ -140,8 +144,8 @@ function Tabs({ book, marks, onMove, onOpen }: { book: Leaf[]; marks: Prefs['boo
       className={`tab ${mark.side}`}
       // 겹칠 만큼 많으면 앞 장 것이 위에 보인다.
       style={{ background: mark.color, zIndex: book.length - index(page), [mark.side === 'right' ? 'top' : 'left']: `${3 + place(page, mark.side) * 82}%` }}
-      title={book[index(page)].title}
-      aria-label={`${book[index(page)].title} 인덱스`}
+      title={book[index(page)].name}
+      aria-label={`${book[index(page)].name} 인덱스`}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { x: event.clientX, y: event.clientY, moved: false };
@@ -226,6 +230,25 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
     lifting.current = null;
     openCover(body.current, face);
   }, [view]);
+
+  /** 이름을 고치는 중인 장의 이름표 */
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const rename = (from: string, typed: string) => {
+    setRenaming(null);
+    const to = typed.trim().slice(0, 20);
+    if (!to || to === from) return;
+    if (assets.pages().includes(to)) return onError(`'${to}' 장이 이미 있어요. 다른 이름을 써 주세요.`);
+    assets.renamePage(from, to).then(
+      () => {
+        // 인덱스와 바꿔 둔 순서도 새 이름을 따라간다.
+        const moved = (key: string) => (key === `c:${from}` || (key.startsWith(`c:${from}#`) && /^\d+$/.test(key.slice(from.length + 3))) ? `c:${to}${key.slice(from.length + 2)}` : key);
+        const rekey = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).map(([key, value]) => [moved(key), value]));
+        onMarks(rekey(marks));
+        onOrder(rekey(order));
+      },
+      (cause: unknown) => onError(`이름을 바꾸지 못했습니다. ${cause}`),
+    );
+  };
 
   const book = leaves(order);
   const spreads = Math.ceil(book.length / 2);
@@ -413,10 +436,33 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
     return (
       <section className="binder-page" key={leaf.key}>
         <header>
-          <h3 title={leaf.title}>{leaf.title}</h3>
+          {renaming === leaf.key ? (
+            <input
+              className="page-name"
+              aria-label="장 이름"
+              defaultValue={leaf.name}
+              maxLength={20}
+              autoFocus
+              onFocus={(event) => event.target.select()}
+              onBlur={(event) => rename(leaf.name, event.target.value)}
+              onKeyDown={(event) => {
+                // Esc가 스티커북까지 닫지 않게 여기서 멈춘다.
+                event.stopPropagation();
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur();
+                if (event.key === 'Escape') setRenaming(null);
+              }}
+            />
+          ) : (
+            <h3 title={leaf.title}>{leaf.title}</h3>
+          )}
           {leaf.kind === 'custom' && (
-            <button className="more" title="이 장에 더 넣기" aria-label="이 장에 더 넣기" onClick={() => setMaking(leaf.title.replace(/ \d+$/, ''))}>
+            <button className="more" title="이 장에 더 넣기" aria-label="이 장에 더 넣기" onClick={() => setMaking(leaf.name)}>
               <ImagePlus size={18} aria-hidden />
+            </button>
+          )}
+          {leaf.kind === 'custom' && (
+            <button className="more" title="장 이름 고치기" aria-label="장 이름 고치기" onClick={() => setRenaming(leaf.key)}>
+              <Pencil size={17} aria-hidden />
             </button>
           )}
           <button
@@ -463,7 +509,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
           // 계획표는 아홉 개가 장을 가득 채운다.
           <div className={leaf.title === '계획' && leaf.kind === 'art' ? 'stickers nine' : 'stickers'}>
             {leaf.ids.map((id) =>
-              leaf.kind === 'art' ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, leaf.kind === 'mine' && framed ? `frame:${id}` : id, leaf.title, id),
+              leaf.kind === 'art' ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, leaf.kind === 'mine' && framed ? `frame:${id}` : id, leaf.name, id),
             )}
           </div>
         )}
@@ -548,7 +594,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
             </button>
             <PageMenu
               value={shown}
-              labels={Array.from({ length: spreads }, (_, i) => book.slice(i * 2, i * 2 + 2).map((leaf) => leaf.title).join(' / '))}
+              labels={Array.from({ length: spreads }, (_, i) => book.slice(i * 2, i * 2 + 2).map((leaf) => leaf.title).filter(Boolean).join(' / ') || '…')}
               onChange={(next) => {
                 setDoomed(null);
                 setSpread(next);
