@@ -4,9 +4,15 @@ import { useRef, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { cutAuto, openPicture, toData } from '../decor/cutImage';
 import { assets } from '../store/assets';
+import { PanelBackground } from './PanelBackground';
 import type { Prefs } from '../store/backupFormat';
 import { THEMES, themeFor } from '../themes';
 import { ColorPicker } from './ColorPicker';
+
+const SKINS: [Prefs['skin'], string][] = [
+  ['basic', '기본'],
+  ['paper', '종이 질감'],
+];
 
 const PAPERS: [Prefs['paper'], string][] = [
   ['lined', '줄'],
@@ -92,29 +98,39 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             kept={{ load: () => prefs.themeColors, save: (themeColors) => onChange({ themeColors }) }}
           />
         </div>
-        <h3>하루 일기 속지</h3>
+        <h3>다이어리</h3>
         <div className="row">
-          {PAPERS.map(([id, name]) => (
-            <button key={id} className="chip" aria-pressed={id === prefs.paper} onClick={() => onChange({ paper: id })}>
+          {SKINS.map(([id, name]) => (
+            <button key={id} className="chip" aria-pressed={id === prefs.skin} onClick={() => onChange({ skin: id })}>
               {name}
             </button>
           ))}
         </div>
-        <h3>책</h3>
         <div className="row">
           <button className="chip" aria-pressed={prefs.lunar} onClick={() => onChange({ lunar: !prefs.lunar })}>
-            음력 {prefs.lunar ? '켜짐' : '꺼짐'}
+            음력 {prefs.lunar ? 'on' : 'off'}
           </button>
           <button className="chip" aria-pressed={prefs.gutter} onClick={() => onChange({ gutter: !prefs.gutter })}>
-            가운데 선 {prefs.gutter ? '켜짐' : '꺼짐'}
+            가운데 선 {prefs.gutter ? 'on' : 'off'}
           </button>
           <button className="chip" aria-pressed={prefs.lockOn} onClick={() => onChange({ lockOn: !prefs.lockOn })}>
-            페이지 잠금 {prefs.lockOn ? '켜짐' : '꺼짐'}
+            페이지 잠금 {prefs.lockOn ? 'on' : 'off'}
           </button>
           <button className="chip" onClick={onSaveImage}>
             <ImageDown size={16} aria-hidden />
             지금 장을 그림으로 저장
           </button>
+        </div>
+        <h3>하루 일기 속지</h3>
+        <div className="row">
+          {PAPERS.map(([id, name]) => (
+            <button key={id} className="swatch" title={name} aria-label={`${name} 속지`} aria-pressed={id === prefs.paper} onClick={() => onChange({ paper: id })}>
+              {/* 하루 일기 장의 왼쪽 위를 그대로 줄여 보여 준다. */}
+              <svg className="paper-sample" viewBox="-12 -8 200 230" aria-hidden>
+                <PanelBackground title="" theme={theme} paper={id} />
+              </svg>
+            </button>
+          ))}
         </div>
         <h3>굵기 손잡이</h3>
         <div className="row">
@@ -127,7 +143,7 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             기본 동그라미
           </button>
         </div>
-        <h3>책 표지</h3>
+        <h3>다이어리 표지</h3>
         <div className="covers">
           {covers.map(({ id, name }) => (
             <button key={id} className="swatch" title={name} aria-label={`${name} 표지`} aria-pressed={id === prefs.cover} onClick={() => onChange({ cover: id })}>

@@ -1,10 +1,11 @@
 import { ImagePlus, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, useMemo } from 'react';
 import { config } from '../diary.config';
 import { LAST_LEAF, leafFromHash, leafHash, leafName, leafOfMonth, monthOf } from './book';
 import { PAGE, PANEL, calendarCells, cellAt, dateKey, miniCells, monthKey } from './calendar/grid';
 import { CoverBackground } from './components/CoverBackground';
 import { saveImage } from './components/exportImage';
+import { paperTile } from './paper';
 import { LockSwitch } from './components/LockSwitch';
 import { clonePage, coverWith, finishFlip, flip } from './components/flip';
 import { InkSurface, type Brush } from './components/InkSurface';
@@ -68,6 +69,8 @@ export function App() {
   const canInstall = useSyncExternalStore(install.subscribe, install.available);
   const look = useSyncExternalStore(prefs.subscribe, prefs.get);
   const theme = themeFor(look.theme);
+  const textured = look.skin === 'paper';
+  const grainImage = useMemo(() => (textured ? `url(${paperTile().toDataURL()})` : 'none'), [textured]);
   useEffect(() => store.loadAll(), []);
 
   const zoom = useZoom({
@@ -168,7 +171,7 @@ export function App() {
 
   const saveCurrent = () => {
     setSettingsOpen(false);
-    saveImage(page.current!, theme.paper, `diary-${config.year}-${leafName(leaf)}`).then(
+    saveImage(page.current!, theme.paper, `diary-${config.year}-${leafName(leaf)}`, textured ? paperTile() : undefined).then(
       () => setNotice('그림 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요.'),
       (cause: unknown) => {
         console.error('그림으로 저장하지 못했습니다.', cause);
@@ -258,7 +261,10 @@ export function App() {
   };
 
   return (
-    <main className={isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : undefined} style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
+    <main
+      className={[isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : '', textured ? 'textured' : ''].join(' ').trim() || undefined}
+      style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent, '--grain': grainImage } as CSSProperties}
+    >
       <header>
         {toolbar}
         <UpdateButton />

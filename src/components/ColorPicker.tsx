@@ -1,4 +1,4 @@
-import { Pipette, Plus } from 'lucide-react';
+import { Palette as PaletteIcon, Pipette, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { hexToHsv, hsvToHex, parseHex, type Hsv } from '../ink/color';
 import { colorAt } from '../ink/eyedropper';
@@ -162,7 +162,7 @@ function Panel({ color, onColor, onPick, kept }: { color: string; onColor(color:
 }
 
 /** 색 목록 맨 오른쪽의 버튼과, 누르면 열리는 색 선택창 */
-export function ColorPicker({ color, custom, onColor, kept = penColors }: { color: string; custom: boolean; onColor(color: string): void; kept?: Slots }) {
+export function ColorPicker({ color, custom, onColor, kept = penColors, palette = false }: { color: string; custom: boolean; onColor(color: string): void; kept?: Slots; palette?: boolean }) {
   const [state, setState] = useState<'closed' | 'open' | 'picking'>('closed');
   const [at, setAt] = useState({ top: 0, left: 0 });
   const trigger = useRef<HTMLButtonElement>(null);
@@ -176,7 +176,12 @@ export function ColorPicker({ color, custom, onColor, kept = penColors }: { colo
   return (
     <>
       <button ref={trigger} title="색 고르기" aria-label="색 고르기" aria-pressed={custom} onClick={open}>
-        <span className="rainbow">{custom && <span style={{ background: color }} />}</span>
+        {palette ? (
+          // 휠에서 고른 색을 쓰는 중이면 아이콘이 그 색이 된다.
+          <PaletteIcon size={20} color={custom ? color : undefined} aria-hidden />
+        ) : (
+          <span className="rainbow">{custom && <span style={{ background: color }} />}</span>
+        )}
       </button>
 
       {state === 'open' && (

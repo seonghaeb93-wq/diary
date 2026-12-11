@@ -4,9 +4,13 @@ import { nibPoints } from './fountain';
 import { TEXTURES, fineness, grainFill, noise } from './grain';
 
 const paths = new WeakMap<StrokeItem, Path2D>();
+/** 수채화 가장자리의 번진 물 */
+const halos = new WeakMap<StrokeItem, Path2D>();
 
-function pathFor(item: StrokeItem): Path2D {
-  const cached = paths.get(item);
+/** spread는 번진 테두리처럼 더 넓게 그릴 때의 배율 */
+function pathFor(item: StrokeItem, spread = 1): Path2D {
+  const cache = spread === 1 ? paths : halos;
+  const cached = cache.get(item);
   if (cached) return cached;
 
   const marker = item.tool === 'highlighter';
@@ -21,7 +25,7 @@ function pathFor(item: StrokeItem): Path2D {
   // 짧은 획은 끝이 가늘어지는 길이도 줄인다.
   const tail = Math.min(item.size * 3, length * 0.35);
   const outline = getStroke(nib ? nibPoints(item.points, level) : item.points, {
-    size: item.size * (texture?.width ?? 1),
+    size: item.size * (texture?.width ?? 1) * spread,
     thinning: marker ? 0 : texture ? 0.4 : 1,
     // 만년필은 nibPoints가 정한 굵기를 그대로 쓴다.
     ...(nib && { easing: (width: number) => width }),
@@ -33,7 +37,7 @@ function pathFor(item: StrokeItem): Path2D {
   });
 
   // 연필은 가장자리를 조금씩 흔들어 거칠게 만든다.
-  const rough = (texture?.rough ?? 0) * fineness(item.size);
+  const rough = (texture?.rough ?? 0) * fineness(item.size) * (spread === 1 ? 1 : 2.5);
   const path = new Path2D();
   outline.forEach(([x, y], i) => {
     // 만년필은 굵은 획의 테두리가 각지지 않게 곡선으로 잇는다.
@@ -48,7 +52,7 @@ function pathFor(item: StrokeItem): Path2D {
     else path.moveTo(px, py);
   });
   path.closePath();
-  paths.set(item, path);
+  cache.set(item, path);
   return path;
 }
 
@@ -79,6 +83,9 @@ function roughen(points: Point[], rough: number): Point[] {
   });
 }
 
+/** 수채화 물감의 진하기 */
+const WASH = 0.34;
+
 /** pad는 왼쪽·오른쪽에 더 있는 여백. 좌표 0은 그만큼 안쪽이다. */
 export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: number, pad = 0) {
   const context = canvas.getContext('2d');
@@ -93,11 +100,19 @@ export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: n
     context.globalAlpha = highlight ? 0.4 : 1;
     for (const item of items) {
       if (item.type !== 'stroke' || (item.tool === 'highlighter') !== highlight) continue;
+      const water = item.tool === 'pencil' && item.grain === 'water';
+      context.globalAlpha = water ? WASH : highlight ? 0.4 : 1;
       if (item.shape) {
         strokeShape(context, item);
         continue;
       }
       context.fillStyle = item.tool === 'pencil' ? grainFill(context, item.grain ?? 'hb', item.color, item.size) : item.color;
+      if (water) {
+        // 먼저 옅게 번진 가장자리를 깔고 그 위에 붓 자국을 올린다.
+        context.globalAlpha = WASH * 0.45;
+        context.fill(pathFor(item, 1.3));
+        context.globalAlpha = WASH;
+      }
       context.fill(pathFor(item));
     }
   }

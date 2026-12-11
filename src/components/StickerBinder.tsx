@@ -37,10 +37,12 @@ const HOLD = 550;
 interface Leaf {
   /** 인덱스를 저장하는 이름표. 장이 늘거나 줄어도 같은 장을 가리킨다. */
   key: string;
-  /** 장 위에 적는 제목. 넘쳐서 이어지는 내 장은 비운다. */
+  /** 장 위에 적는 제목. 넘쳐서 이어지는 장은 비운다. */
   title: string;
   /** 번호 없는 장 이름 */
   name: string;
+  /** 장 고르는 목록에 적는 이름. 이어지는 장은 번호가 붙는다. */
+  label: string;
   kind: 'cover' | 'mine' | 'art' | 'custom';
   /** 이 장에 놓이는 것: 스티커나 표지의 id */
   ids: string[];
@@ -54,8 +56,9 @@ interface Leaf {
 function split(key: string, title: string, kind: Leaf['kind'], ids: string[], per: number): Leaf[] {
   return Array.from({ length: Math.max(1, Math.ceil(ids.length / per)) }, (_, i) => ({
     key: i ? `${key}#${i + 1}` : key,
-    title: !i ? title : kind === 'cover' ? `${title} ${i + 1}` : '',
+    title: i ? '' : title,
     name: title,
+    label: i ? `${title} ${i + 1}` : title,
     kind,
     ids: ids.slice(i * per, (i + 1) * per),
     group: key,
@@ -76,7 +79,7 @@ function leaves(order: Prefs['order']): Leaf[] {
     ...ALL_PAGES.map((page): Leaf => {
       const key = `a:${PAGE_NO[page.title]}`;
       const ids = arranged(page.arts.map((art) => art.id), order[key]);
-      return { key, title: page.title, name: page.title, kind: 'art', ids, group: key, all: ids };
+      return { key, title: page.title, name: page.title, label: page.title, kind: 'art', ids, group: key, all: ids };
     }),
     ...assets.pages().flatMap((name) => split(`c:${name}`, name, 'custom', arranged(own.filter((asset) => asset.page === name).map((asset) => asset.id), order[`c:${name}`]), PER_PAGE)),
   ];
@@ -594,7 +597,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
             </button>
             <PageMenu
               value={shown}
-              labels={Array.from({ length: spreads }, (_, i) => book.slice(i * 2, i * 2 + 2).map((leaf) => leaf.title).filter(Boolean).join(' / ') || '…')}
+              labels={Array.from({ length: spreads }, (_, i) => book.slice(i * 2, i * 2 + 2).map((leaf) => leaf.label).join(' / '))}
               onChange={(next) => {
                 setDoomed(null);
                 setSpread(next);

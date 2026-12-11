@@ -32,7 +32,7 @@ async function loadSvg(svg: SVGSVGElement, width: number, height: number): Promi
   });
 }
 
-export async function saveImage(page: HTMLElement, paper: string, name: string) {
+export async function saveImage(page: HTMLElement, paper: string, name: string, texture?: HTMLCanvasElement) {
   const [width, height] = [page.offsetWidth, page.offsetHeight];
   const canvas = document.createElement('canvas');
   canvas.width = width * SCALE;
@@ -45,6 +45,10 @@ export async function saveImage(page: HTMLElement, paper: string, name: string) 
   if (!page.classList.contains('closed')) {
     context.fillStyle = paper;
     context.fillRect(0, 0, width, height);
+    if (texture) {
+      context.fillStyle = context.createPattern(texture, 'repeat')!;
+      context.fillRect(0, 0, width, height);
+    }
   }
 
   for (const surface of page.querySelectorAll<HTMLElement>('.surface')) {
