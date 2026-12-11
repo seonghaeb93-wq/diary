@@ -98,7 +98,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     press.current = null;
   };
   /** 꾸미기를 옮기거나 키우는 중 */
-  const editing = useRef<{ pointerId: number; mode: 'move' | 'resize' | 'remove' | 'edit'; item: DecorItem; x: number; y: number; next: DecorItem | null } | null>(null);
+  const editing = useRef<{ pointerId: number; mode: 'move' | 'resize' | 'remove' | 'edit' | 'flip'; item: DecorItem; x: number; y: number; next: DecorItem | null } | null>(null);
 
   useSyncExternalStore(store.subscribe, store.version);
   useSyncExternalStore(assets.subscribe, assets.version);
@@ -269,7 +269,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     const [x, y] = point;
     const pen = event.pointerType === 'pen';
     const selected = current.filter(isDecor).find((item) => item.id === chosen);
-    let mode: 'move' | 'resize' | 'remove' | 'edit' = 'move';
+    let mode: 'move' | 'resize' | 'remove' | 'edit' | 'flip' = 'move';
     let item: DecorItem | undefined;
     if (selected) {
       const knobs = handles(selected, unit);
@@ -277,6 +277,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
       if (near(knobs.remove)) [mode, item] = ['remove', selected];
       else if (near(knobs.edit)) [mode, item] = ['edit', selected];
       else if (near(knobs.resize)) [mode, item] = ['resize', selected];
+      else if (knobs.flip && near(knobs.flip)) [mode, item] = ['flip', selected];
       // 길게 눌러 고른 것은 펜으로도 끌어 옮긴다.
       else if (pen && armed.current && decorAt([selected], x, y)) item = selected;
     }
@@ -323,7 +324,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     const edit = editing.current!;
     const [x, y] = point;
     // 손이 조금 떨린 것은 옮긴 것으로 치지 않는다.
-    if (edit.mode === 'remove' || edit.mode === 'edit' || (!edit.next && Math.hypot(x - edit.x, y - edit.y) < 5 * unit)) return;
+    if (edit.mode === 'remove' || edit.mode === 'edit' || edit.mode === 'flip' || (!edit.next && Math.hypot(x - edit.x, y - edit.y) < 5 * unit)) return;
     edit.next = inside(edit.mode === 'move' ? moved(edit.item, x - edit.x, y - edit.y) : resized(edit.item, x, y, width), width, height, pad);
     setDraft((store.items(id) ?? []).map((item) => (item.id === edit.item.id ? edit.next! : item)));
   }
@@ -348,6 +349,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
     if (!done) return;
     if (edit.mode === 'remove') remove(edit.item.id);
     else if (edit.mode === 'edit') setMenu((open) => !open);
+    else if (edit.mode === 'flip' && edit.item.type === 'sticker') change({ ...edit.item, flip: !edit.item.flip });
     else if (edit.next) change(edit.next);
   }
 

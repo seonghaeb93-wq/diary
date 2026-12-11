@@ -21,6 +21,9 @@ export const TEXTURES: Record<Grain, Texture> = {
   color: { holes: 0.3, alpha: [0.45, 0.9], dot: 1.6, rough: 1.2, width: 1.9 },
 };
 
+/** 자글거림의 크기. 가는 연필일수록 결과 흔들림도 잘다. */
+export const fineness = (size: number) => Math.max(0.3, Math.min(0.8, size / 10));
+
 /** 같은 입력이면 항상 같은 0~1 값. 다시 그려도 질감이 흔들리지 않는다. */
 export function noise(x: number, y: number): number {
   let h = (Math.imul(Math.round(x * 4), 374761393) + Math.imul(Math.round(y * 4), 668265263)) | 0;
@@ -51,10 +54,10 @@ function tile(grain: Grain, color: string): HTMLCanvasElement {
   return canvas;
 }
 
-export function grainFill(context: CanvasRenderingContext2D, grain: Grain, color: string): CanvasPattern | string {
+export function grainFill(context: CanvasRenderingContext2D, grain: Grain, color: string, size: number): CanvasPattern | string {
   const pattern = context.createPattern(tile(grain, color), 'repeat');
   if (!pattern) return color;
-  const { dot } = TEXTURES[grain];
+  const dot = TEXTURES[grain].dot * Math.max(0.5, fineness(size));
   pattern.setTransform(new DOMMatrix([dot, 0, 0, dot, 0, 0]));
   return pattern;
 }

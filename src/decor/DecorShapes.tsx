@@ -72,7 +72,7 @@ export function StickerArt({ art }: { art: string }) {
 
 function StickerView({ item }: { item: StickerItem }) {
   return (
-    <g transform={`translate(${item.x} ${item.y}) rotate(${item.rotation}) scale(${item.size / 100}) translate(-50 -50)`}>
+    <g transform={`translate(${item.x} ${item.y}) rotate(${item.rotation}) scale(${item.size / 100}) ${item.flip ? 'scale(-1 1) ' : ''}translate(-50 -50)`}>
       <StickerArt art={item.art} />
     </g>
   );
@@ -96,9 +96,11 @@ function TapeView({ item, fill }: { item: TapeItem; fill: string }) {
 
 const TRASH = 'M-6 -4h12M-2 -4v-2h4v2M-4.5 -4l1 10h7l1-10';
 const PENCIL = 'M-5 5l1-4l7-7l3 3l-7 7ZM1 -4l3 3';
+/** 가운데 선을 두고 마주 보는 두 세모 */
+const MIRROR = 'M0 -7v14M-3 -4l-4 4l4 4ZM3 -4l4 4l-4 4Z';
 
 function Selection({ item, unit }: { item: DecorItem; unit: number }) {
-  const { remove, resize, edit } = handles(item, unit);
+  const { remove, resize, edit, flip } = handles(item, unit);
   const knob = (at: { x: number; y: number }, color: string, mark: string) => (
     <g transform={`translate(${at.x} ${at.y}) scale(${unit})`}>
       <circle r={13} fill="#fff" stroke={color} strokeWidth={2.5} />
@@ -125,6 +127,7 @@ function Selection({ item, unit }: { item: DecorItem; unit: number }) {
       {knob(remove, '#e05260', TRASH)}
       {knob(edit, '#3f9d6b', PENCIL)}
       {knob(resize, '#3b8fd4', 'M-4 4L4 -4M0 -4h4v4M0 4h-4v-4')}
+      {flip && knob(flip, '#8a6fc4', MIRROR)}
     </g>
   );
 }

@@ -1,7 +1,7 @@
 import { getStroke } from 'perfect-freehand';
 import type { Item, Point, StrokeItem } from '../tools/types';
 import { nibPoints } from './fountain';
-import { TEXTURES, grainFill, noise } from './grain';
+import { TEXTURES, fineness, grainFill, noise } from './grain';
 
 const paths = new WeakMap<StrokeItem, Path2D>();
 
@@ -33,7 +33,7 @@ function pathFor(item: StrokeItem): Path2D {
   });
 
   // 연필은 가장자리를 조금씩 흔들어 거칠게 만든다.
-  const rough = texture?.rough ?? 0;
+  const rough = (texture?.rough ?? 0) * fineness(item.size);
   const path = new Path2D();
   outline.forEach(([x, y], i) => {
     // 만년필은 굵은 획의 테두리가 각지지 않게 곡선으로 잇는다.
@@ -55,12 +55,12 @@ function pathFor(item: StrokeItem): Path2D {
 /** 보정한 도형은 모서리가 뭉개지지 않게 곧은 선으로 긋는다 */
 function strokeShape(context: CanvasRenderingContext2D, item: StrokeItem) {
   const grain = item.tool === 'pencil' ? (item.grain ?? 'hb') : null;
-  context.strokeStyle = grain ? grainFill(context, grain, item.color) : item.color;
+  context.strokeStyle = grain ? grainFill(context, grain, item.color, item.size) : item.color;
   context.lineWidth = item.size * (grain ? TEXTURES[grain].width : 1);
   context.lineCap = 'round';
   context.lineJoin = 'round';
   context.beginPath();
-  const points = grain ? roughen(item.points, TEXTURES[grain].rough) : item.points;
+  const points = grain ? roughen(item.points, TEXTURES[grain].rough * fineness(item.size)) : item.points;
   points.forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y)));
   context.stroke();
 }
@@ -97,7 +97,7 @@ export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: n
         strokeShape(context, item);
         continue;
       }
-      context.fillStyle = item.tool === 'pencil' ? grainFill(context, item.grain ?? 'hb', item.color) : item.color;
+      context.fillStyle = item.tool === 'pencil' ? grainFill(context, item.grain ?? 'hb', item.color, item.size) : item.color;
       context.fill(pathFor(item));
     }
   }

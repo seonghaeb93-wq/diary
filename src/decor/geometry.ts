@@ -113,8 +113,8 @@ export function decorAt(items: Item[], x: number, y: number): DecorItem | undefi
   return undefined;
 }
 
-/** 고른 것에 붙는 단추 자리: 지우기, 크기·회전, 수정. unit은 화면 1px이 페이지 좌표로 얼마인지 */
-export function handles(item: DecorItem, unit = 1): { remove: XY; resize: XY; edit: XY } {
+/** 고른 것에 붙는 단추 자리: 지우기, 크기·회전, 수정, 스티커는 좌우 뒤집기까지. unit은 화면 1px이 페이지 좌표로 얼마인지 */
+export function handles(item: DecorItem, unit = 1): { remove: XY; resize: XY; edit: XY; flip?: XY } {
   if (item.type === 'tape') {
     // 가운데에서 폭 방향 위쪽. 위가 좁으면 아래쪽
     const length = Math.hypot(item.x2 - item.x1, item.y2 - item.y1) || 1;
@@ -133,7 +133,7 @@ export function handles(item: DecorItem, unit = 1): { remove: XY; resize: XY; ed
     const p = rotate((x * item.size) / 2, (y * item.size) / 2, item.rotation);
     return { x: item.x + p.x, y: item.y + p.y };
   };
-  return { remove: at(-1, -1), resize: at(1, 1), edit: at(1, -1) };
+  return { remove: at(-1, -1), resize: at(1, 1), edit: at(1, -1), flip: at(-1, 1) };
 }
 
 export function moved(item: DecorItem, dx: number, dy: number): DecorItem {

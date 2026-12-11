@@ -47,6 +47,8 @@ export interface StickerItem {
   size: number;
   /** 도(deg) */
   rotation: number;
+  /** 좌우를 뒤집었는지 */
+  flip?: boolean;
 }
 
 export type DecorItem = TapeItem | StickerItem;
