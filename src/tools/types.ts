@@ -14,6 +14,8 @@ export interface StrokeItem {
   /** 마우스처럼 필압이 없는 입력 */
   simulatePressure: boolean;
   points: Point[];
+  /** 도형으로 보정한 획. 점이 꼭짓점이며 곧은 선으로 그린다. */
+  shape?: boolean;
 }
 
 /** 저장되는 모든 항목. 새 종류(스티커 등)는 type 값을 달리해 여기에 더한다. */
@@ -38,6 +40,8 @@ export interface ToolContext {
 export interface ToolSession {
   move(points: Point[]): void;
   end(): void;
+  /** 그리다 멈추면 도형으로 보정 */
+  snap?(): void;
   /** 저장하지 않고 버린다 */
   cancel(): void;
 }
@@ -58,6 +62,8 @@ export interface PointerTool extends ToolBase {
   defaultSize: number;
   /** 같은 도구 안에서 고르는 종류. 첫 번째가 기본값 */
   variants?: { id: string; label: string }[];
+  /** 종류와 굵기를 도구 아래 작은 창에서 고른다 */
+  popover?: boolean;
   start(context: ToolContext, point: Point): ToolSession;
 }
 

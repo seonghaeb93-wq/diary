@@ -1,4 +1,5 @@
 import type { Grain } from '../ink/grain';
+import { recognizeShape } from '../ink/shapes';
 import type { Point, StrokeItem, ToolContext, ToolSession } from './types';
 
 export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, start: Point): ToolSession {
@@ -16,7 +17,19 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
   context.preview({ ...stroke, points: [...stroke.points] });
 
   return {
+    // 연필을 뺀 펜과 형광펜만 도형 보정을 한다.
+    snap:
+      tool === 'pencil'
+        ? undefined
+        : () => {
+            const shape = !stroke.shape && recognizeShape(stroke.points);
+            if (!shape) return;
+            stroke.points = shape;
+            stroke.shape = true;
+            context.preview({ ...stroke });
+          },
     move(points) {
+      if (stroke.shape) return;
       stroke.points.push(...points);
       context.preview({ ...stroke, points: [...stroke.points] });
     },

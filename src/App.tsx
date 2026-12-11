@@ -1,5 +1,5 @@
 import { Maximize2, RotateCcw, X } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { config } from '../diary.config';
 import { PAGE, PANEL, calendarCells, cellAt, miniCells, monthKey } from './calendar/grid';
 import { InkSurface, type Brush } from './components/InkSurface';
@@ -7,6 +7,7 @@ import { MonthBackground } from './components/MonthBackground';
 import { MonthPicker } from './components/MonthPicker';
 import { PanelBackground } from './components/PanelBackground';
 import { PenDebug } from './components/PenDebug';
+import { slide, snapshot } from './components/slide';
 import { Toolbar } from './components/Toolbar';
 import { useZoom } from './components/useZoom';
 import { holidaysFor } from './holidays';
@@ -51,15 +52,30 @@ export function App() {
   const { reset } = zoom;
   useEffect(() => reset(), [month, reset]);
 
+  /** 넘기는 효과에 쓸 지난 페이지의 복사본 */
+  const leaving = useRef<{ copy: HTMLElement; direction: number } | null>(null);
+  const shownMonth = useRef(month);
+  const { page } = zoom;
+
   useEffect(() => {
     const onHashChange = () => {
-      setMonth(monthFromHash());
+      const next = monthFromHash();
+      if (next === shownMonth.current) return;
+      leaving.current = { copy: snapshot(page.current!), direction: Math.sign(next - shownMonth.current) };
+      shownMonth.current = next;
+      setMonth(next);
       setSelected(null);
       setExpanded(false);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [page]);
+
+  useLayoutEffect(() => {
+    if (!leaving.current) return;
+    slide(leaving.current.copy, page.current!, leaving.current.direction);
+    leaving.current = null;
+  }, [month, page]);
 
   const key = monthKey(config.year, month);
   const monthId = `month:${key}`;

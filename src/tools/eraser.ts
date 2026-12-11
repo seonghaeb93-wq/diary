@@ -69,6 +69,7 @@ export const eraser: PointerTool = {
   group: 'write',
   sizes: [8, 18, 36],
   defaultSize: 18,
+  popover: true,
   variants: [
     { id: 'stroke', label: '획' },
     { id: 'partial', label: '부분' },

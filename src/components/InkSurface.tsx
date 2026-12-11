@@ -5,6 +5,7 @@ import { render } from '../ink/render';
 import { store } from '../store/surfaces';
 import { eraser } from '../tools';
 import type { Item, Point, PointerTool, ToolSession } from '../tools/types';
+import { GRID_TEXT, selectionPoints } from './barrel';
 
 export interface Brush {
   tool: PointerTool;
@@ -40,17 +41,35 @@ let barrelHeld = false;
 /** 캔버스 하나의 최대 픽셀 수. 태블릿 메모리를 넘기지 않는다. */
 const MAX_PIXELS = 9_000_000;
 
+/** 선을 긋고 이만큼(ms) 멈춰 있으면 도형으로 보정한다 */
+const HOLD = 550;
+
 /** 직전의 펜 톡. added는 그 톡이 남긴 저장 상태(점)이다. */
 let lastTap: (Stroke & { id: string; added: Item[] | null }) | null = null;
 
+interface Writing {
+  pointerId: number;
+  session: ToolSession;
+  stroke: Stroke;
+  pen: boolean;
+  before: Item[];
+  /** 멈춤을 재는 기준 위치 */
+  rest: { x: number; y: number; timer: number };
+}
+
 export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, isTapZone, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
   const liveCanvas = useRef<HTMLCanvasElement>(null);
   const [pixels, setPixels] = useState({ width: 0, height: 0 });
   const [draft, setDraft] = useState<Item[] | null>(null);
-  const writing = useRef<{ pointerId: number; session: ToolSession; stroke: Stroke; pen: boolean; before: Item[] } | null>(null);
+  /** S펜 버튼용 글자판을 깔았는가 */
+  const [armed, setArmed] = useState(false);
+  const writing = useRef<Writing | null>(null);
   const tap = useRef<{ pointerId: number; x: number; y: number; time: number } | null>(null);
+  /** 글자 선택으로 지우는 중인 작업 */
+  const selecting = useRef<{ session: ToolSession; timer: number } | null>(null);
 
   useSyncExternalStore(store.subscribe, store.version);
   const items = store.items(id);
@@ -60,6 +79,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
   // 쓰는 도중에 영역이 바뀌거나 닫혀도 획을 잃지 않는다.
   useEffect(
     () => () => {
+      clearTimeout(writing.current?.rest.timer);
       writing.current?.session.end();
       writing.current = null;
     },
@@ -84,15 +104,69 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
     render(inkCanvas.current!, draft ?? items ?? [], width);
   }, [draft, items, pixels, width]);
 
-  function toPoint(event: { clientX: number; clientY: number; pressure: number }): Point {
+  function toPoint(event: { clientX: number; clientY: number; pressure?: number }): Point {
     const bounds = box.current!.getBoundingClientRect();
     const round = (n: number) => Math.round(n * 10) / 10;
     return [
       round(((event.clientX - bounds.left) / bounds.width) * width),
       round(((event.clientY - bounds.top) / bounds.height) * height),
-      Math.round(event.pressure * 1000) / 1000,
+      Math.round((event.pressure ?? 0.5) * 1000) / 1000,
     ];
   }
+
+  function startSession(tool: PointerTool, point: Point, simulatePressure: boolean, current: Item[]): ToolSession {
+    return tool.start(
+      {
+        items: current,
+        color: brush.color,
+        size: tool === eraser ? brush.eraserSize : brush.size,
+        variant: tool === eraser ? brush.eraserVariant : brush.variant,
+        simulatePressure,
+        preview: (item) => render(liveCanvas.current!, item ? [item] : [], width),
+        draft: setDraft,
+        commit: (next) => store.commit(id, next),
+      },
+      point,
+    );
+  }
+
+  // 아래의 선택 처리는 화면이 다시 그려져도 이어져야 하므로 최신 함수를 ref로 읽는다.
+  const latest = useRef({ startSession, toPoint });
+  latest.current = { startSession, toPoint };
+
+  function finishSelecting() {
+    const active = selecting.current;
+    if (!active) return;
+    selecting.current = null;
+    clearTimeout(active.timer);
+    active.session.end();
+    // 선택을 풀어야 안드로이드의 복사 메뉴와 손잡이가 사라진다.
+    getSelection()?.removeAllRanges();
+  }
+
+  useEffect(() => {
+    if (!armed) return;
+    const onSelection = () => {
+      const found = grid.current && selectionPoints(grid.current);
+      if (!found) return;
+      markPen();
+      if (!selecting.current) {
+        const current = store.items(id);
+        if (!current) return;
+        const { startSession, toPoint } = latest.current;
+        selecting.current = { session: startSession(eraser, toPoint(found.anchor), false, current), timer: 0 };
+      }
+      selecting.current.session.move([latest.current.toPoint(found.focus)]);
+      // 펜을 멀리 떼어 아무 신호가 없을 때를 위한 마무리
+      clearTimeout(selecting.current.timer);
+      selecting.current.timer = window.setTimeout(finishSelecting, 700);
+    };
+    document.addEventListener('selectionchange', onSelection);
+    return () => {
+      document.removeEventListener('selectionchange', onSelection);
+      finishSelecting();
+    };
+  }, [armed, id]);
 
   function onPointerDown(event: React.PointerEvent) {
     const point = toPoint(event);
@@ -115,26 +189,14 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
 
     // S펜 버튼(또는 지우개 끝)을 누른 채 쓰면 지우개
     const penButton = hasBarrel(event) || (pointerType === 'pen' && barrelHeld);
-    const tool = penButton ? eraser : brush.tool;
-    const session = tool.start(
-      {
-        items,
-        color: brush.color,
-        size: tool === eraser ? brush.eraserSize : brush.size,
-        variant: tool === eraser ? brush.eraserVariant : brush.variant,
-        simulatePressure: pointerType !== 'pen',
-        preview: (item) => render(liveCanvas.current!, item ? [item] : [], width),
-        draft: setDraft,
-        commit: (next) => store.commit(id, next),
-      },
-      point,
-    );
+    const session = startSession(penButton ? eraser : brush.tool, point, pointerType !== 'pen', items);
     writing.current = {
       pointerId: event.pointerId,
       session,
       pen: pointerType === 'pen',
       before: items,
       stroke: { x: event.clientX, y: event.clientY, time: performance.now(), duration: 0, travel: 0 },
+      rest: { x: event.clientX, y: event.clientY, timer: 0 },
     };
   }
 
@@ -143,21 +205,33 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
       markPen();
       if (!writing.current) {
         barrelHeld = hoverBarrel(event);
+        // 화면에서 떨어진 신호가 오면 선택으로 지우던 것은 끝난 것이다.
+        if (event.pressure === 0) {
+          finishSelecting();
+          setArmed(barrelHeld);
+        }
         // 버튼을 누른 채 대면 pointerdown 없이 움직임만 오는 기기가 있다.
         if (event.pressure > 0 && hasBarrel(event)) onPointerDown(event);
       }
     }
-    if (writing.current?.pointerId !== event.pointerId) return;
-    const { stroke } = writing.current;
+    const active = writing.current;
+    if (active?.pointerId !== event.pointerId) return;
+    const { stroke, rest, session } = active;
     stroke.travel = Math.max(stroke.travel, Math.hypot(event.clientX - stroke.x, event.clientY - stroke.y));
     const native = event.nativeEvent;
     const coalesced = native.getCoalescedEvents?.() ?? [];
-    writing.current.session.move((coalesced.length ? coalesced : [native]).map(toPoint));
+    session.move((coalesced.length ? coalesced : [native]).map(toPoint));
+
+    if (session.snap && Math.hypot(event.clientX - rest.x, event.clientY - rest.y) > 6) {
+      clearTimeout(rest.timer);
+      active.rest = { x: event.clientX, y: event.clientY, timer: window.setTimeout(() => session.snap?.(), HOLD) };
+    }
   }
 
   function finishStroke(lifted: boolean) {
-    const { session, stroke, pen, before } = writing.current!;
+    const { session, stroke, pen, before, rest } = writing.current!;
     writing.current = null;
+    clearTimeout(rest.timer);
     stroke.duration = performance.now() - stroke.time;
 
     if (pen && lifted && lastTap?.id === id && isDoubleTap(lastTap, stroke)) {
@@ -205,6 +279,11 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
       <svg viewBox={`0 0 ${width} ${height}`}>{children}</svg>
       <canvas ref={inkCanvas} width={pixels.width} height={pixels.height} />
       <canvas ref={liveCanvas} width={pixels.width} height={pixels.height} />
+      {armed && (
+        <div ref={grid} className="barrel-grid" aria-hidden>
+          {GRID_TEXT}
+        </div>
+      )}
     </div>
   );
 }

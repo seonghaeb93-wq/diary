@@ -7,6 +7,8 @@ import { calendarCells, miniCells, CALENDAR } from './calendar/grid';
 import holidays from './holidays/KR/2027.json';
 import { takeExact, takeLast } from './store/history';
 import { erase, erasePartial } from './tools/eraser';
+import { recognizeShape } from './ink/shapes';
+import type { Point } from './tools/types';
 import { isDoubleTap } from './ink/doubletap';
 import type { Item } from './tools/types';
 
@@ -168,5 +170,53 @@ describe('부분 지우개와 펜 톡톡', () => {
     expect(takeExact(stack, 'a', [line])).toBeUndefined();
     expect(takeExact(stack, 'a', after)).toBeDefined();
     expect(stack).toHaveLength(0);
+  });
+});
+describe('도형 보정', () => {
+  /** 꼭짓점을 잇는 선을 손으로 그린 것처럼 조금 흔들어 만든다 */
+  const draw = (corners: [number, number][], wobble = 3): Point[] =>
+    corners.slice(1).flatMap(([x, y], i) => {
+      const [px, py] = corners[i];
+      return Array.from({ length: 20 }, (_, k): Point => {
+        const t = k / 20;
+        return [px + (x - px) * t + Math.sin(k * 2.1 + i) * wobble, py + (y - py) * t + Math.cos(k * 1.7 + i) * wobble, 0.5];
+      });
+    }).concat([[...corners.at(-1)!, 0.5]]);
+  const ring = (n: number, radius: (i: number) => number, step = 1): [number, number][] =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const a = -Math.PI / 2 + ((i % n) * step * 2 * Math.PI) / n;
+      return [300 + radius(i % n) * Math.cos(a), 300 + radius(i % n) * Math.sin(a)];
+    });
+
+  it('직선: 거의 수평이면 수평으로', () => {
+    const line = recognizeShape(draw([[100, 100], [400, 108]]))!;
+    expect(line).toHaveLength(2);
+    expect(line[0][1]).toBe(line[1][1]);
+  });
+
+  it('삼각형과 사각형', () => {
+    expect(recognizeShape(draw([[200, 100], [320, 300], [80, 300], [200, 100]]))).toHaveLength(4);
+    const box = recognizeShape(draw([[200, 100], [400, 104], [397, 250], [200, 248], [201, 102]]))!;
+    expect(box).toHaveLength(5);
+    expect(box[0][1]).toBe(box[1][1]);
+    expect(box[1][0]).toBe(box[2][0]);
+  });
+
+  it('변 중간에서 시작한 사각형', () => {
+    expect(recognizeShape(draw([[300, 100], [400, 100], [400, 300], [100, 300], [100, 100], [300, 100]]))).toHaveLength(5);
+  });
+
+  it('원', () => {
+    expect(recognizeShape(draw(ring(36, () => 120), 1))).toHaveLength(73);
+  });
+
+  it('테두리 별과 겹쳐 그린 별', () => {
+    expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toHaveLength(11);
+    expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toHaveLength(6);
+  });
+
+  it('작은 획과 구불구불한 선은 그대로 둔다', () => {
+    expect(recognizeShape(draw([[10, 10], [25, 12]]))).toBeNull();
+    expect(recognizeShape(draw([[100, 100], [150, 200], [200, 100], [250, 200], [300, 100]]))).toBeNull();
   });
 });

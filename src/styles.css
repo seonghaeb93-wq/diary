@@ -401,3 +401,37 @@ button.chip {
   user-select: text;
   -webkit-user-select: text;
 }
+
+.tool-popover {
+  position: fixed;
+  z-index: 11;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--paper);
+  border-radius: 16px;
+  box-shadow: 0 6px 28px #0004;
+}
+
+.tool-popover > div {
+  display: flex;
+  gap: 2px;
+}
+
+/* S펜 버튼을 누른 동안에만 깔리는 보이지 않는 글자판 */
+.barrel-grid {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: pre;
+  font: 10px/9px ui-monospace, monospace;
+  color: transparent;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.barrel-grid::selection {
+  background: transparent;
+  color: transparent;
+}

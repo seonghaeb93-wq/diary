@@ -33,6 +33,17 @@ function pathFor(item: Item): Path2D {
   return path;
 }
 
+/** 보정한 도형은 모서리가 뭉개지지 않게 곧은 선으로 긋는다 */
+function strokeShape(context: CanvasRenderingContext2D, item: Item) {
+  context.strokeStyle = item.color;
+  context.lineWidth = item.size;
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.beginPath();
+  item.points.forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y)));
+  context.stroke();
+}
+
 export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: number) {
   const context = canvas.getContext('2d');
   if (!context) return;
@@ -46,6 +57,10 @@ export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: n
     context.globalAlpha = highlight ? 0.4 : 1;
     for (const item of items) {
       if ((item.tool === 'highlighter') !== highlight) continue;
+      if (item.shape) {
+        strokeShape(context, item);
+        continue;
+      }
       context.fillStyle = item.tool === 'pencil' ? grainFill(context, item.grain ?? 'hb', item.color) : item.color;
       context.fill(pathFor(item));
     }
