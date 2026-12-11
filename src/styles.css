@@ -318,7 +318,7 @@ nav a[aria-current='page'] {
 .page {
   position: relative;
   /* 옆의 책장 두께와 월 인덱스 자리를 남긴다 */
-  width: min(100cqw - 90px, 160cqh - 12px);
+  width: min(100cqw - 110px, 160cqh - 48px);
   aspect-ratio: 16 / 10;
   background: var(--paper);
   border-radius: 12px;
@@ -681,33 +681,83 @@ button.chip {
   width: 50%;
   overflow: hidden;
   border-radius: 4px 14px 14px 4px;
-  box-shadow: 4px 6px 18px #0004;
+  /* 앞표지의 두께와 아래 종이에 드리운 그림자 */
+  box-shadow: inset -3px -3px 4px #0002, inset 2px 2px 3px #fff6, 3px 5px 7px #0005;
 }
 
-/* 겹겹이 쌓인 종이 */
+/* 책 뒤에 깔린 표지. 속지보다 조금 커서 둘레에 보인다. */
+.stage {
+  isolation: isolate;
+}
+
+.board {
+  position: absolute;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 10px 24px #0003, 0 2px 6px #0003;
+}
+
+.board svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: brightness(0.9);
+}
+
+.board.open {
+  top: -7px;
+  bottom: -7px;
+}
+
+/* 겹겹이 쌓인 종이: 바깥으로 갈수록 낮아지고 결이 옅게 보인다 */
 .stack {
   position: absolute;
-  top: 5px;
-  bottom: 5px;
-  background: repeating-linear-gradient(to right, #fffdf8 0 1.2px, #cfc8bc 1.2px 2px);
-  box-shadow: 0 2px 6px #0002;
+  top: 1px;
+  bottom: 1px;
+  background:
+    repeating-linear-gradient(to right, transparent 0 2px, #00000012 2px 3px),
+    var(--paper);
 }
 
 .stack.left {
   right: 100%;
-  margin-right: -2px;
-  border-radius: 6px 0 0 6px;
+  margin-right: -3px;
+  box-shadow: inset -6px 0 6px -4px #00000014;
+  clip-path: polygon(100% 0, 0 7px, 0 calc(100% - 7px), 100% 100%);
 }
 
 .stack.right {
   left: 100%;
-  margin-left: -2px;
-  border-radius: 0 6px 6px 0;
+  margin-left: -3px;
+  box-shadow: inset 6px 0 6px -4px #00000014;
+  clip-path: polygon(0 0, 100% 7px, 100% calc(100% - 7px), 0 100%);
 }
 
-.page.closed .stack.right {
-  top: 8px;
-  bottom: 8px;
+/* 덮은 책: 오른쪽 장 자리에 뒤표지, 종이 묶음, 앞표지를 어긋나게 쌓는다 */
+.closed-book {
+  position: absolute;
+  inset: 0 0 0 50%;
+}
+
+.closed-book .board {
+  z-index: 0;
+  inset: 8px -14px -16px 6px;
+  border-radius: 6px 18px 18px 6px;
+}
+
+.closed-book .board svg {
+  filter: brightness(0.74);
+}
+
+.closed-book .block {
+  position: absolute;
+  inset: 6px -9px -11px 10px;
+  border-radius: 3px 12px 12px 3px;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 2px, #0000001c 2px 3px) bottom / 100% 11px no-repeat,
+    repeating-linear-gradient(to right, transparent 0 2px, #0000001c 2px 3px) right / 9px 100% no-repeat,
+    #fbf7ee;
 }
 
 .gutter {
@@ -756,6 +806,7 @@ button.chip {
 
 /* 넘기는 동안에도 책 옆 두께와 월 인덱스는 그대로 보인다 */
 .stage > .page .month-tabs,
+.stage > .page .board.open,
 .stage > .page .stack {
   visibility: visible;
 }

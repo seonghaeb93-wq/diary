@@ -4,6 +4,7 @@ import { config } from '../diary.config';
 import { LAST_LEAF, leafFromHash, leafHash, leafName, leafOfMonth, monthOf } from './book';
 import { PAGE, PANEL, calendarCells, cellAt, dateKey, miniCells, monthKey } from './calendar/grid';
 import { CoverBackground } from './components/CoverBackground';
+import { BookBody } from './components/BookBody';
 import { saveImage } from './components/exportImage';
 import { paperTile } from './paper';
 import { LockSwitch } from './components/LockSwitch';
@@ -279,9 +280,7 @@ export function App() {
           ref={zoom.page}
           style={zoom.view.scale > 1 ? { transform: `translate(${zoom.view.x}px, ${zoom.view.y}px) scale(${zoom.view.scale})` } : undefined}
         >
-          {/* 넘긴 장과 남은 장의 두께 */}
-          {leaf > 0 && <div className="stack left" style={{ width: 2 + leaf * 1.2 }} />}
-          {leaf < LAST_LEAF && <div className="stack right" style={{ width: 2 + (LAST_LEAF - leaf) * 1.2 }} />}
+          <BookBody cover={look.cover} closed={leaf === 0} before={leaf > 0 ? 2 + leaf * 1.2 : 0} after={leaf < LAST_LEAF ? 2 + (LAST_LEAF - leaf) * 1.2 : 0} />
 
           {leaf === 0 && (
             <InkSurface
@@ -352,7 +351,7 @@ export function App() {
           {look.gutter && leaf > 0 && <div className="gutter" />}
 
           {/* 책 옆의 월 인덱스 */}
-          <nav className="month-tabs" aria-label="월 인덱스" style={{ marginLeft: leaf < LAST_LEAF ? (LAST_LEAF - leaf) * 1.2 : 0 }}>
+          <nav className="month-tabs" aria-label="월 인덱스" style={{ marginLeft: (leaf < LAST_LEAF ? (LAST_LEAF - leaf) * 1.2 : 0) + (leaf === 0 ? 4 : 7) }}>
             {/* 0번은 맨 앞의 연간 달력 */}
             <a href={leafHash(config.year, 1)} aria-label="연간 달력" aria-current={leaf === 1 ? 'page' : undefined}>
               0

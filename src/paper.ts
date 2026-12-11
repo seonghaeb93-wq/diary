@@ -28,10 +28,10 @@ export function paperTile(): HTMLCanvasElement {
       const shade = Math.min(1, Math.abs(slope) * 1.6);
       const color = slope < 0 ? [110, 92, 64] : [255, 255, 255];
       // 바탕에는 미색을 아주 옅게 깐다.
-      const tint = 0.06;
-      const strength = shade * (slope < 0 ? 0.17 : 0.55);
+      const tint = 0.025;
+      const strength = shade * (slope < 0 ? 0.11 : 0.6);
       const alpha = tint + strength * (1 - tint);
-      const mix = (part: number, i: number) => Math.round((part * strength * (1 - tint) + [196, 168, 112][i] * tint) / alpha);
+      const mix = (part: number, i: number) => Math.round((part * strength * (1 - tint) + [232, 214, 172][i] * tint) / alpha);
       image.data.set([...color.map(mix), Math.round(alpha * 255)], (y * SIDE + x) * 4);
     }
   }
