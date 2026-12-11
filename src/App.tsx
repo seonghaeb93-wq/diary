@@ -236,7 +236,7 @@ export function App() {
   };
 
   /** 어느 장의 표면에나 같은 것 */
-  const common = { brush, finger: look.finger, mouse: look.mouse && !isApp, night, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
+  const common = { brush, readOnly: locked, finger: look.finger, mouse: look.mouse && !isApp, night, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
 
   const panel = (className: string, style?: CSSProperties) => {
     const large = className === 'large';
@@ -345,7 +345,7 @@ export function App() {
 
               {!expanded && panel('panel', panelStyle)}
               {look.lockOn && <LockSwitch locked={locked} onChange={(on) => prefs.set({ locked: on ? [...look.locked, key] : look.locked.filter((month) => month !== key) })} />}
-              <div className="panel-buttons" hidden={locked} style={{ top: panelStyle.top, right: percent(PAGE.width - PANEL.x - PANEL.width, PAGE.width) }}>
+              <div className="panel-buttons" style={{ top: panelStyle.top, right: percent(PAGE.width - PANEL.x - PANEL.width, PAGE.width) }}>
                 <button title="크게 보기" aria-label="크게 보기" onClick={() => setExpanded(true)}>
                   <Maximize2 size={15} aria-hidden />
                 </button>
@@ -386,10 +386,15 @@ export function App() {
           <div className="sheet">
             {/* 단추는 모두 윗줄에 두어, 그 아래는 끝까지 쓰는 칸이다. */}
             <div className="sheet-head">
-              <button className="add-photo" title="사진 넣기" aria-label="사진 넣기" onClick={addPhoto}>
-                <ImagePlus size={18} aria-hidden />
-              </button>
-              <div className="sheet-tools">{toolbar}</div>
+              {/* 잠근 달은 보기만 한다. */}
+              {locked ? (
+                <span />
+              ) : (
+                <button className="add-photo" title="사진 넣기" aria-label="사진 넣기" onClick={addPhoto}>
+                  <ImagePlus size={18} aria-hidden />
+                </button>
+              )}
+              {locked ? <span className="sheet-note">잠긴 달 · 보기만 할 수 있어요</span> : <div className="sheet-tools">{toolbar}</div>}
               <button className="shrink" title="작게 보기" aria-label="작게 보기" onClick={() => setExpanded(false)}>
                 <Minimize2 size={18} aria-hidden />
               </button>

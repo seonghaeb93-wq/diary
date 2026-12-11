@@ -234,15 +234,14 @@ button:disabled {
   appearance: none;
 }
 
-/* 잠근 장: 손이 닿지 않는다. 달 넘기기와 확대는 그대로 */
-.page.locked .surface,
-.page.locked .surface * {
-  pointer-events: none !important;
+.sheet-note {
+  justify-self: center;
+  font-size: 13px;
+  color: #888;
 }
 
 .page.locked .decor-selection,
-.page.locked .decor-menu,
-.panel-buttons[hidden] {
+.page.locked .decor-menu {
   display: none;
 }
 
@@ -1599,6 +1598,7 @@ main.rack-left .stage {
 }
 
 .sheet-head {
+  justify-self: stretch;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;

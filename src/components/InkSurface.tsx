@@ -42,6 +42,8 @@ interface Props {
   finger?: boolean;
   /** 어두운 속지 */
   night?: boolean;
+  /** 잠근 장: 누르기(날짜 고르기)만 받고 아무것도 바꾸지 않는다 */
+  readOnly?: boolean;
   /** 마우스 왼쪽 단추로도 쓴다 */
   mouse?: boolean;
   /** 손가락(또는 마우스 클릭)으로 누른 위치 */
@@ -76,7 +78,7 @@ interface Writing {
   rest: { x: number; y: number; time: number; timer: number };
 }
 
-export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, onPlaced, onTap, mouse = false, night = false, className, style, children }: Props) {
+export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, onPlaced, onTap, mouse = false, night = false, readOnly = false, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
@@ -372,6 +374,11 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
     if (pointerType === 'pen') markPen();
     lockGrid(true);
 
+    if (readOnly) {
+      tap.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() };
+      return;
+    }
+
     // 손바닥이 닿은 것은 꾸미기를 붙이거나 옮기지 않는다.
     const palm = pointerType === 'touch' && penRecent();
     const placing = !!brush.tool.anyPointer && !palm && (pointerType !== 'mouse' || event.button === 0);
@@ -553,6 +560,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
       data-w={width}
       data-h={height}
       data-pad={pad}
+      data-locked={readOnly || undefined}
       data-surface={id}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -585,7 +593,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
       {lassoed.overlay}
       <TextLayer
         items={draft ?? items}
-        editable={brush.tool === text && !!items}
+        editable={!readOnly && brush.tool === text && !!items}
         scale={1 / pixel}
         width={width}
         height={height}

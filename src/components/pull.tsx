@@ -11,7 +11,8 @@ function drop(pulled: Pulled, clientX: number, clientY: number) {
   const surface = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-surface]');
   const id = surface?.dataset.surface;
   const items = id ? store.items(id) : undefined;
-  if (!surface || !id || !items) return;
+  // 잠근 장에는 끌어다 붙일 수 없다.
+  if (!surface || !id || !items || surface.dataset.locked) return;
   const [width, height] = [Number(surface.dataset.w), Number(surface.dataset.h)];
   const bounds = surface.getBoundingClientRect();
   const pad = Number(surface.dataset.pad) || 0;
