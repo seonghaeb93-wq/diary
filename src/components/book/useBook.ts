@@ -104,7 +104,7 @@ export function useBook({ storageKey, count, held, grab, onLeave }: Options) {
   }, [spread]);
 
   /**
-   * 펼친 장 위에서 옆으로 밀면 넘긴다. 첫 장에서 오른쪽으로, 끝 장에서 왼쪽으로 밀면 큰 표지로 덮는다.
+   * 펼친 장 위에서 옆으로 밀면 넘긴다. 첫 장에서 오른쪽으로 밀면 큰 표지로 덮는다. 끝 장에서 더 밀어도 그대로 있다.
    * 책 밖에 놓으면 스티커 끌어다 붙이기다.
    */
   const swipe = (event: React.PointerEvent) => {
@@ -135,12 +135,14 @@ export function useBook({ storageKey, count, held, grab, onLeave }: Options) {
       // 스티커를 책 밖으로 끌어낸 것은 붙이기다.
       if ((fromSticker && !within) || Math.abs(dx) < need || Math.abs(dx) < Math.abs(dy) * 1.1) return;
       const turned = shown + (dx < 0 ? 1 : -1);
-      if (turned < 0 || turned >= spreads) {
+      // 끝 장에서 더 미는 것은 아무 일도 없다.
+      if (turned >= spreads) return;
+      if (turned < 0) {
         finishFlip();
         onLeave?.();
         // 첫 장에서 덮을 때는 책장처럼 넘어와 표지가 된다.
         const open = body.current;
-        if (turned < 0 && open) closing.current = { copy: clonePage(open), width: open.offsetWidth, height: open.offsetHeight };
+        if (open) closing.current = { copy: clonePage(open), width: open.offsetWidth, height: open.offsetHeight };
         setView('shut');
       } else turnTo(turned);
     };
