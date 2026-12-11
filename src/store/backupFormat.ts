@@ -53,8 +53,6 @@ export interface Prefs {
   lassoText: boolean;
   /** 펜으로 같은 자리를 빠르게 두 번 톡 치면 되돌리기 */
   tapUndo: boolean;
-  /** 안드로이드 앱에서 아래쪽 바를 숨기는지 */
-  hideBar: boolean;
   lassoDecor: boolean;
   /** 달력에 음력 초하루·보름 적기 */
   lunar: boolean;
@@ -172,7 +170,6 @@ export function cleanPrefs(value: unknown): Prefs {
     gutter: p.gutter !== false,
     lassoText: p.lassoText !== false,
     tapUndo: p.tapUndo !== false,
-    hideBar: p.hideBar === true,
     lassoDecor: p.lassoDecor === true,
     lunar: p.lunar === true,
     cover: isName(p.cover) ? p.cover : 'sky',

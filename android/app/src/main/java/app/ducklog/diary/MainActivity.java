@@ -13,9 +13,6 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import android.view.MotionEvent;
 import android.webkit.JavascriptInterface;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 /**
@@ -28,22 +25,6 @@ public class MainActivity extends BridgeActivity {
 
     /** 지금 긋는 필기가 버튼을 누른 채 시작한 것인지. 끝날 때까지 바꾸지 않는다. */
     private boolean barrelStroke = false;
-
-    /** 웹 화면의 단추가 아래쪽 바(홈·뒤로 가기)를 숨기거나 보이게 한다. 숨겨도 아래에서 쓸어올리면 잠깐 나온다. */
-    private class Bars {
-        @JavascriptInterface
-        public void setHidden(final boolean hidden) {
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-                    bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                    if (hidden) bars.hide(WindowInsetsCompat.Type.navigationBars());
-                    else bars.show(WindowInsetsCompat.Type.navigationBars());
-                }
-            });
-        }
-    }
 
     /** 문서/DUCKLOG 폴더에 백업을 두 개(최신·바로 앞)만 두고 덮어쓴다. 저장 권한이 필요 없는 방식이다. */
     private class Files {
@@ -121,7 +102,6 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getBridge().getWebView().addJavascriptInterface(new Bars(), "DuckBars");
         getBridge().getWebView().addJavascriptInterface(new Files(), "DuckFiles");
     }
 
