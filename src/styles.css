@@ -754,6 +754,10 @@ button.chip {
     8px 8px 0 #fbf7ee;
 }
 
+.stage > .page.covering .month-tabs {
+  z-index: 4;
+}
+
 /* 표지를 넘기는 동안의 몸통은 flip.ts가 따로 그린다 */
 .stage > .page.covering .board.open,
 .stage > .page.covering .stack,

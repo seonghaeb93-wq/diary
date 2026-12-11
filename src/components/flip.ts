@@ -120,6 +120,9 @@ function flipCover(closed: HTMLElement, opened: HTMLElement, old: HTMLElement, p
   // 들리는 것은 앞표지뿐이다. 뒤표지와 종이는 오른쪽에 남는다.
   front.querySelectorAll('.closed-book, .month-tabs').forEach((element) => element.remove());
   opened.querySelectorAll('.month-tabs').forEach((element) => element.remove());
+  // 덮었을 때 앞표지 아래에 남는 뒤표지와 종이
+  const rear = closed.cloneNode(true) as HTMLElement;
+  rear.querySelectorAll('.front-cover, .month-tabs').forEach((element) => element.remove());
 
   /** 장의 복사본에서 x부터 width만큼만 보이는 조각. 위아래로는 PAD만큼 더 보인다. */
   const piece = (source: HTMLElement, x: number, shown: number) => {
@@ -134,31 +137,48 @@ function flipCover(closed: HTMLElement, opened: HTMLElement, old: HTMLElement, p
   const wrapper = place(document.createElement('div'), left, top, width, height);
   wrapper.className = 'flip-cover';
   const under = piece(opened, half, half + PAD);
-  under.style.left = `${half}px`;
+  const base = piece(rear, half, half + PAD);
+  under.style.left = base.style.left = `${half}px`;
   const leaf = place(document.createElement('div'), half, 0, half, height);
   leaf.className = 'flip-leaf';
   leaf.style.transformOrigin = 'left center';
-  const face = piece(front, half, half);
+  const face = piece(front, half, half + 8);
   face.classList.add('flip-face');
   // 뒷면은 제자리에서 뒤집혀 있으므로, 왼쪽 여유만큼 밖에서 시작해야 넘긴 뒤 왼쪽 장과 맞는다.
   const back = piece(opened, -PAD, half + PAD);
   back.classList.add('flip-face', 'back');
   leaf.append(face, back);
-  wrapper.append(under, leaf);
+  wrapper.append(base, under, leaf);
 
   page.classList.add('covering');
   page.style.visibility = 'hidden';
   stage.append(wrapper);
   old.remove();
 
-  const options: KeyframeAnimationOptions = { ...TIMING, duration: 900, direction: opening ? 'normal' : 'reverse' };
-  // 왼쪽으로 넘어갈수록 뒷면의 여유만큼 바깥으로 나가므로 축을 그대로 둔다.
-  const turn = leaf.animate([{ transform: 'perspective(2400px) rotateY(0deg)' }, { transform: 'perspective(2400px) rotateY(-180deg)' }], options);
-  const slide = wrapper.animate([{ transform: `translateX(${-width / 4}px)` }, { transform: 'translateX(0)' }], options);
+  // 덮기는 열기를 거꾸로 돌리지 않는다. 거꾸로 돌리면 천천히 움직이다 끝에서 쾅 닫힌다.
+  const options: KeyframeAnimationOptions = { ...TIMING, duration: 900 };
+  const between = <T,>(closedState: T, openState: T) => (opening ? [closedState, openState] : [openState, closedState]);
+  const turn = leaf.animate(
+    between(0, -180).map((angle) => ({ transform: `perspective(2400px) rotateY(${angle}deg)` })),
+    options,
+  );
+  const slide = wrapper.animate(
+    between(-width / 4, 0).map((x) => ({ transform: `translateX(${x}px)` })),
+    options,
+  );
+  // 표지에 가려지는 동안 펼친 오른쪽 장은 덮은 책의 두께로 바뀐다. 끝에서 모양이 튀지 않는다.
+  const fade = (layer: HTMLElement, shown: boolean) =>
+    layer.animate(
+      (opening ? [0, 0.05, 0.5, 1] : [0, 0.5, 0.95, 1]).map((offset, i) => ({ offset, opacity: (i < 2) === (opening !== shown) ? 1 : 0 })),
+      options,
+    );
+  const fades = [fade(under, true), fade(base, false)];
+  // 월 탭은 책 가장자리를 따라 함께 움직인다.
+  const tabs = page.querySelector<HTMLElement>('.month-tabs');
+  const ride = tabs?.animate([{ transform: `translateX(${opening ? -width / 4 : width / 4}px)` }, { transform: 'translateX(0)' }], options);
   const finish = () => {
     finishRunning = null;
-    turn.cancel();
-    slide.cancel();
+    [turn, slide, ...fades, ride].forEach((animation) => animation?.cancel());
     wrapper.remove();
     page.classList.remove('covering');
     page.style.visibility = '';
