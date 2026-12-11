@@ -5,7 +5,7 @@ import { render } from '../ink/render';
 import { store } from '../store/surfaces';
 import { eraser } from '../tools';
 import type { Item, Point, PointerTool, ToolSession } from '../tools/types';
-import { gridText, selectionPoints } from './barrel';
+import { follow, gridText, selectionPoints, type Trail } from './barrel';
 
 export interface Brush {
   tool: PointerTool;
@@ -69,6 +69,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
   const tap = useRef<{ pointerId: number; x: number; y: number; time: number } | null>(null);
   /** 글자 선택으로 지우는 중인 작업 */
   const selecting = useRef<{ session: ToolSession; timer: number } | null>(null);
+  const trail = useRef<Trail | null>(null);
 
   useSyncExternalStore(store.subscribe, store.version);
   const items = store.items(id);
@@ -133,12 +134,19 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
   const latest = useRef({ startSession, toPoint });
   latest.current = { startSession, toPoint };
 
-  function finishSelecting() {
+  function endSelectingSession() {
     const active = selecting.current;
     if (!active) return;
     selecting.current = null;
     clearTimeout(active.timer);
     active.session.end();
+  }
+
+  function finishSelecting() {
+    const used = selecting.current || trail.current;
+    trail.current = null;
+    if (!used) return;
+    endSelectingSession();
     // 선택을 풀어야 안드로이드의 복사 메뉴와 손잡이가 사라진다.
     getSelection()?.removeAllRanges();
   }
@@ -148,15 +156,23 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
       // 평범한 펜·손가락·마우스가 닿아 있을 때의 선택은 지우개가 아니다.
       if (writing.current || tap.current) return;
       const found = grid.current && selectionPoints(grid.current);
-      if (!found) return;
+      if (!found) {
+        trail.current = null;
+        return;
+      }
       markPen();
+      const step = follow(trail.current, found);
+      trail.current = step.trail;
+      if (!step.erase) return;
+      const { startSession, toPoint } = latest.current;
+      // 이어지지 않는 곳은 따로 지우기 시작한다.
+      if (!step.joined) endSelectingSession();
       if (!selecting.current) {
         const current = store.items(id);
         if (!current) return;
-        const { startSession, toPoint } = latest.current;
-        selecting.current = { session: startSession(eraser, toPoint(found.anchor), false, current), timer: 0 };
+        selecting.current = { session: startSession(eraser, toPoint(step.erase.from), false, current), timer: 0 };
       }
-      selecting.current.session.move([latest.current.toPoint(found.focus)]);
+      selecting.current.session.move([toPoint(step.erase.to)]);
       // 펜을 멀리 떼어 아무 신호가 없을 때를 위한 마무리
       clearTimeout(selecting.current.timer);
       selecting.current.timer = window.setTimeout(finishSelecting, 700);

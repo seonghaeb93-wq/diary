@@ -8,6 +8,7 @@ import holidays from './holidays/KR/2027.json';
 import { takeExact, takeLast } from './store/history';
 import { erase, erasePartial } from './tools/eraser';
 import { recognizeShape } from './ink/shapes';
+import { follow, type Ends, type Trail } from './components/barrel';
 import type { Point } from './tools/types';
 import { isDoubleTap } from './ink/doubletap';
 import type { Item } from './tools/types';
@@ -208,9 +209,9 @@ describe('도형 보정', () => {
     expect(recognizeShape(draw(ring(36, () => 120), 1))).toHaveLength(73);
   });
 
-  it('별은 보정하지 않고 그린 대로 둔다', () => {
-    expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toBeNull();
-    expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toBeNull();
+  it('한 획으로 그린 테두리 별과 겹쳐 그린 별', () => {
+    expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toHaveLength(11);
+    expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toHaveLength(6);
   });
 
   it('둔각 삼각형과 삐뚤어진 삼각형도 그 모양대로', () => {
@@ -228,5 +229,31 @@ describe('도형 보정', () => {
   it('작은 획과 구불구불한 선은 그대로 둔다', () => {
     expect(recognizeShape(draw([[10, 10], [25, 12]]))).toBeNull();
     expect(recognizeShape(draw([[100, 100], [150, 200], [200, 100], [250, 200], [300, 100]]))).toBeNull();
+  });
+});
+
+describe('S펜 버튼 지우개의 선택 따라가기', () => {
+  const at = (x: number, y = 0) => ({ clientX: x, clientY: y });
+  const run = (list: Ends[]) => {
+    let trail: Trail | null = null;
+    return list.map((ends) => {
+      const step = follow(trail, ends);
+      trail = step.trail;
+      return step.erase && [step.erase.from.clientX, step.erase.to.clientX, step.joined];
+    });
+  };
+
+  it('멀리 떨어진 새 선택은 이전 위치와 잇지 않는다', () => {
+    const steps = run([{ anchor: at(10), focus: at(20) }, { anchor: at(800), focus: at(810) }]);
+    expect(steps[1]).toEqual([800, 810, false]);
+  });
+
+  it('한 줄이 통째로 잡히면 지우지 않는다', () => {
+    expect(run([{ anchor: at(0), focus: at(900) }])).toEqual([null]);
+  });
+
+  it('뒤로 끌어 양 끝의 자리가 바뀌어도 움직인 쪽을 따라간다', () => {
+    const steps = run([{ anchor: at(300), focus: at(310) }, { anchor: at(260), focus: at(300) }, { anchor: at(220), focus: at(300) }]);
+    expect(steps.slice(1)).toEqual([[310, 260, true], [260, 220, true]]);
   });
 });
