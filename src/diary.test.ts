@@ -7,7 +7,7 @@ import { calendarCells, miniCells, CALENDAR } from './calendar/grid';
 import holidays from './holidays/KR/2027.json';
 import { takeExact, takeLast } from './store/history';
 import { erase, erasePartial } from './tools/eraser';
-import { recognizeShape, recognizeStarFromLines } from './ink/shapes';
+import { recognizeShape } from './ink/shapes';
 import type { Point } from './tools/types';
 import { isDoubleTap } from './ink/doubletap';
 import type { Item } from './tools/types';
@@ -208,9 +208,9 @@ describe('도형 보정', () => {
     expect(recognizeShape(draw(ring(36, () => 120), 1))).toHaveLength(73);
   });
 
-  it('테두리 별과 겹쳐 그린 별', () => {
-    expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toHaveLength(11);
-    expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toHaveLength(6);
+  it('별은 보정하지 않고 그린 대로 둔다', () => {
+    expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toBeNull();
+    expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toBeNull();
   });
 
   it('둔각 삼각형과 삐뚤어진 삼각형도 그 모양대로', () => {
@@ -219,22 +219,10 @@ describe('도형 보정', () => {
     expect(recognizeShape(draw([[200, 100], [262, 196], [330, 300], [80, 300], [200, 100]], 4))).toHaveLength(4);
   });
 
-  it('따로 그은 다섯 선이 별이면 합치고, 오각형은 그대로 둔다', () => {
-    const tips = ring(5, () => 150);
-    const lines = (step: number) =>
-      Array.from({ length: 5 }, (_, i) => draw([tips[(i * step) % 5], tips[((i + 1) * step) % 5]], 2));
-    expect(recognizeStarFromLines(lines(2))).toHaveLength(6);
-    expect(recognizeStarFromLines(lines(1))).toBeNull();
-    expect(recognizeStarFromLines(lines(2).slice(1))).toBeNull();
-  });
-
   it('지나쳐 그리거나 덜 닫은 도형도 알아본다', () => {
     const over: [number, number][] = [[100, 100], [420, 100], [420, 320], [100, 320], [100, 100], [150, 98]];
     expect(recognizeShape(draw(over, 2))).toHaveLength(5);
     expect(recognizeShape(draw([[100, 100], [420, 100], [420, 320], [100, 320], [100, 135]], 2))).toHaveLength(5);
-    const tips = ring(5, () => 150);
-    const star = [0, 2, 4, 1, 3, 0].map((i) => tips[i]);
-    expect(recognizeShape(draw([...star, [star[0][0] + 12, star[0][1] + 34]], 3))).toHaveLength(6);
   });
 
   it('작은 획과 구불구불한 선은 그대로 둔다', () => {

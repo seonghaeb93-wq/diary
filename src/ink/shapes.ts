@@ -1,4 +1,4 @@
-// 손으로 그린 획이 직선·원·삼각형·사각형·별이면 반듯한 점 목록으로 바꾼다.
+// 손으로 그린 획이 직선·원·삼각형·사각형이면 반듯한 점 목록으로 바꾼다.
 import type { Point } from '../tools/types';
 
 type XY = { x: number; y: number };
@@ -44,23 +44,6 @@ function corners(points: XY[], center: XY, size: number): XY[] {
   // 서로 붙은 점과 거의 일직선인 점은 모서리가 아니다.
   const apart = found.filter((p, i) => i === 0 || dist(p, found[i - 1]) > size * 0.08);
   return apart.filter((p, i) => Math.abs(turn(apart[(i + apart.length - 1) % apart.length], p, apart[(i + 1) % apart.length])) > 0.4);
-}
-
-/** 테두리를 따라 그린 별 */
-function outlineStar(center: XY, radius: number, angle: number, inner: number): XY[] {
-  return Array.from({ length: 10 }, (_, i) => {
-    const r = i % 2 ? radius * inner : radius;
-    const a = angle + (i * Math.PI) / 5;
-    return { x: center.x + r * Math.cos(a), y: center.y + r * Math.sin(a) };
-  });
-}
-
-/** 한 번에 겹쳐 그리는 별 */
-function pentagram(center: XY, radius: number, angle: number): XY[] {
-  return Array.from({ length: 5 }, (_, i) => {
-    const a = angle + (i * 4 * Math.PI) / 5;
-    return { x: center.x + radius * Math.cos(a), y: center.y + radius * Math.sin(a) };
-  });
 }
 
 /** 네 각이 직각에 가까우면 직사각형, 아니면 그대로 */
@@ -135,122 +118,12 @@ function fitTriangle(points: XY[], size: number): XY[] | null {
   return area > size * size * 0.03 ? best : null;
 }
 
-/**
- * 따로 그은 직선 다섯 개가 별(★ 한붓그리기 모양)을 이루면 반듯한 별의 점 목록을 돌려준다.
- */
-export function recognizeStarFromLines(strokes: Point[][]): Point[] | null {
-  if (strokes.length !== 5) return null;
-  const lines = strokes.map((stroke) => {
-    const a = { x: stroke[0][0], y: stroke[0][1] };
-    const b = { x: stroke[stroke.length - 1][0], y: stroke[stroke.length - 1][1] };
-    const chord = dist(a, b);
-    const straight = chord > 60 && stroke.every(([x, y]) => offLine({ x, y }, a, b) < chord * 0.12);
-    return straight ? { a, b, chord } : null;
-  });
-  if (lines.some((line) => !line)) return null;
-  const mean = lines.reduce((s, line) => s + line!.chord, 0) / 5;
-
-  // 열 개의 끝점이 두 개씩 모여 다섯 꼭짓점이 되어야 한다.
-  const tips: { points: XY[]; at: XY }[] = [];
-  const ends = lines.map((line) =>
-    [line!.a, line!.b].map((p) => {
-      let tip = tips.findIndex((t) => dist(t.at, p) < mean * 0.25);
-      if (tip < 0) tip = tips.push({ points: [], at: p }) - 1;
-      tips[tip].points.push(p);
-      return tip;
-    }),
-  );
-  if (tips.length !== 5 || tips.some((t) => t.points.length !== 2)) return null;
-
-  const corner = tips.map((t) => ({ x: (t.points[0].x + t.points[1].x) / 2, y: (t.points[0].y + t.points[1].y) / 2 }));
-  const center = { x: corner.reduce((s, p) => s + p.x, 0) / 5, y: corner.reduce((s, p) => s + p.y, 0) / 5 };
-  const radius = corner.reduce((s, p) => s + dist(p, center), 0) / 5;
-  if (corner.some((p) => Math.abs(dist(p, center) - radius) > radius * 0.35)) return null;
-
-  // 둘레 순서로 볼 때 모든 선이 한 꼭짓점을 건너뛰어야 별이다(바로 이으면 오각형).
-  const angles = corner.map((p) => Math.atan2(p.y - center.y, p.x - center.x));
-  const order = [0, 1, 2, 3, 4].sort((i, j) => angles[i] - angles[j]);
-  if (ends.some(([i, j]) => ![2, 3].includes(Math.abs(order.indexOf(i) - order.indexOf(j))))) return null;
-
-  // 각도의 평균은 벡터 합으로 구한다.
-  let sin = 0;
-  let cos = 0;
-  order.forEach((tip, i) => {
-    sin += Math.sin(angles[tip] - (i * 2 * Math.PI) / 5);
-    cos += Math.cos(angles[tip] - (i * 2 * Math.PI) / 5);
-  });
-  const shape = pentagram(center, radius, Math.atan2(sin, cos));
-  return [...shape, shape[0]].map((p): Point => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, 0.5]);
-}
-
-/**
- * 별은 중심에서의 거리가 다섯 번 튀어나왔다 깊이 들어간다.
- * 중심을 두 바퀴 돌면 한붓그리기 별, 한 바퀴면 테두리 별이다.
- */
-function fitStar(points: XY[]): XY[] | null {
-  const n = points.length;
-  const center = { x: points.reduce((s, p) => s + p.x, 0) / n, y: points.reduce((s, p) => s + p.y, 0) / n };
-  const radii = points.map((p) => dist(p, center));
-  const delta = Math.max(...radii) * 0.18;
-  const lowest = radii.indexOf(Math.min(...radii));
-
-  const peaks: number[] = [];
-  const dips: number[] = [radii[lowest]];
-  let rising = true;
-  let mark = lowest;
-  for (let k = 1; k <= n; k++) {
-    const i = (lowest + k) % n;
-    if (rising ? radii[i] > radii[mark] : radii[i] < radii[mark]) mark = i;
-    else if (Math.abs(radii[i] - radii[mark]) > delta) {
-      if (rising) peaks.push(mark);
-      else dips.push(radii[mark]);
-      rising = !rising;
-      mark = i;
-    }
-  }
-  if (peaks.length !== 5) return null;
-  const radius = peaks.reduce((s, i) => s + radii[i], 0) / 5;
-  if (peaks.some((i) => Math.abs(radii[i] - radius) > radius * 0.3)) return null;
-  if (dips.some((r) => r > radius * 0.68)) return null;
-
-  const angle = (p: XY) => Math.atan2(p.y - center.y, p.x - center.x);
-  const winding = points.reduce((s, p, i) => {
-    const d = angle(points[(i + 1) % n]) - angle(p);
-    return s + Math.atan2(Math.sin(d), Math.cos(d));
-  }, 0);
-  const direction = Math.sign(winding) || 1;
-  const twice = Math.abs(winding) > 3 * Math.PI;
-
-  // 다섯 꼭짓점이 고른 간격이 되도록 시작 각도를 평균 낸다.
-  const tips = peaks.map((i) => angle(points[i])).sort((a, b) => a - b);
-  let sin = 0;
-  let cos = 0;
-  tips.forEach((a, i) => {
-    sin += Math.sin(a - (i * 2 * Math.PI) / 5);
-    cos += Math.cos(a - (i * 2 * Math.PI) / 5);
-  });
-  const start = Math.atan2(sin, cos);
-
-  let shape: XY[];
-  if (twice) {
-    shape = pentagram(center, radius, start);
-    // 그린 방향이 반대면 꼭짓점 순서를 뒤집는다.
-    if (direction < 0) shape = [shape[0], ...shape.slice(1).reverse()];
-  } else {
-    const inner = dips.reduce((s, r) => s + r, 0) / dips.length / radius;
-    shape = outlineStar(center, radius, start, inner);
-  }
-  return [...shape, shape[0]];
-}
-
 function closedShape(points: XY[]): XY[] | null {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const box = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
   const size = Math.hypot(maxX - minX, maxY - minY);
-  const star = fitStar(points);
-  if (star) return star;
   const found = corners(points, box, size);
   const n = found.length;
   const close = (shape: XY[]) => [...shape, shape[0]];
@@ -266,7 +139,9 @@ function closedShape(points: XY[]): XY[] | null {
   if (triangle) return close(triangle);
 
   if (n === 4) return close(rectangle(found));
-  return ellipse() ?? (n <= 6 ? close(found) : null);
+  // 두 바퀴를 도는 모양(한붓그리기 별)은 다각형으로 바꾸지 않고 그린 대로 둔다.
+  const turning = found.reduce((s, p, i) => s + turn(found[(i + n - 1) % n], p, found[(i + 1) % n]), 0);
+  return ellipse() ?? (n <= 6 && Math.abs(turning) < 3 * Math.PI ? close(found) : null);
 
   function ellipse(): XY[] | null {
     let [rx, ry] = [(maxX - minX) / 2, (maxY - minY) / 2];

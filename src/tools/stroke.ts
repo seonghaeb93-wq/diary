@@ -1,5 +1,5 @@
 import type { Grain } from '../ink/grain';
-import { recognizeShape, recognizeStarFromLines } from '../ink/shapes';
+import { recognizeShape } from '../ink/shapes';
 import type { Point, StrokeItem, ToolContext, ToolSession } from './types';
 
 export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, start: Point): ToolSession {
@@ -15,8 +15,6 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
     points: [start],
   };
   context.preview({ ...stroke, points: [...stroke.points] });
-  /** 별로 합쳐지면서 없어지는 앞의 직선 수 */
-  let merged = 0;
 
   return {
     // 만년필은 글씨용이라 보정하지 않는다.
@@ -25,14 +23,7 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
         ? undefined
         : () => {
             if (stroke.shape) return;
-            const previous = context.items.slice(-4).filter((item) => item.tool === tool);
-            const star = recognizeStarFromLines([...previous.map((item) => item.points), stroke.points]);
-            if (star) {
-              merged = 4;
-              // 앞의 네 획을 가린 채 별을 미리 보여 준다.
-              context.draft(context.items.slice(0, -4));
-            }
-            const shape = star ?? recognizeShape(stroke.points);
+            const shape = recognizeShape(stroke.points);
             // ?pen 진단 화면에서 보정이 시도됐는지 확인할 수 있게 알린다.
             const detail = shape ? `성공 (점 ${shape.length}개)` : '도형 아님';
             document.dispatchEvent(new CustomEvent('diary:shape', { detail }));
@@ -47,12 +38,10 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
       context.preview({ ...stroke, points: [...stroke.points] });
     },
     end() {
-      context.commit([...context.items.slice(0, context.items.length - merged), stroke]);
-      context.draft(null);
+      context.commit([...context.items, stroke]);
       context.preview(null);
     },
     cancel() {
-      context.draft(null);
       context.preview(null);
     },
   };
