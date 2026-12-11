@@ -1301,6 +1301,10 @@ main.rack-left .stage {
   height: 100%;
 }
 
+.binder-page.blank {
+  visibility: hidden;
+}
+
 .binder-restore {
   position: absolute;
   inset: 0;

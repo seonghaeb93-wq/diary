@@ -247,7 +247,8 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
   const names = new Map([...ALL_PAGES.flatMap((p) => p.arts), ...LOGO.arts].map((art) => [art.id, art.name]));
   const page = (index: number) => {
     const leaf = book[index];
-    if (!leaf) return <section className="binder-page" key={`empty-${index}`} />;
+    // 장이 홀수면 마지막 짝은 종이 없이 비워 둔다. 한 장만 남았는데 빈 종이가 붙어 보이지 않게.
+    if (!leaf) return <section className="binder-page blank" key={`empty-${index}`} aria-hidden />;
     const mark = marks[leaf.key];
     return (
       <section className="binder-page" key={leaf.key}>
