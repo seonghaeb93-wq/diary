@@ -45,6 +45,12 @@ nav {
   flex-shrink: 0;
 }
 
+/* 누를 때 잠깐 뜨는 파란 칠은 끄고, 눌린 상태는 단추 자체의 색으로만 보인다 */
+button,
+[role='button'] {
+  -webkit-tap-highlight-color: transparent;
+}
+
 button {
   display: inline-grid;
   place-items: center;
@@ -648,10 +654,17 @@ button.chip {
   max-width: calc(100vw - 32px);
   margin: 0;
   padding: 10px 18px;
-  background: #000c;
-  color: #fff;
+  background: #fffffff2;
+  color: #3a332c;
+  box-shadow: 0 2px 12px #0003;
   border-radius: 999px;
   font-size: 14px;
+}
+
+html.dark .notice {
+  background: #000c;
+  color: #fff;
+  box-shadow: none;
 }
 
 .tool-popover {
