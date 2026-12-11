@@ -166,6 +166,12 @@ describe('누끼', () => {
     expect(pieces[0].alpha.every((a) => a === 1)).toBe(true);
   });
 
+  it('종이 가장자리 같은 가는 선은 스티커로 만들지 않는다', () => {
+    const data = sheet(255);
+    for (let y = 0; y < 100; y++) data.set([0, 0, 0, 255], (y * 200 + 100) * 4);
+    expect(findPieces(backgroundMask(data, 200, 100, 20), 200, 100)).toHaveLength(2);
+  });
+
   it('그림 안의 흰 곳은 남긴다', () => {
     const data = sheet(255);
     for (let y = 35; y < 45; y++) for (let x = 35; x < 45; x++) data.set([255, 255, 255, 255], (y * 200 + x) * 4);

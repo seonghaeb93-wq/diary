@@ -76,6 +76,12 @@ function grow(mask: Uint8Array, width: number, height: number, radius: number): 
   return pass(sideways, width, height, (x, y) => y * width + x);
 }
 
+/** 종이 가장자리 선처럼 가늘고 긴 것은 그림이 아니다 */
+const isSliver = (box: { left: number; top: number; right: number; bottom: number }) => {
+  const [w, h] = [box.right - box.left + 1, box.bottom - box.top + 1];
+  return Math.min(w, h) < 6 || Math.min(w, h) / Math.max(w, h) < 0.04;
+};
+
 /** 배경이 아닌 덩어리들. 위에서 아래, 왼쪽에서 오른쪽 순서 */
 export function findPieces(background: Uint8Array, width: number, height: number): Piece[] {
   const total = width * height;
@@ -118,7 +124,7 @@ export function findPieces(background: Uint8Array, width: number, height: number
   // 먼지처럼 작은 것은 버린다.
   const smallest = Math.max(40, total * 0.0008);
   const kept = boxes
-    .filter((box) => box.area >= smallest)
+    .filter((box) => box.area >= smallest && !isSliver(box))
     .sort((a, b) => b.area - a.area)
     .slice(0, MAX_PIECES);
   // 높이가 겹치면 같은 줄로 본다.
