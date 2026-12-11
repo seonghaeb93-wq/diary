@@ -33,6 +33,9 @@ describe('올가미', () => {
     expect(pickInside(mixed, loop)).toEqual(['in']);
     expect(pickInside(mixed, loop, { text: true, decor: false }, () => 30)).toEqual(['in', 'words']);
     expect(pickInside(mixed, loop, { text: false, decor: true })).toEqual(['in', 'star', 'tape']);
+    // 바싹 두른 선(스티커 크기보다 작게)도 한가운데가 안에 있으면 고른다.
+    const tight: Point[] = [[22, 22, 0], [38, 22, 0], [38, 38, 0], [22, 38, 0]];
+    expect(pickInside(mixed, tight, { text: false, decor: true })).toEqual(['star']);
 
     const ids = ['words', 'star', 'tape'];
     const moved = shiftItems(mixed, ids, 5, 7);

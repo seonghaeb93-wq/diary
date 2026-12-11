@@ -83,7 +83,10 @@ export function pickInside(items: Item[], loop: Point[], scope: Scope = WRITING_
     }
     if (!(item.type === 'text' ? scope.text : scope.decor)) return [];
     const box = extentOf(item, measure);
-    return box && samples(box).filter((point) => within(point, loop)).length * 2 > 9 ? [item.id] : [];
+    if (!box) return [];
+    // 스티커는 한가운데가 안에 들면 고른다. (둥근 스티커를 바싹 두르면 네모의 모서리는 밖에 남는다)
+    if (item.type === 'sticker') return within([(box.left + box.right) / 2, (box.top + box.bottom) / 2, 0], loop) ? [item.id] : [];
+    return samples(box).filter((point) => within(point, loop)).length * 2 > 9 ? [item.id] : [];
   });
 }
 
