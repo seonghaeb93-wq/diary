@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { hexToHsv, hsvToHex, parseHex } from './ink/color';
-import { hasBarrel, hoverBarrel } from './ink/input';
+import { hasBarrel } from './ink/input';
 import { swipeOffset, swipeStep } from './ink/swipe';
 import { HOME, MAX_SCALE, clampView, zoomAt } from './ink/view';
 import { calendarCells, miniCells, CALENDAR } from './calendar/grid';
 import holidays from './holidays/KR/2027.json';
 import { takeExact, takeLast } from './store/history';
 import { erase, erasePartial } from './tools/eraser';
-import { recognizeShape } from './ink/shapes';
+import { recognizeShape, recognizeStarFromLines } from './ink/shapes';
 import type { Point } from './tools/types';
 import { isDoubleTap } from './ink/doubletap';
 import type { Item } from './tools/types';
@@ -83,13 +83,11 @@ describe('S펜 버튼', () => {
 
   it('평소 필기는 지우개가 아니다', () => {
     expect(hasBarrel(pen)).toBe(false);
-    expect(hoverBarrel({ ...pen, button: -1, buttons: 0, pressure: 0 })).toBe(false);
   });
 
   it('버튼 신호를 알아본다', () => {
     expect(hasBarrel({ ...pen, button: 2, buttons: 2 })).toBe(true);
     expect(hasBarrel({ ...pen, button: 5, buttons: 32 })).toBe(true);
-    expect(hoverBarrel({ ...pen, button: -1, buttons: 1, pressure: 0 })).toBe(true);
     expect(hasBarrel({ ...pen, pointerType: 'mouse', button: 2 })).toBe(false);
   });
 });
@@ -213,6 +211,21 @@ describe('도형 보정', () => {
   it('테두리 별과 겹쳐 그린 별', () => {
     expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toHaveLength(11);
     expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toHaveLength(6);
+  });
+
+  it('둔각 삼각형과 삐뚤어진 삼각형도 그 모양대로', () => {
+    expect(recognizeShape(draw([[100, 300], [500, 300], [330, 230], [100, 300]]))).toHaveLength(4);
+    // 한 변이 살짝 꺾여 모서리가 더 잡히는 삼각형
+    expect(recognizeShape(draw([[200, 100], [262, 196], [330, 300], [80, 300], [200, 100]], 4))).toHaveLength(4);
+  });
+
+  it('따로 그은 다섯 선이 별이면 합치고, 오각형은 그대로 둔다', () => {
+    const tips = ring(5, () => 150);
+    const lines = (step: number) =>
+      Array.from({ length: 5 }, (_, i) => draw([tips[(i * step) % 5], tips[((i + 1) * step) % 5]], 2));
+    expect(recognizeStarFromLines(lines(2))).toHaveLength(6);
+    expect(recognizeStarFromLines(lines(1))).toBeNull();
+    expect(recognizeStarFromLines(lines(2).slice(1))).toBeNull();
   });
 
   it('작은 획과 구불구불한 선은 그대로 둔다', () => {

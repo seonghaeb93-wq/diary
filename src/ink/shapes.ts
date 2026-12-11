@@ -92,6 +92,96 @@ function rectangle(quad: XY[]): XY[] {
   ].map(([u, v]) => ({ x: u * c - v * s, y: u * s + v * c }));
 }
 
+/** 선분 ab까지의 거리 */
+function offSegment(p: XY, a: XY, b: XY): number {
+  const length = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+  const t = length ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / length)) : 0;
+  return Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y));
+}
+
+/** 그린 선에 가장 잘 맞는 세 꼭짓점. 잘 맞지 않으면 null */
+function fitTriangle(points: XY[], size: number): XY[] | null {
+  const loop = [...points, points[0]];
+  // 꼭짓점 후보: 조금이라도 꺾인 점들
+  let tolerance = size * 0.01;
+  let candidates = simplify(loop, tolerance);
+  while (candidates.length > 24) candidates = simplify(loop, (tolerance *= 1.3));
+  const samples = points.filter((_, i) => i % Math.ceil(points.length / 90) === 0);
+
+  let best: XY[] | null = null;
+  let bestError = Infinity;
+  for (let i = 0; i < candidates.length; i++) {
+    for (let j = i + 1; j < candidates.length; j++) {
+      for (let k = j + 1; k < candidates.length; k++) {
+        const [a, b, c] = [candidates[i], candidates[j], candidates[k]];
+        let sum = 0;
+        let worst = 0;
+        for (const p of samples) {
+          const d = Math.min(offSegment(p, a, b), offSegment(p, b, c), offSegment(p, c, a));
+          sum += d;
+          if (d > worst) worst = d;
+          if (worst > size * 0.08) break;
+        }
+        if (worst <= size * 0.08 && sum < bestError) [best, bestError] = [[a, b, c], sum];
+      }
+    }
+  }
+  if (!best || bestError / samples.length > size * 0.025) return null;
+
+  const [a, b, c] = best;
+  const area = Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
+  // 거의 한 줄로 겹친 것은 삼각형이 아니다.
+  return area > size * size * 0.03 ? best : null;
+}
+
+/**
+ * 따로 그은 직선 다섯 개가 별(★ 한붓그리기 모양)을 이루면 반듯한 별의 점 목록을 돌려준다.
+ */
+export function recognizeStarFromLines(strokes: Point[][]): Point[] | null {
+  if (strokes.length !== 5) return null;
+  const lines = strokes.map((stroke) => {
+    const a = { x: stroke[0][0], y: stroke[0][1] };
+    const b = { x: stroke[stroke.length - 1][0], y: stroke[stroke.length - 1][1] };
+    const chord = dist(a, b);
+    const straight = chord > 60 && stroke.every(([x, y]) => offLine({ x, y }, a, b) < chord * 0.12);
+    return straight ? { a, b, chord } : null;
+  });
+  if (lines.some((line) => !line)) return null;
+  const mean = lines.reduce((s, line) => s + line!.chord, 0) / 5;
+
+  // 열 개의 끝점이 두 개씩 모여 다섯 꼭짓점이 되어야 한다.
+  const tips: { points: XY[]; at: XY }[] = [];
+  const ends = lines.map((line) =>
+    [line!.a, line!.b].map((p) => {
+      let tip = tips.findIndex((t) => dist(t.at, p) < mean * 0.25);
+      if (tip < 0) tip = tips.push({ points: [], at: p }) - 1;
+      tips[tip].points.push(p);
+      return tip;
+    }),
+  );
+  if (tips.length !== 5 || tips.some((t) => t.points.length !== 2)) return null;
+
+  const corner = tips.map((t) => ({ x: (t.points[0].x + t.points[1].x) / 2, y: (t.points[0].y + t.points[1].y) / 2 }));
+  const center = { x: corner.reduce((s, p) => s + p.x, 0) / 5, y: corner.reduce((s, p) => s + p.y, 0) / 5 };
+  const radius = corner.reduce((s, p) => s + dist(p, center), 0) / 5;
+  if (corner.some((p) => Math.abs(dist(p, center) - radius) > radius * 0.35)) return null;
+
+  // 둘레 순서로 볼 때 모든 선이 한 꼭짓점을 건너뛰어야 별이다(바로 이으면 오각형).
+  const angles = corner.map((p) => Math.atan2(p.y - center.y, p.x - center.x));
+  const order = [0, 1, 2, 3, 4].sort((i, j) => angles[i] - angles[j]);
+  if (ends.some(([i, j]) => ![2, 3].includes(Math.abs(order.indexOf(i) - order.indexOf(j))))) return null;
+
+  // 각도의 평균은 벡터 합으로 구한다.
+  let sin = 0;
+  let cos = 0;
+  order.forEach((tip, i) => {
+    sin += Math.sin(angles[tip] - (i * 2 * Math.PI) / 5);
+    cos += Math.cos(angles[tip] - (i * 2 * Math.PI) / 5);
+  });
+  const shape = pentagram(center, radius, Math.atan2(sin, cos));
+  return [...shape, shape[0]].map((p): Point => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, 0.5]);
+}
+
 function closedShape(points: XY[]): XY[] | null {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
@@ -101,7 +191,10 @@ function closedShape(points: XY[]): XY[] | null {
   const found = corners(points, box, size);
   const n = found.length;
   const close = (shape: XY[]) => [...shape, shape[0]];
-  if (n < 3) return ellipse();
+  if (n < 3) {
+    const flat = fitTriangle(points, size);
+    return flat ? close(flat) : ellipse();
+  }
 
   const center = { x: found.reduce((s, p) => s + p.x, 0) / n, y: found.reduce((s, p) => s + p.y, 0) / n };
   const radii = found.map((p) => dist(p, center));
@@ -128,7 +221,10 @@ function closedShape(points: XY[]): XY[] | null {
     }
   }
 
-  if (n === 3) return close(found);
+  // 모서리가 더 잡혔거나 둔각이 있어도, 세 변으로 설명되면 그 모양 그대로의 삼각형이다.
+  const triangle = fitTriangle(points, size);
+  if (triangle) return close(triangle);
+
   if (n === 4) return close(rectangle(found));
   return ellipse() ?? (n <= 6 ? close(found) : null);
 

@@ -13,14 +13,6 @@ export function hasBarrel({ pointerType, button, buttons }: PenSignal): boolean 
   return button === 2 || button === 5 || (buttons & (2 | 32)) !== 0;
 }
 
-/**
- * 펜이 화면에 닿지 않은 상태의 신호에서 버튼 눌림을 읽는다.
- * 일부 갤럭시 기기는 떠 있을 때만 버튼을 알려 주며, 값이 1로 오기도 한다.
- */
-export function hoverBarrel({ pointerType, buttons, pressure }: PenSignal): boolean {
-  return pointerType === 'pen' && pressure === 0 && buttons !== 0;
-}
-
 let lastPen = -Infinity;
 let lastGesture = -Infinity;
 

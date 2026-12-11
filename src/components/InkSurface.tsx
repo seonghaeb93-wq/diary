@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { isDoubleTap, isTap, type Stroke } from '../ink/doubletap';
-import { gestureRecent, hasBarrel, hoverBarrel, markPen, penRecent } from '../ink/input';
+import { gestureRecent, hasBarrel, markPen, penRecent } from '../ink/input';
 import { render } from '../ink/render';
 import { store } from '../store/surfaces';
 import { eraser } from '../tools';
 import type { Item, Point, PointerTool, ToolSession } from '../tools/types';
-import { GRID_TEXT, selectionPoints } from './barrel';
+import { gridText, selectionPoints } from './barrel';
 
 export interface Brush {
   tool: PointerTool;
@@ -35,9 +35,6 @@ interface Props {
   children?: ReactNode;
 }
 
-/** 펜이 떠 있는 동안 마지막으로 알려 온 S펜 버튼 상태 */
-let barrelHeld = false;
-
 /** 캔버스 하나의 최대 픽셀 수. 태블릿 메모리를 넘기지 않는다. */
 const MAX_PIXELS = 9_000_000;
 
@@ -64,8 +61,6 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
   const liveCanvas = useRef<HTMLCanvasElement>(null);
   const [pixels, setPixels] = useState({ width: 0, height: 0 });
   const [draft, setDraft] = useState<Item[] | null>(null);
-  /** S펜 버튼용 글자판을 깔았는가 */
-  const [armed, setArmed] = useState(false);
   const writing = useRef<Writing | null>(null);
   const tap = useRef<{ pointerId: number; x: number; y: number; time: number } | null>(null);
   /** 글자 선택으로 지우는 중인 작업 */
@@ -145,8 +140,9 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
   }
 
   useEffect(() => {
-    if (!armed) return;
     const onSelection = () => {
+      // 평범한 펜·손가락·마우스가 닿아 있을 때의 선택은 지우개가 아니다.
+      if (writing.current || tap.current) return;
       const found = grid.current && selectionPoints(grid.current);
       if (!found) return;
       markPen();
@@ -166,12 +162,18 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
       document.removeEventListener('selectionchange', onSelection);
       finishSelecting();
     };
-  }, [armed, id]);
+  }, [id]);
+
+  /** 필기·누르기 신호가 정상으로 온 동안에는 글자가 선택되지 않게 한다(길게 누르기 방지). */
+  function lockGrid(locked: boolean) {
+    if (grid.current) grid.current.style.userSelect = locked ? 'none' : 'text';
+  }
 
   function onPointerDown(event: React.PointerEvent) {
     const point = toPoint(event);
     const { pointerType } = event;
     if (pointerType === 'pen') markPen();
+    lockGrid(true);
 
     const writes =
       pointerType === 'pen' ||
@@ -187,8 +189,8 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
     event.currentTarget.setPointerCapture(event.pointerId);
     tap.current = null;
 
-    // S펜 버튼(또는 지우개 끝)을 누른 채 쓰면 지우개
-    const penButton = hasBarrel(event) || (pointerType === 'pen' && barrelHeld);
+    // 버튼(또는 지우개 끝)을 접촉 신호로 알려 주는 기기에서는 바로 지우개
+    const penButton = hasBarrel(event);
     const session = startSession(penButton ? eraser : brush.tool, point, pointerType !== 'pen', items);
     writing.current = {
       pointerId: event.pointerId,
@@ -204,11 +206,11 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
     if (event.pointerType === 'pen') {
       markPen();
       if (!writing.current) {
-        barrelHeld = hoverBarrel(event);
-        // 화면에서 떨어진 신호가 오면 선택으로 지우던 것은 끝난 것이다.
+        // 떠 있는 신호: 선택으로 지우던 것은 끝났고, 다음 접촉을 위해 글자판을 풀어 둔다.
         if (event.pressure === 0) {
           finishSelecting();
-          setArmed(barrelHeld);
+          tap.current = null;
+          lockGrid(false);
         }
         // 버튼을 누른 채 대면 pointerdown 없이 움직임만 오는 기기가 있다.
         if (event.pressure > 0 && hasBarrel(event)) onPointerDown(event);
@@ -248,6 +250,7 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
   }
 
   function onPointerEnd(event: React.PointerEvent) {
+    lockGrid(false);
     if (writing.current?.pointerId === event.pointerId) {
       finishStroke(event.type === 'pointerup');
       return;
@@ -279,11 +282,10 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onTap, 
       <svg viewBox={`0 0 ${width} ${height}`}>{children}</svg>
       <canvas ref={inkCanvas} width={pixels.width} height={pixels.height} />
       <canvas ref={liveCanvas} width={pixels.width} height={pixels.height} />
-      {armed && (
-        <div ref={grid} className="barrel-grid" aria-hidden>
-          {GRID_TEXT}
-        </div>
-      )}
+      {/* S펜 버튼을 누른 채 대면 안드로이드가 이 글자를 선택한다 */}
+      <div ref={grid} className="barrel-grid" aria-hidden>
+        {gridText(pixels.width, pixels.height)}
+      </div>
     </div>
   );
 }
