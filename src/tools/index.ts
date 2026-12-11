@@ -9,7 +9,7 @@ import { pencil } from './pencil';
 import { text } from './text';
 import type { PointerTool, Tool } from './types';
 
-export const tools: Tool[] = [pen, pencil, brush, highlighter, eraser, lasso, text, finger, mouse, undo, redo, decorate];
+export const tools: Tool[] = [pen, pencil, brush, highlighter, eraser, lasso, text, finger, undo, redo, decorate, mouse];
 
 export const pointerTools = tools.filter((tool): tool is PointerTool => tool.kind === 'pointer');
 export { sticker, tape } from './decor';

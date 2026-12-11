@@ -165,6 +165,12 @@ button:disabled {
   box-shadow: none;
 }
 
+.chip img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
 .knob-preview {
   width: 36px;
   height: 36px;
@@ -1158,23 +1164,28 @@ main.rack-left .stage {
   border-radius: 0 0 6px 6px;
 }
 
-/* 덮은 책의 인덱스: 작은 책에는 작게 */
+/* 덮은 책의 인덱스: 작은 책에는 납작한 색인표 모양으로 작게 */
 .binder-closed .tab.right {
-  right: -5px;
+  right: -6px;
   width: 14px;
+  height: 14%;
+  border-radius: 0 2px 2px 0;
 }
 
 .binder-closed .tab.top,
 .binder-closed .tab.bottom {
-  height: 11px;
+  width: 22%;
+  height: 12px;
 }
 
 .binder-closed .tab.top {
   top: -5px;
+  border-radius: 2px 2px 0 0;
 }
 
 .binder-closed .tab.bottom {
   bottom: -5px;
+  border-radius: 0 0 2px 2px;
 }
 
 .binder-shut .tab.right {

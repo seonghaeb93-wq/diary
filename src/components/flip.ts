@@ -189,6 +189,54 @@ function flipCover(closed: HTMLElement, opened: HTMLElement, old: HTMLElement, p
   turn.onfinish = finish;
 }
 
+const appear = (elements: NodeListOf<Element>) => [...elements].map((element) => element.animate([{ opacity: 0 }, { opacity: 0, offset: 0.75 }, { opacity: 1 }], TIMING));
+
+/** 펼친 책(opened는 그 복사본)을 덮어 표지(cover)가 되게 한다. openCover를 거꾸로 한 모습이다. */
+export function closeCover(cover: HTMLElement, opened: HTMLElement, width: number, height: number) {
+  finishFlip();
+  const stage = cover.parentElement!;
+  const half = width / 2;
+  const [w, h] = [cover.offsetWidth, cover.offsetHeight];
+
+  // 표지 밑에 남는 오른쪽 장. 넘어오는 표지를 따라 옮겨 가며 사라진다.
+  const rest = place(clonePage(opened), 0, 0, width, height);
+  rest.style.clipPath = 'inset(0 0 0 50%)';
+
+  const leaf = place(document.createElement('div'), half, 0, half, height);
+  leaf.className = 'flip-leaf';
+  leaf.style.transformOrigin = 'left center';
+  const front = place(clonePage(cover), 0, 0, half, height);
+  front.classList.add('flip-face');
+  front.style.margin = '0';
+  const back = document.createElement('div');
+  back.className = 'flip-half flip-face back';
+  back.appendChild(place(clonePage(opened), 0, 0, width, height));
+  place(back, 0, 0, half, height);
+  leaf.append(front, back);
+  cover.style.visibility = 'hidden';
+  stage.append(rest, leaf);
+
+  const turn = leaf.animate(
+    [
+      { transform: 'translate(0px, 0px) perspective(1600px) rotateY(-180deg) scale(1, 1)' },
+      // 끝 모양은 닫힌 표지와 같은 크기다.
+      { transform: `translate(${-half}px, ${(h - height) / 2}px) perspective(1600px) rotateY(0deg) scale(${w / half}, ${h / height})` },
+    ],
+    TIMING,
+  );
+  const under = rest.animate([{ transform: 'translateX(0)', opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: `translateX(${-half}px)`, opacity: 0 }], TIMING);
+  const appearing = appear(stage.querySelectorAll('.tab, .shut'));
+  const finish = () => {
+    finishRunning = null;
+    [turn, under, ...appearing].forEach((animation) => animation.cancel());
+    leaf.remove();
+    rest.remove();
+    cover.style.visibility = '';
+  };
+  finishRunning = finish;
+  turn.onfinish = finish;
+}
+
 /** 닫힌 책의 표지를 왼쪽으로 넘겨 펼친다. 표지 뒷면이 펼친 책의 왼쪽 장이 된다. */
 export function openCover(body: HTMLElement, face: HTMLElement) {
   finishFlip();
@@ -213,6 +261,9 @@ export function openCover(body: HTMLElement, face: HTMLElement) {
 
   // 닫혀 있던 자리에서 시작해, 넘기면서 책등이 가운데로 간다.
   const slide = [{ transform: `translateX(${-half}px)` }, { transform: 'translateX(0)' }];
+  // 오른쪽 변의 인덱스는 책과 함께 움직이고, 나머지(위·아래 인덱스와 단추)는 다 펼쳐진 뒤에 나타난다.
+  const riding = [...stage.querySelectorAll('.tab.right')].map((tab) => tab.animate(slide, TIMING));
+  const appearing = appear(stage.querySelectorAll('.tab.top, .tab.bottom, .shut, .binder-small'));
   const turn = leaf.animate(
     [{ transform: `translateX(${-half}px) perspective(1600px) rotateY(0deg)` }, { transform: 'translateX(0) perspective(1600px) rotateY(-180deg)' }],
     TIMING,
@@ -220,8 +271,7 @@ export function openCover(body: HTMLElement, face: HTMLElement) {
   const moving = body.animate(slide, TIMING);
   const finish = () => {
     finishRunning = null;
-    turn.cancel();
-    moving.cancel();
+    [turn, moving, ...riding, ...appearing].forEach((animation) => animation.cancel());
     leaf.remove();
     body.style.clipPath = '';
   };

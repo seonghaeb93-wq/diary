@@ -7,7 +7,7 @@ import { StickerArt } from '../decor/DecorShapes';
 import { arranged, moveTo } from '../decor/geometry';
 import { assets } from '../store/assets';
 import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
-import { clonePage, coverWith, finishFlip, flip, openCover } from './flip';
+import { clonePage, closeCover, coverWith, finishFlip, flip, openCover } from './flip';
 import { Floating } from './Floating';
 import { PageMenu } from './PageMenu';
 import { RoundWord } from './RoundWord';
@@ -108,7 +108,7 @@ const FLICK = 250;
 const ALONG = 82;
 
 /** 다이어리 밖으로 튀어나온 인덱스. 끌어서 위·오른쪽·아래 변의 원하는 자리로 옮긴다. */
-function Tabs({ book, marks, closed, onChange, onOpen }: { book: Leaf[]; marks: Prefs['bookmarks']; closed: boolean; onChange(marks: Prefs['bookmarks']): void; onOpen(page: number): void }) {
+function Tabs({ book, marks, closed, small, onChange, onOpen }: { book: Leaf[]; marks: Prefs['bookmarks']; closed: boolean; small: boolean; onChange(marks: Prefs['bookmarks']): void; onOpen(page: number): void }) {
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   const index = (key: string) => book.findIndex((leaf) => leaf.key === key);
@@ -123,12 +123,15 @@ function Tabs({ book, marks, closed, onChange, onOpen }: { book: Leaf[]; marks: 
     return Math.max(MIN_AT, same.findIndex(([other]) => other === page) / Math.max(5, same.length - 1));
   };
 
+  // 작은 책은 왼쪽에 링 자리(5px)가 있어, 위·아래 인덱스는 표지 폭(90%) 안에 놓는다.
+  const along = (side: Mark['side'], percent: number) => (small && side !== 'right' ? `calc(5px + ${percent * 0.9}%)` : `${percent}%`);
+
   return sorted.map(([page, mark]) => (
     <button
       key={page}
       className={`tab ${mark.side}`}
       // 겹치면 앞 장 것이 위에 보인다. 덮은 책에서는 표지 뒤로 들어가 튀어나온 부분만 보인다.
-      style={{ background: mark.color, zIndex: closed ? -index(page) - 1 : book.length - index(page), [mark.side === 'right' ? 'top' : 'left']: `${3 + spot(page) * ALONG}%` }}
+      style={{ background: mark.color, zIndex: closed ? -index(page) - 1 : book.length - index(page), [mark.side === 'right' ? 'top' : 'left']: along(mark.side, 3 + spot(page) * ALONG) }}
       title={book[index(page)].name}
       aria-label={`${book[index(page)].name} 인덱스`}
       onPointerDown={(event) => {
@@ -218,6 +221,15 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
     lifting.current = clonePage(element);
     setView('open');
   };
+  /** 손으로 덮는 중인 펼친 책의 모습 */
+  const closing = useRef<{ copy: HTMLElement; width: number; height: number } | null>(null);
+  const shutCover = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const from = closing.current;
+    closing.current = null;
+    const face = shutCover.current;
+    if (view === 'shut' && from && face) closeCover(face, from.copy, from.width, from.height);
+  }, [view]);
   useLayoutEffect(() => {
     const face = lifting.current;
     if (view !== 'open' || !face || !body.current) return;
@@ -276,7 +288,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
   }, [spread]);
 
   /**
-   * 펼친 장 위에서 옆으로 밀면 넘긴다. 첫 장에서 오른쪽으로, 끝 장에서 왼쪽으로 밀면 덮어 작게 둔다.
+   * 펼친 장 위에서 옆으로 밀면 넘긴다. 첫 장에서 오른쪽으로, 끝 장에서 왼쪽으로 밀면 큰 표지로 덮는다.
    * 책 밖에 놓으면 스티커 끌어다 붙이기다.
    */
   const swipe = (event: React.PointerEvent) => {
@@ -309,7 +321,11 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
       const turned = shown + (dx < 0 ? 1 : -1);
       if (turned < 0 || turned >= spreads) {
         finishFlip();
-        setView('icon');
+        setDoomed(null);
+        // 첫 장에서 덮을 때는 책장처럼 넘어와 표지가 된다.
+        const open = body.current;
+        if (turned < 0 && open) closing.current = { copy: clonePage(open), width: open.offsetWidth, height: open.offsetHeight };
+        setView('shut');
       } else turnTo(turned);
     };
     window.addEventListener('pointermove', move);
@@ -568,6 +584,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
       {view === 'shut' && (
         <>
           <button
+            ref={shutCover}
             className="binder-cover big"
             aria-label="스티커 다이어리 펼치기"
             onClick={(event) => openBook(event.currentTarget)}
@@ -624,7 +641,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
           {close}
         </>
       )}
-      <Tabs book={book} marks={marks} closed={!open} onChange={onMarks} onOpen={openAt} />
+      <Tabs book={book} marks={marks} closed={!open} small={view === 'icon'} onChange={onMarks} onOpen={openAt} />
       {making !== null && (
         <StickerMaker
           pages={assets.pages()}

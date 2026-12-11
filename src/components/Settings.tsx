@@ -165,12 +165,14 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
         </div>
         <h3>손잡이</h3>
         <div className="row">
-          {knobPicture(prefs.knob) && <img className="knob-preview" src={knobPicture(prefs.knob)} alt="지금 손잡이 그림" />}
+          {/* 직접 넣은 사진일 때만 따로 보여 준다. 오리는 단추에 그림이 있다. */}
+          {prefs.knob && prefs.knob !== 'circle' && <img className="knob-preview" src={prefs.knob} alt="지금 손잡이 그림" />}
           <button className="chip" onClick={addKnob}>
             <ImagePlus size={16} aria-hidden />
             사진에서 누끼 따기
           </button>
           <button className="chip" aria-pressed={!prefs.knob} onClick={() => onChange({ knob: '' })}>
+            <img src={knobPicture('')} alt="" />
             오리
           </button>
           <button className="chip" aria-pressed={prefs.knob === 'circle'} onClick={() => onChange({ knob: 'circle' })}>

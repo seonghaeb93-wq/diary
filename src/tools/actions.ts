@@ -38,7 +38,7 @@ export const mouse: ActionTool = {
   id: 'mouse',
   label: '마우스로 쓰기',
   icon: Mouse,
-  group: 'write',
+  group: 'settings',
   run: (app) => app.toggleMouse(),
   active: (app) => app.mouse,
   hidden: () => isApp,
