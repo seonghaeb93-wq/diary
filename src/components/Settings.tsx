@@ -133,7 +133,7 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             </button>
           ))}
         </div>
-        <h3>굵기 손잡이</h3>
+        <h3>손잡이</h3>
         <div className="row">
           {prefs.knob && <img className="knob-preview" src={prefs.knob} alt="지금 손잡이 그림" />}
           <button className="chip" onClick={addKnob}>
