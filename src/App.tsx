@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { config } from '../diary.config';
 import { LAST_LEAF, leafFromHash, leafHash, leafName, leafOfMonth, monthOf } from './book';
 import { PAGE, PANEL, calendarCells, cellAt, dateKey, miniCells, monthKey } from './calendar/grid';
-import { monthAt, yearBlocks } from './calendar/year';
 import { CoverBackground } from './components/CoverBackground';
 import { saveImage } from './components/exportImage';
 import { clonePage, coverWith, finishFlip, flip } from './components/flip';
@@ -316,11 +315,6 @@ export function App() {
               width={PAGE.width}
               height={PAGE.height}
               zoom={zoom.settled}
-              onTap={(x, y) => {
-                const picked = monthAt(yearBlocks(config.year), x, y);
-                if (picked) location.hash = monthKey(config.year, picked);
-              }}
-              isTapZone={(x, y) => !!monthAt(yearBlocks(config.year), x, y)}
               {...common}
             >
               <YearBackground year={config.year} holidays={holidays ?? {}} theme={theme} today={today} written={written} />
