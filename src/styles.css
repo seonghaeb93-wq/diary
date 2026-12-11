@@ -314,7 +314,7 @@ main {
   overflow: hidden;
 }
 
-header {
+main > header {
   position: relative;
   z-index: 12;
 }

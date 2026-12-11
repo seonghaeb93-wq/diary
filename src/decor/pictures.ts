@@ -15,5 +15,5 @@ export const TICKETS = page('티켓', 'ticket');
 export const PLANTS = page('식물', 'plant');
 /** 나무·도토리와 꽃 */
 export const TREES = page('식물 2', 'tree');
-/** 다이어리 로고(오리) */
+/** 다이어리 로고(오리). 스티커북의 '내 스티커' 장 맨 앞에 기본으로 놓인다. */
 export const LOGO = page('로고', 'logo');

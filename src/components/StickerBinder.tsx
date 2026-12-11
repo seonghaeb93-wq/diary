@@ -3,6 +3,7 @@ import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, Maximize2, Minus, Penci
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { ALL_PAGES, PAGE_NO } from '../decor/catalog';
+import { LOGO } from '../decor/pictures';
 import { StickerArt } from '../decor/DecorShapes';
 import { arranged, moveTo } from '../decor/geometry';
 import { MADE, assets } from '../store/assets';
@@ -78,7 +79,7 @@ function leaves(order: Prefs['order']): Leaf[] {
     ...split('cover', '표지', 'cover', covers, PER_COVER),
     ...split('mine', '내 이미지', 'mine', arranged(own.filter((asset) => !asset.page).map((asset) => asset.id), order.mine), PER_MINE),
     // 올가미로 만든 스티커는 내 이미지 바로 옆 장에 모은다. 비어 있어도 자리는 있다.
-    ...split(`c:${MADE}`, MADE, 'custom', arranged(own.filter((asset) => asset.page === MADE).map((asset) => asset.id), order[`c:${MADE}`]), PER_PAGE),
+    ...split(`c:${MADE}`, MADE, 'custom', arranged([...LOGO.arts.map((art) => art.id), ...own.filter((asset) => asset.page === MADE).map((asset) => asset.id)], order[`c:${MADE}`]), PER_PAGE),
     ...ALL_PAGES.map((page): Leaf => {
       const key = `a:${PAGE_NO[page.title]}`;
       const ids = arranged(page.arts.map((art) => art.id), order[key]);
@@ -462,7 +463,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
     </button>
   );
 
-  const names = new Map(ALL_PAGES.flatMap((p) => p.arts).map((art) => [art.id, art.name]));
+  const names = new Map([...ALL_PAGES.flatMap((p) => p.arts), ...LOGO.arts].map((art) => [art.id, art.name]));
   const page = (index: number) => {
     const leaf = book[index];
     if (!leaf) return <section className="binder-page" key={`empty-${index}`} />;
@@ -544,7 +545,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
           // 계획표는 아홉 개가 장을 가득 채운다.
           <div className={leaf.title === '계획' && leaf.kind === 'art' ? 'stickers nine' : 'stickers'}>
             {leaf.ids.map((id) =>
-              leaf.kind === 'art' ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, leaf.kind === 'mine' && framed ? `frame:${id}` : id, leaf.name, id),
+              leaf.kind === 'art' || names.has(id) ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, leaf.kind === 'mine' && framed ? `frame:${id}` : id, leaf.name, id),
             )}
           </div>
         )}
