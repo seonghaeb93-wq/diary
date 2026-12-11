@@ -27,11 +27,31 @@ function fail(message: string, cause: unknown) {
   emit();
 }
 
+/** 같은 다이어리를 연 다른 창(설치한 앱과 크롬 등). 모르고 덮어쓰지 않게 알려 준다. */
+const peers = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('diary-surfaces');
+if (peers) {
+  peers.onmessage = ({ data: id }: MessageEvent<string>) => {
+    database
+      .then((db) => db.get('surfaces', id) as Promise<SurfaceRecord | undefined>)
+      .then((record) => {
+        if (!record) return;
+        cache.set(id, record.items);
+        // 옛 상태로 되돌리면 다른 창에서 쓴 것이 사라지므로 이 장의 기록은 버린다.
+        for (const stack of [undoStack, redoStack]) {
+          for (let i = stack.length - 1; i >= 0; i--) if (stack[i].id === id) stack.splice(i, 1);
+        }
+        emit();
+      })
+      .catch((cause) => fail('다른 창에서 바뀐 필기를 읽지 못했습니다. 새로고침해 주세요.', cause));
+  };
+}
+
 function write(id: string, items: Item[]) {
   cache.set(id, items);
   emit();
   database
     .then((db) => db.put('surfaces', { id, items, updatedAt: Date.now() } satisfies SurfaceRecord))
+    .then(() => peers?.postMessage(id))
     .catch((cause) => fail('저장하지 못했습니다. 저장 공간을 확인해 주세요.', cause));
 }
 

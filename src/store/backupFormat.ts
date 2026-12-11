@@ -64,13 +64,14 @@ const numbers = (...values: unknown[]) => values.every(Number.isFinite);
 
 function isItem(value: unknown): value is Item {
   const item = value as Item;
-  if (!item || typeof item.id !== 'string') return false;
+  if (!item || typeof item.id !== 'string' || item.id.length > 80) return false;
   if (item.type === 'tape') return isName(item.pattern) && numbers(item.x1, item.y1, item.x2, item.y2, item.width);
   if (item.type === 'sticker') return isName(item.art) && numbers(item.x, item.y, item.size, item.rotation);
   return (
     item.type === 'stroke' &&
     ['pen', 'pencil', 'highlighter'].includes(item.tool) &&
     typeof item.color === 'string' &&
+    item.color.length <= 40 &&
     Number.isFinite(item.size) &&
     Array.isArray(item.points) &&
     item.points.length > 0 &&
@@ -134,6 +135,21 @@ export function parseBackup(text: string): Backup {
     (a) => isName(a?.id) && ['sticker', 'cover', 'tape'].includes(a.kind) && isImageData(a.data),
   );
   return { ...data, customColors: colors.map((c) => (isColor(c) ? c : null)), assets, prefs: cleanPrefs(data.prefs) };
+}
+
+const DAY = 86_400_000;
+export const REMIND_DAYS = 14;
+
+/**
+ * 백업하지 않은 필기가 REMIND_DAYS일 넘게 쌓였으면 며칠째인지, 아니면 null.
+ * 한 번도 백업하지 않았으면 가장 오래된 필기부터 센다.
+ */
+export function backupAge(lastBackup: number, records: SurfaceRecord[], now: number): number | null {
+  const written = records.filter((r) => r.items.length);
+  if (!written.some((r) => r.updatedAt > lastBackup)) return null;
+  const since = lastBackup || Math.min(...written.map((r) => r.updatedAt));
+  const days = Math.floor((now - since) / DAY);
+  return days >= REMIND_DAYS ? days : null;
 }
 
 /** 지금 필기에 없는 것만 뒤에 더한다. 더할 것이 없으면 지금 목록을 그대로 돌려준다. */

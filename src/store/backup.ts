@@ -1,11 +1,18 @@
 // 필기를 파일 하나로 내보내고 다시 가져온다.
 // 가져오기는 합치기만 한다. 지금 있는 필기는 지우거나 덮어쓰지 않는다.
-import { isColor, makeBackup, mergeColors, mergeItems, parseBackup } from './backupFormat';
+import { backupAge, isColor, makeBackup, mergeColors, mergeItems, parseBackup } from './backupFormat';
 import { assets } from './assets';
 import { prefs } from './prefs';
 import { store } from './surfaces';
 
 const COLORS = 'diary.customColors';
+const LAST = 'diary.lastBackup';
+
+/** 백업할 때가 지났으면 알릴 말, 아니면 빈 문자열 */
+export async function backupReminder(): Promise<string> {
+  const days = backupAge(Number(localStorage.getItem(LAST)) || 0, await store.all(), Date.now());
+  return days === null ? '' : `백업하지 않은 필기가 ${days}일째예요. 위쪽의 ↓ 단추로 파일을 받아 두세요.`;
+}
 
 function savedColors(): (string | null)[] {
   try {
@@ -27,6 +34,7 @@ export async function exportBackup(): Promise<string> {
   link.href = url;
   link.download = `diary-backup-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}.json`;
   link.click();
+  localStorage.setItem(LAST, String(now.getTime()));
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   // 앱 안의 브라우저는 파일 저장을 막는 경우가 있다.
   if (/KAKAOTALK/i.test(navigator.userAgent)) return '카카오톡 안에서는 파일이 저장되지 않을 수 있어요. 크롬이나 설치한 앱에서 열어 주세요.';

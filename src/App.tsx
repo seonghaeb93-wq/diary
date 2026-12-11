@@ -19,7 +19,7 @@ import { Toolbar } from './components/Toolbar';
 import { useZoom } from './components/useZoom';
 import { YearBackground } from './components/YearBackground';
 import { holidaysFor } from './holidays';
-import { chooseBackup, exportBackup } from './store/backup';
+import { backupReminder, chooseBackup, exportBackup } from './store/backup';
 import { install } from './store/install';
 import { prefs } from './store/prefs';
 import { store } from './store/surfaces';
@@ -66,6 +66,12 @@ export function App() {
   const look = useSyncExternalStore(prefs.subscribe, prefs.get);
   const theme = themeFor(look.theme, look.ink);
   useEffect(() => store.loadAll(), []);
+  useEffect(() => {
+    backupReminder().then(
+      (message) => message && setNotice(message),
+      (cause) => console.warn('백업 시기를 확인하지 못했습니다.', cause),
+    );
+  }, []);
 
   const zoom = useZoom({
     canNext: leaf < LAST_LEAF,

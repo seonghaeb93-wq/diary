@@ -15,6 +15,15 @@ function load(): Prefs {
 
 let current = load();
 
+// 다른 창에서 바꾼 설정을 따라간다. 그러지 않으면 다음 저장이 그 변경을 덮는다.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== KEY) return;
+    current = load();
+    listeners.forEach((listener) => listener());
+  });
+}
+
 export const prefs = {
   subscribe(listener: () => void) {
     listeners.add(listener);
