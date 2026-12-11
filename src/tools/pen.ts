@@ -1,3 +1,4 @@
+import { PenTool } from 'lucide-react';
 import { strokeSession } from './stroke';
 import type { PointerTool } from './types';
 
@@ -5,7 +6,7 @@ export const pen: PointerTool = {
   kind: 'pointer',
   id: 'pen',
   label: '펜',
-  icon: '✏️',
+  icon: PenTool,
   group: 'write',
   palette: 'penColors',
   sizes: [2, 3.5, 6],

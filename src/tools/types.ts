@@ -1,9 +1,14 @@
+import type { LucideIcon } from 'lucide-react';
+import type { Grain } from '../ink/grain';
+
 export type Point = [x: number, y: number, pressure: number];
 
 export interface StrokeItem {
   type: 'stroke';
   id: string;
-  tool: 'pen' | 'highlighter';
+  tool: 'pen' | 'pencil' | 'highlighter';
+  /** 연필 질감 */
+  grain?: Grain;
   color: string;
   size: number;
   /** 마우스처럼 필압이 없는 입력 */
@@ -19,6 +24,7 @@ export interface ToolContext {
   items: Item[];
   color: string;
   size: number;
+  grain?: Grain;
   simulatePressure: boolean;
   /** 그리는 중인 항목 표시 */
   preview(item: Item | null): void;
@@ -36,7 +42,7 @@ export interface ToolSession {
 interface ToolBase {
   id: string;
   label: string;
-  icon: string;
+  icon: LucideIcon;
   /** 도구 모음에서 같은 묶음끼리 붙여 놓는다 */
   group: string;
 }
@@ -47,6 +53,8 @@ export interface PointerTool extends ToolBase {
   palette?: 'penColors' | 'highlighterColors';
   sizes: number[];
   defaultSize: number;
+  /** 같은 도구 안에서 고르는 종류. 첫 번째가 기본값 */
+  variants?: { id: Grain; label: string }[];
   start(context: ToolContext, point: Point): ToolSession;
 }
 

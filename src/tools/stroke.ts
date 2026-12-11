@@ -6,6 +6,7 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
     // randomUUID는 https가 아니면(와이파이 주소 접속) 없다.
     id: crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
     tool,
+    ...(context.grain && { grain: context.grain }),
     color: context.color,
     size: context.size,
     simulatePressure: context.simulatePressure,

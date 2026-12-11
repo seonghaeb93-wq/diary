@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { hasBarrel, hoverBarrel } from './ink/input';
+import { HOME, MAX_SCALE, clampView, zoomAt } from './ink/view';
 import { calendarCells, miniCells, CALENDAR } from './calendar/grid';
 import holidays from './holidays/KR/2027.json';
 import { takeLast } from './store/history';
@@ -68,5 +70,40 @@ describe('지우개와 되돌리기', () => {
     ];
     expect(takeLast(stack, ['month:2027-01'])?.id).toBe('month:2027-01');
     expect(stack.map((c) => c.id)).toEqual(['month:2027-02']);
+  });
+});
+
+describe('S펜 버튼', () => {
+  const pen = { pointerType: 'pen', button: 0, buttons: 1, pressure: 0.5 };
+
+  it('평소 필기는 지우개가 아니다', () => {
+    expect(hasBarrel(pen)).toBe(false);
+    expect(hoverBarrel({ ...pen, button: -1, buttons: 0, pressure: 0 })).toBe(false);
+  });
+
+  it('버튼 신호를 알아본다', () => {
+    expect(hasBarrel({ ...pen, button: 2, buttons: 2 })).toBe(true);
+    expect(hasBarrel({ ...pen, button: 5, buttons: 32 })).toBe(true);
+    expect(hoverBarrel({ ...pen, button: -1, buttons: 1, pressure: 0 })).toBe(true);
+    expect(hasBarrel({ ...pen, pointerType: 'mouse', button: 2 })).toBe(false);
+  });
+});
+
+describe('확대', () => {
+  const page = { width: 800, height: 500 };
+  const stage = { width: 800, height: 600 };
+
+  it('1배 밑으로는 줄지 않고 원래 자리로 돌아온다', () => {
+    expect(clampView({ scale: 0.4, x: 50, y: 50 }, page, stage)).toEqual(HOME);
+    expect(clampView({ scale: 9, x: 0, y: 0 }, page, stage).scale).toBe(MAX_SCALE);
+  });
+
+  it('페이지가 화면 밖으로 벗어나지 않는다', () => {
+    expect(clampView({ scale: 2, x: 9999, y: -9999 }, page, stage)).toEqual({ scale: 2, x: 400, y: -200 });
+  });
+
+  it('손가락 아래 지점이 그대로 있다', () => {
+    const at = { x: 100, y: 40 };
+    expect(zoomAt(HOME, 2, at, at)).toEqual({ scale: 2, x: -100, y: -40 });
   });
 });

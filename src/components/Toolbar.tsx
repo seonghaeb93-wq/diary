@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import type { Grain } from '../ink/grain';
 import { tools } from '../tools';
 import type { AppActions, PointerTool } from '../tools/types';
 
@@ -8,12 +9,14 @@ interface Props {
   color: string;
   size: number;
   palette: string[];
+  variant?: string;
+  onVariant(variant: Grain): void;
   onTool(tool: PointerTool): void;
   onColor(color: string): void;
   onSize(size: number): void;
 }
 
-export function Toolbar({ app, current, color, size, palette, onTool, onColor, onSize }: Props) {
+export function Toolbar({ app, current, color, size, palette, variant, onVariant, onTool, onColor, onSize }: Props) {
   const shown = tools.filter((tool) => !(tool.kind === 'action' && tool.hidden?.(app)));
 
   return (
@@ -28,9 +31,20 @@ export function Toolbar({ app, current, color, size, palette, onTool, onColor, o
             disabled={tool.kind === 'action' && tool.disabled?.(app)}
             onClick={() => (tool.kind === 'pointer' ? onTool(tool) : tool.run(app))}
           >
-            {tool.icon}
+            <tool.icon size={20} aria-hidden />
           </button>
         </Fragment>
+      ))}
+      {current.variants && <span className="divider" />}
+      {current.variants?.map((option) => (
+        <button
+          key={option.id}
+          className="chip"
+          aria-pressed={option.id === variant}
+          onClick={() => onVariant(option.id)}
+        >
+          {option.label}
+        </button>
       ))}
       <span className="divider" />
       {current.sizes.map((option, i) => (

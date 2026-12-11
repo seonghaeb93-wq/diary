@@ -1,15 +1,19 @@
+import { Maximize2, RotateCcw, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { config } from '../diary.config';
 import { PAGE, PANEL, calendarCells, cellAt, miniCells, monthKey } from './calendar/grid';
 import { InkSurface, type Brush } from './components/InkSurface';
 import { MonthBackground } from './components/MonthBackground';
 import { PanelBackground } from './components/PanelBackground';
+import { PenDebug } from './components/PenDebug';
 import { Toolbar } from './components/Toolbar';
+import { useZoom } from './components/useZoom';
 import { holidaysFor } from './holidays';
 import { install } from './store/install';
 import { store } from './store/surfaces';
 import { theme } from './themes';
 import { eraser, pen, pointerTools } from './tools';
+import type { Grain } from './ink/grain';
 import type { AppActions, PointerTool } from './tools/types';
 
 const holidays = holidaysFor(config.country, config.year);
@@ -24,7 +28,7 @@ function monthFromHash(): number {
 }
 
 const toolDefaults = Object.fromEntries(
-  pointerTools.map((tool) => [tool.id, { color: tool.palette ? theme[tool.palette][0] : '', size: tool.defaultSize }]),
+  pointerTools.map((tool) => [tool.id, { color: tool.palette ? theme[tool.palette][0] : '', size: tool.defaultSize, grain: tool.variants?.[0].id }]),
 );
 
 export function App() {
@@ -36,6 +40,10 @@ export function App() {
   const [mouseWrites, setMouseWrites] = useState(false);
   useSyncExternalStore(store.subscribe, store.version);
   const canInstall = useSyncExternalStore(install.subscribe, install.available);
+
+  const zoom = useZoom();
+  const { reset } = zoom;
+  useEffect(() => reset(), [month, reset]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -82,7 +90,7 @@ export function App() {
     panelTitle = `${m}월 ${d}일 (${weekday}) ${holidays?.[selected] ?? ''}`;
   }
 
-  const set = (change: Partial<{ color: string; size: number }>) =>
+  const set = (change: Partial<{ color: string; size: number; grain: Grain }>) =>
     setSettings((all) => ({ ...all, [tool.id]: { ...all[tool.id], ...change } }));
 
   const toolbar = (
@@ -92,6 +100,8 @@ export function App() {
       color={brush.color}
       size={brush.size}
       palette={tool.palette ? theme[tool.palette] : []}
+      variant={brush.grain}
+      onVariant={(grain) => set({ grain })}
       onTool={setTool}
       onColor={(color) => set({ color })}
       onSize={(size) => set({ size })}
@@ -107,7 +117,7 @@ export function App() {
   };
 
   const panel = (className: string, style?: CSSProperties) => (
-    <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} brush={brush} className={className} style={style}>
+    <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} brush={brush} zoom={className === 'panel' ? zoom.settled : 1} className={className} style={style}>
       <PanelBackground title={panelTitle} theme={theme} />
     </InkSurface>
   );
@@ -128,14 +138,19 @@ export function App() {
       {store.error() && <p role="alert">{store.error()}</p>}
       {!holidays && <p role="alert">{config.year}년 {config.country} 공휴일 파일이 없어 공휴일을 표시하지 않습니다.</p>}
 
-      <div className="stage">
-        <div className="page">
+      <div className="stage" ref={zoom.stage}>
+        <div
+          className="page"
+          ref={zoom.page}
+          style={zoom.view.scale > 1 ? { transform: `translate(${zoom.view.x}px, ${zoom.view.y}px) scale(${zoom.view.scale})` } : undefined}
+        >
           <InkSurface
             key={monthId}
             id={monthId}
             width={PAGE.width}
             height={PAGE.height}
             brush={brush}
+            zoom={zoom.settled}
             onTap={(x, y) => {
               const cell = cellAt(cells, x, y);
               if (cell) select(cell.date);
@@ -151,15 +166,21 @@ export function App() {
           {!expanded && panel('panel', panelStyle)}
           <div className="panel-buttons" style={{ top: panelStyle.top, right: percent(PAGE.width - PANEL.x - PANEL.width, PAGE.width) }}>
             <button title="크게 보기" aria-label="크게 보기" onClick={() => setExpanded(true)}>
-              ⤢
+              <Maximize2 size={15} aria-hidden />
             </button>
             {selected && (
               <button title="닫기" aria-label="닫기" onClick={() => setSelected(null)}>
-                ✕
+                <X size={16} aria-hidden />
               </button>
             )}
           </div>
         </div>
+        {zoom.view.scale > 1 && (
+          <button className="zoom-reset" onClick={reset}>
+            <RotateCcw size={15} aria-hidden />
+            {Math.round(zoom.view.scale * 100)}% · 원래 크기
+          </button>
+        )}
       </div>
 
       {expanded && (
@@ -173,6 +194,7 @@ export function App() {
           </div>
         </div>
       )}
+      {new URLSearchParams(location.search).has('pen') && <PenDebug />}
     </main>
   );
 }

@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import type { Grain } from '../ink/grain';
+import { gestureRecent, hasBarrel, hoverBarrel, markPen, penRecent } from '../ink/input';
 import { render } from '../ink/render';
 import { store } from '../store/surfaces';
 import { eraser } from '../tools';
@@ -8,6 +10,7 @@ export interface Brush {
   tool: PointerTool;
   color: string;
   size: number;
+  grain?: Grain;
   eraserSize: number;
   mouseWrites: boolean;
 }
@@ -17,6 +20,8 @@ interface Props {
   width: number;
   height: number;
   brush: Brush;
+  /** 확대 배율. 글씨가 흐려지지 않게 해상도를 맞춘다. */
+  zoom?: number;
   /** 손가락(또는 마우스 클릭)으로 누른 위치 */
   onTap?(x: number, y: number): void;
   /** 마우스로 쓰는 중에도 클릭을 선택으로 처리할 곳(날짜 숫자) */
@@ -26,9 +31,13 @@ interface Props {
   children?: ReactNode;
 }
 
-let lastPenTime = 0;
+/** 펜이 떠 있는 동안 마지막으로 알려 온 S펜 버튼 상태 */
+let barrelHeld = false;
 
-export function InkSurface({ id, width, height, brush, onTap, isTapZone, className, style, children }: Props) {
+/** 캔버스 하나의 최대 픽셀 수. 태블릿 메모리를 넘기지 않는다. */
+const MAX_PIXELS = 9_000_000;
+
+export function InkSurface({ id, width, height, brush, zoom = 1, onTap, isTapZone, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
   const liveCanvas = useRef<HTMLCanvasElement>(null);
@@ -54,14 +63,16 @@ export function InkSurface({ id, width, height, brush, onTap, isTapZone, classNa
   useLayoutEffect(() => {
     const element = box.current!;
     const measure = () => {
-      const ratio = window.devicePixelRatio || 1;
+      const density = window.devicePixelRatio || 1;
+      const area = element.clientWidth * element.clientHeight || 1;
+      const ratio = Math.min(density * zoom, Math.max(density, Math.sqrt(MAX_PIXELS / area)));
       setPixels({ width: Math.round(element.clientWidth * ratio), height: Math.round(element.clientHeight * ratio) });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [zoom]);
 
   useLayoutEffect(() => {
     render(inkCanvas.current!, draft ?? items ?? [], width);
@@ -80,7 +91,7 @@ export function InkSurface({ id, width, height, brush, onTap, isTapZone, classNa
   function onPointerDown(event: React.PointerEvent) {
     const point = toPoint(event);
     const { pointerType } = event;
-    if (pointerType === 'pen') lastPenTime = performance.now();
+    if (pointerType === 'pen') markPen();
 
     const writes =
       pointerType === 'pen' ||
@@ -97,13 +108,14 @@ export function InkSurface({ id, width, height, brush, onTap, isTapZone, classNa
     tap.current = null;
 
     // S펜 버튼(또는 지우개 끝)을 누른 채 쓰면 지우개
-    const penButton = pointerType === 'pen' && (event.buttons & (2 | 32)) !== 0;
+    const penButton = hasBarrel(event) || (pointerType === 'pen' && barrelHeld);
     const tool = penButton ? eraser : brush.tool;
     const session = tool.start(
       {
         items,
         color: brush.color,
         size: tool === eraser ? brush.eraserSize : brush.size,
+        grain: tool.variants ? brush.grain : undefined,
         simulatePressure: pointerType !== 'pen',
         preview: (item) => render(liveCanvas.current!, item ? [item] : [], width),
         draft: setDraft,
@@ -115,8 +127,15 @@ export function InkSurface({ id, width, height, brush, onTap, isTapZone, classNa
   }
 
   function onPointerMove(event: React.PointerEvent) {
+    if (event.pointerType === 'pen') {
+      markPen();
+      if (!writing.current) {
+        barrelHeld = hoverBarrel(event);
+        // 버튼을 누른 채 대면 pointerdown 없이 움직임만 오는 기기가 있다.
+        if (event.pressure > 0 && hasBarrel(event)) onPointerDown(event);
+      }
+    }
     if (writing.current?.pointerId !== event.pointerId) return;
-    lastPenTime = event.pointerType === 'pen' ? performance.now() : lastPenTime;
     const native = event.nativeEvent;
     const coalesced = native.getCoalescedEvents?.() ?? [];
     writing.current.session.move((coalesced.length ? coalesced : [native]).map(toPoint));
@@ -133,9 +152,9 @@ export function InkSurface({ id, width, height, brush, onTap, isTapZone, classNa
     tap.current = null;
 
     // 손바닥이 닿은 것을 누르기로 보지 않는다.
-    const palm = event.pointerType === 'touch' && performance.now() - lastPenTime < 600;
+    const palm = event.pointerType === 'touch' && penRecent();
     const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10;
-    if (event.type !== 'pointerup' || palm || moved || performance.now() - start.time > 500) return;
+    if (event.type !== 'pointerup' || palm || gestureRecent() || moved || performance.now() - start.time > 500) return;
     const [x, y] = toPoint(event);
     onTap?.(x, y);
   }

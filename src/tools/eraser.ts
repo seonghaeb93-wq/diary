@@ -1,3 +1,4 @@
+import { Eraser } from 'lucide-react';
 import type { Item, Point, PointerTool } from './types';
 
 /** 점 p에서 선분 ab까지의 거리 */
@@ -32,7 +33,7 @@ export const eraser: PointerTool = {
   kind: 'pointer',
   id: 'eraser',
   label: '지우개',
-  icon: '🧽',
+  icon: Eraser,
   group: 'write',
   sizes: [8, 18, 36],
   defaultSize: 18,
