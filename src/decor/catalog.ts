@@ -154,7 +154,10 @@ export const PAGE_NO: Record<string, number> = Object.fromEntries([...sources.ma
 const ARRANGED: Record<string, string> = {
   메모: 'todo memo dday good birthday pay n-work n-off n-rest n-date n-meet n-exam n-due n-hospital n-gym n-trip n-anniv n-party n-delivery n-study n-plan n-check n-love done important',
   '클립·리본':
-    'c-safety c-clip k2-safety c-wax c-wax2 k2-clip-p k2-clip-g k2-clip-y k2-btn-r c-button k2-btn-y k2-btn-b k2-bind-p k2-bind-b k2-bind-k c-bulldog k2-bow-g k2-bow-y k2-bow-k k2-bow-i c-bow k2-twine k2-pin-r k2-pin-b j-paperclip',
+    'c-safety c-clip k2-safety c-wax c-wax2 k2-clip-p k2-clip-g k2-clip-y j-paperclip k2-pin-r k2-btn-r c-button k2-btn-y k2-btn-b k2-pin-b k2-bind-p k2-bind-b k2-bind-k c-bulldog k2-twine k2-bow-g k2-bow-y k2-bow-k k2-bow-i c-bow',
+  메모지:
+    'u-line-pink u-grid-pink u-line-sky u-grid-sky m-check u-line-mint u-grid-mint u-line-lemon u-grid-lemon m-ring u-line-lilac u-grid-lilac u-berry m-apple u-lemon m-tag m-torn m-cloud u-star u-heart u-bear u-cat u-house u-talk u-flower',
+  계획: 'k-money k-goal k-wish k-week k-trip k-sleep k-meal k-l-todo k-photo',
 };
 /** 도장은 이름 순서로 */
 const STAMPS = ['참 잘함', '완료', '약속', '칭찬해', 'OK', '최고', '통과', '확인', '노력상', '100점', '화이팅', '비밀', 'NO', '하트 도장', '발바닥 도장', '고마워', '신나', '휴식', '입금', '구매', '청소', '산책', '물 마심', '일찍 잠', 'YES'];
