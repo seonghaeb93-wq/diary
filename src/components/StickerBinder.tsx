@@ -10,6 +10,7 @@ import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
 import { clonePage, coverWith, finishFlip, flip, openCover } from './flip';
 import { Floating } from './Floating';
 import { PageMenu } from './PageMenu';
+import { RoundWord } from './RoundWord';
 import { StickerMaker } from './StickerMaker';
 import { didPull, startPull } from './pull';
 
@@ -95,34 +96,6 @@ const Rings = () => (
     ))}
   </div>
 );
-
-/**
- * "STICKER"를 끝이 둥근 선으로 직접 그린다. 기기에 둥근 글씨체가 없어도 같게 보인다.
- * 글자마다 [폭, 길]이고 높이는 14.
- */
-const LETTERS: [number, string][] = [
-  [10, 'M9 3C7.5 .3 1 .2 1 3.800C1 7.400 9 6.600 9 10.600C9 14.800 2 14.800 .8 11.8'],
-  [10, 'M.5 1H9.5M5 1V14'],
-  [2, 'M1 1V14'],
-  [10, 'M9.5 3.5C8 .2 .8 -.2 .8 7.500C.8 15.200 8 14.800 9.500 11.5'],
-  [9.5, 'M1 1V14M8.500 1L1.500 8.200M4 6.200L9 14'],
-  [8.5, 'M8 1H4Q1 1 1 4V11Q1 14 4 14H8M1 7.500H7'],
-  [9.5, 'M1 14V1H5C10.500 1 10.500 8 5 8H1M5.500 8L9 14'],
-];
-
-function Word() {
-  let x = 0;
-  const letters = LETTERS.map(([width, path]) => {
-    const at = x;
-    x += width + 3.4;
-    return <path key={at} d={path} transform={`translate(${at} 0)`} />;
-  });
-  return (
-    <g transform={`translate(${108 - (x - 3.4) / 2 + 1.5} 49) skewX(-11)`} fill="none" stroke="#6b6056" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
-      {letters}
-    </g>
-  );
-}
 
 /** 이보다 짧게(ms) 왼쪽으로 튕기면 표지를 넘긴다. 더 길면 책을 옮긴 것이다. */
 const FLICK = 250;
@@ -526,7 +499,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
       <svg viewBox="0 0 200 260" aria-hidden>
         <CoverFill cover={cover} width={200} height={260} />
         <rect x={56} y={38} width={104} height={36} rx={14} fill="#fffdf8" />
-        <Word />
+        <RoundWord text="STICKER" x={108} y={49} height={14} color="#6b6056" />
       </svg>
       <Rings />
     </>

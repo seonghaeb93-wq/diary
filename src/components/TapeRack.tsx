@@ -128,7 +128,7 @@ export function TapeRack({ spot, onMove, active, onPick, favorites, onFavorites,
     >
       <div className="rack-top">
         <button aria-expanded={open} onClick={() => setOpen(!open)}>
-          테이프 {open ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
+          Washi {open ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
         </button>
         {open && (
           <button
