@@ -855,14 +855,77 @@ main.rack-left .stage {
   background: #0006;
 }
 
-.floating.binder-open {
-  --w: min(540px, 92vw);
+.floating.binder-open,
+.floating.binder-mini {
+  --full-w: min(540px, 92vw);
+  --full-h: min(360px, 78dvh);
+  --small: 0.34;
   z-index: 9;
-  height: min(360px, 78dvh);
-  padding: 14px 14px 42px;
   cursor: grab;
+}
+
+.floating.binder-open {
+  --w: var(--full-w);
+  height: var(--full-h);
   transform-origin: left top;
   animation: unfold 0.35s ease-out;
+}
+
+.floating.binder-mini {
+  --w: calc(var(--full-w) * var(--small));
+  height: calc(var(--full-h) * var(--small));
+}
+
+.binder-body {
+  position: relative;
+  width: var(--full-w);
+  height: var(--full-h);
+  padding: 14px 14px 42px;
+}
+
+/* 펼친 모습 그대로 줄인다 */
+.binder-mini .binder-body {
+  transform: scale(var(--small));
+  transform-origin: left top;
+  pointer-events: none;
+}
+
+.binder-restore {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  height: auto;
+  cursor: grab;
+}
+
+.floating.binder-shut {
+  --w: min(250px, 60vw, 54dvh);
+  z-index: 9;
+}
+
+.binder-shut .binder-cover.big {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 200 / 260;
+  margin: 0;
+}
+
+.binder-cover.big .rings {
+  inset: 18px auto 18px -14px;
+}
+
+.binder-cover.big .rings span {
+  width: 36px;
+  height: 11px;
+}
+
+.binder-small {
+  position: absolute;
+  top: -14px;
+  right: 30px;
+  background: #fffc;
+  border-radius: 50%;
+  box-shadow: 0 1px 6px #0003;
 }
 
 @keyframes unfold {

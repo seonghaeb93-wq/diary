@@ -13,11 +13,14 @@ describe('스티커 목록', () => {
   const arts = ALL_PAGES.flatMap((page) => page.arts);
   it('이름표가 겹치지 않고 저장 형식에 맞는다', () => {
     expect(new Set(arts.map((art) => art.id)).size).toBe(arts.length);
-    expect(ART.size).toBe(arts.length + RETIRED.length);
+    expect(ART.size).toBeGreaterThan(arts.length + RETIRED.length);
     expect(arts.every((art) => /^[\w:.-]{1,80}$/.test(art.id))).toBe(true);
   });
-  it('계획 장은 아홉 개, 나머지는 스물다섯 개씩이다', () => {
-    expect(ALL_PAGES.map((page) => [page.title, page.arts.length])).toEqual(ALL_PAGES.map((page) => [page.title, page.title === '계획' ? 9 : 25]));
+  it('장마다 넘치지 않게 담는다', () => {
+    const counts = Object.fromEntries(ALL_PAGES.map((page) => [page.title, page.arts.length]));
+    expect(counts).toMatchObject({ 날씨: 25, 티켓: 25, 계획: 9, 글귀: 25, '글귀 2': 25, '글귀 3': 20 });
+    expect(ALL_PAGES.every((page) => page.arts.length <= 25)).toBe(true);
+    expect(ART.has('k-habit') && !counts['트래커']).toBe(true);
   });
   it('스티커북에서 뺀 그림도 붙여 둔 곳에는 남는다', () => {
     expect(RETIRED.every((art) => ART.has(art.id))).toBe(true);

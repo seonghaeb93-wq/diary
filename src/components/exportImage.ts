@@ -1,8 +1,25 @@
 // 지금 펼친 장을 PNG 파일로 저장한다. 페이지의 SVG와 필기 캔버스를 겹쳐 그린다.
 const SCALE = 2;
 
-function loadSvg(svg: SVGSVGElement, width: number, height: number): Promise<HTMLImageElement> {
+/** SVG를 그림으로 바꿀 때는 바깥 파일을 못 읽어 안에 담아야 한다 */
+async function embed(copy: SVGSVGElement) {
+  for (const image of copy.querySelectorAll('image')) {
+    const href = image.getAttribute('href');
+    if (!href || href.startsWith('data:')) continue;
+    const blob = await (await fetch(href)).blob();
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    image.setAttribute('href', data);
+  }
+}
+
+async function loadSvg(svg: SVGSVGElement, width: number, height: number): Promise<HTMLImageElement> {
   const copy = svg.cloneNode(true) as SVGSVGElement;
+  await embed(copy);
   copy.setAttribute('width', String(width));
   copy.setAttribute('height', String(height));
   copy.setAttribute('font-family', "system-ui, 'Noto Sans KR', sans-serif");

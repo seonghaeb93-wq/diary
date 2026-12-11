@@ -26,6 +26,8 @@ function Part({ shape, border }: { shape: Shape; border: boolean }) {
 /** 100×100 크기의 스티커. 흰 테두리를 두른다. */
 export function StickerArt({ art }: { art: string }) {
   const builtin = ART.get(art);
+  // 티켓·글귀는 그림에 테두리가 이미 있다.
+  if (builtin?.image) return <image href={builtin.image} width={100} height={100} preserveAspectRatio="xMidYMid meet" />;
   if (builtin?.flat) {
     return (
       <g opacity={0.92}>

@@ -35,6 +35,8 @@ export default defineConfig({
     // 홈 화면 설치와 오프라인 사용. 새 버전은 오른쪽 위 '업데이트'를 누르면 적용된다(필기 중 새로고침 방지).
     VitePWA({
       registerType: 'prompt',
+      // 그림 스티커도 인터넷 없이 보이게 함께 저장한다.
+      workbox: { globPatterns: ['**/*.{js,css,html,png,webp}'] },
       manifest: {
         name: '손글씨 다이어리',
         short_name: '다이어리',

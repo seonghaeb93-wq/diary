@@ -1,5 +1,5 @@
 // 8공 스티커 다이어리. 놓인 자리에서 펼쳐지고, 펼친 채로 다이어리에 붙인다.
-import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, Trash2, X } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, Maximize2, Minus, Trash2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { ALL_PAGES } from '../decor/catalog';
@@ -141,7 +141,9 @@ interface Props {
 }
 
 export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, order, onOrder, onPick, onError }: Props) {
-  const [open, setOpen] = useState(false);
+  /** 작은 아이콘 → 닫힌 책 → 펼침. mini는 펼친 채로 작게 */
+  const [view, setView] = useState<'icon' | 'shut' | 'open' | 'mini'>('icon');
+  const open = view === 'open' || view === 'mini';
   const [spread, setSpread] = useState(0);
   /** 꾹 눌러 지우기 단추가 뜬 스티커 */
   const [doomed, setDoomed] = useState<string | null>(null);
@@ -160,13 +162,13 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
   const shown = Math.min(spread, spreads - 1);
 
   useEffect(() => {
-    if (!open) return;
+    if (view === 'icon') return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') setView('icon');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [view]);
 
   const paper = useRef<HTMLDivElement>(null);
   const leaving = useRef<{ copy: HTMLElement; direction: number } | null>(null);
@@ -208,7 +210,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
 
   const openAt = (page: number) => {
     setSpread(Math.floor(page / 2));
-    setOpen(true);
+    setView('open');
   };
   const setMark = (page: string, mark: Mark | null) => {
     const next = { ...marks };
@@ -398,55 +400,74 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
     );
   };
 
+  /** 닫힌 책의 겉모습. 작은 아이콘과 펼치기 전의 큰 책이 함께 쓴다. */
+  const front = (
+    <>
+      <svg viewBox="0 0 200 260" aria-hidden>
+        <CoverFill cover={cover} width={200} height={260} />
+        <rect x={30} y={88} width={156} height={60} rx={8} fill="#fffdf8" />
+        <text x={108} y={128} fontSize={32} fontWeight={800} textAnchor="middle" fill="#6b6056">
+          STICKER
+        </text>
+      </svg>
+      <Rings />
+    </>
+  );
+  const close = (
+    <button className="shut" aria-label="스티커 다이어리 닫기" onClick={() => setView('icon')}>
+      <X size={18} aria-hidden />
+    </button>
+  );
+  // 펼쳤을 때는 표지 테두리와 링을 잡아 옮긴다. 작아졌거나 닫혀 있으면 어디를 잡아도 된다.
+  const grips = view === 'open' ? '.binder-page, .turn, .shut, .binder-small, .tab, .jump, .jump-list' : '.tab, .shut, .binder-small';
+
   return (
-    <Floating
-      spot={spot}
-      fallback={{ x: 0.003, y: 0.095 }}
-      onMove={onMove}
-      className={open ? 'binder-open' : 'binder-closed'}
-      label="스티커 다이어리"
-      // 펼쳤을 때는 표지 테두리와 링을 잡아 옮긴다.
-      canDrag={(element) => !element.closest(open ? '.binder-page, .turn, .shut, .tab, .jump, .jump-list' : '.tab')}
-    >
-      {open ? (
-        <>
-          <svg className="binder-skin" viewBox="0 0 200 130" preserveAspectRatio="none" aria-hidden>
-            <CoverFill cover={cover} width={200} height={130} />
-          </svg>
-          <div className="binder-paper" ref={paper} onPointerDown={swipe}>
-            {page(shown * 2)}
-            <Rings />
-            {page(shown * 2 + 1)}
-          </div>
-          <button className="turn prev" aria-label="이전 장" disabled={shown === 0} onClick={() => turnTo(shown - 1)}>
-            <ChevronLeft aria-hidden />
-          </button>
-          <button className="turn next" aria-label="다음 장" disabled={shown === spreads - 1} onClick={() => turnTo(shown + 1)}>
-            <ChevronRight aria-hidden />
-          </button>
-          <PageMenu
-            value={shown}
-            labels={Array.from({ length: spreads }, (_, i) => book.slice(i * 2, i * 2 + 2).map((leaf) => leaf.title).join(' / '))}
-            onChange={(next) => {
-              setDoomed(null);
-              setSpread(next);
-            }}
-          />
-          <button className="shut" aria-label="스티커 다이어리 닫기" onClick={() => setOpen(false)}>
-            <X size={18} aria-hidden />
-          </button>
-        </>
-      ) : (
-        <button className="binder-cover" aria-label="스티커 다이어리 열기" onClick={() => setOpen(true)}>
-          <svg viewBox="0 0 200 260" aria-hidden>
-            <CoverFill cover={cover} width={200} height={260} />
-            <rect x={30} y={88} width={156} height={60} rx={8} fill="#fffdf8" />
-            <text x={108} y={128} fontSize={32} fontWeight={800} textAnchor="middle" fill="#6b6056">
-              STICKER
-            </text>
-          </svg>
-          <Rings />
+    <Floating spot={spot} fallback={{ x: 0.003, y: 0.095 }} onMove={onMove} className={`binder-${view === 'icon' ? 'closed' : view}`} label="스티커 다이어리" canDrag={(element) => !element.closest(grips)}>
+      {view === 'icon' && (
+        <button className="binder-cover" aria-label="스티커 다이어리 열기" onClick={() => setView('shut')}>
+          {front}
         </button>
+      )}
+      {view === 'shut' && (
+        <>
+          <button className="binder-cover big" aria-label="스티커 다이어리 펼치기" onClick={() => setView('open')}>
+            {front}
+          </button>
+          {close}
+        </>
+      )}
+      {open && (
+        <>
+          <div className="binder-body">
+            <svg className="binder-skin" viewBox="0 0 200 130" preserveAspectRatio="none" aria-hidden>
+              <CoverFill cover={cover} width={200} height={130} />
+            </svg>
+            <div className="binder-paper" ref={paper} onPointerDown={swipe}>
+              {page(shown * 2)}
+              <Rings />
+              {page(shown * 2 + 1)}
+            </div>
+            <button className="turn prev" aria-label="이전 장" disabled={shown === 0} onClick={() => turnTo(shown - 1)}>
+              <ChevronLeft aria-hidden />
+            </button>
+            <button className="turn next" aria-label="다음 장" disabled={shown === spreads - 1} onClick={() => turnTo(shown + 1)}>
+              <ChevronRight aria-hidden />
+            </button>
+            <PageMenu
+              value={shown}
+              labels={Array.from({ length: spreads }, (_, i) => book.slice(i * 2, i * 2 + 2).map((leaf) => leaf.title).join(' / '))}
+              onChange={(next) => {
+                setDoomed(null);
+                setSpread(next);
+              }}
+            />
+          </div>
+          {view === 'mini' && <button className="binder-restore" aria-label="스티커 다이어리 다시 키우기" onClick={() => setView('open')} />}
+          <button className="binder-small" aria-label={view === 'mini' ? '스티커 다이어리 키우기' : '스티커 다이어리 작게'} onClick={() => setView(view === 'mini' ? 'open' : 'mini')}>
+            {view === 'mini' ? <Maximize2 size={16} aria-hidden /> : <Minus size={18} aria-hidden />}
+          </button>
+          {close}
+        </>
       )}
       <Tabs book={book} marks={marks} onMove={setMark} onOpen={openAt} />
       {making !== null && (

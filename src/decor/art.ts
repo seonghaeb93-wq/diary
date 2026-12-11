@@ -18,6 +18,8 @@ export interface Art {
   shapes: Shape[];
   /** 흰 테두리와 그림자 없이(도장·낙서·압화) */
   flat?: boolean;
+  /** 그림 파일로 된 스티커의 주소 */
+  image?: string;
   /** 처음 붙일 때의 크기 배수 */
   scale?: number;
 }
