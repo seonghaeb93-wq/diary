@@ -1,6 +1,8 @@
 // 올가미: 둘러서 고르고, 끌어 옮기고, 손잡이로 키우고 돌린다. 빈 곳을 꾹 누르면 붙여넣기.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { boundsOf, extentOf, frameOf, gripsOf, itemsOf, pickInside, pull, reshapeItems, shiftItems, type Grip, type Measure, type Scope } from '../ink/lasso';
+import { pictureOf } from '../ink/stickerImage';
+import { assets } from '../store/assets';
 import { clipboard } from '../store/clipboard';
 import { store } from '../store/surfaces';
 import { setGrabbing } from '../ink/input';
@@ -178,6 +180,18 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     clear();
   }
   const copy = () => clipboard.copy(itemsOf(items ?? [], picked));
+  /** 고른 필기를 스티커북의 '내 스티커' 장에 넣는다. 글·스티커·테이프는 담기지 않는다. */
+  const toSticker = async () => {
+    const tell = (message: string) => document.dispatchEvent(new CustomEvent('diary:notice', { detail: message }));
+    try {
+      const picture = pictureOf(items ?? [], picked);
+      if (!picture) return tell('필기를 골라야 스티커로 만들 수 있어요.');
+      await assets.addPicture(picture);
+      tell("스티커북의 '내 스티커'에 넣었어요.");
+    } catch (cause) {
+      tell(cause instanceof Error ? cause.message : '스티커로 만들지 못했어요.');
+    }
+  };
 
   function put(copied: Item[], [x, y]: Point) {
     const current = store.items(id);
@@ -235,6 +249,7 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
           </button>
           <button onClick={copy}>복사</button>
           <button onClick={remove}>삭제</button>
+          <button onClick={toSticker}>스티커로 만들기</button>
         </SelectionMenu>
       )}
       {paste && (

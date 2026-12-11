@@ -18,9 +18,10 @@ describe('스티커 목록', () => {
   });
   it('장마다 넘치지 않게 담는다', () => {
     const counts = Object.fromEntries(ALL_PAGES.map((page) => [page.title, page.arts.length]));
-    expect(counts).toMatchObject({ 날씨: 25, 티켓: 25, 식물: 25, '식물 2': 25, 메모지: 25, '클립·리본': 25, 문구: 25, 도장: 25, 상태: 25, 계획: 9 });
+    expect(counts).toMatchObject({ 날씨: 25, 티켓: 25, 식물: 25, '식물 2': 25, 로고: 1, 메모지: 25, '클립·리본': 25, 문구: 25, 도장: 25, 상태: 25, 계획: 9 });
     expect(ALL_PAGES.every((page) => page.arts.length <= 25)).toBe(true);
-    expect(ALL_PAGES.slice(-6).map((page) => page.title)).toEqual(['빈티지', '티켓', '식물', '식물 2', '메모지', '계획']);
+    // 오리 로고는 맨 뒤에 붙여, 다른 장의 번호와 순서가 바뀌지 않게 한다.
+    expect(ALL_PAGES.slice(-7).map((page) => page.title)).toEqual(['빈티지', '티켓', '식물', '식물 2', '메모지', '계획', '로고']);
     expect([PAGE_NO['식물'], PAGE_NO['식물 2']]).toEqual([18, 19]);
     expect([PAGE_NO['메모지'], PAGE_NO['티켓'], PAGE_NO['계획']]).toEqual([8, 16, 17]);
     const names = (title: string) => ALL_PAGES.find((page) => page.title === title)!.arts.map((art) => art.name);

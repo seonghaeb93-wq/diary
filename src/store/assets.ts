@@ -3,6 +3,8 @@ import { database } from './db';
 import { isImageData, type Asset } from './backupFormat';
 
 const MAX_SIDE = 640;
+/** 올가미로 만든 스티커가 모이는 장의 이름 */
+export const MADE = '내 스티커';
 const cache = new Map<string, Asset>();
 const listeners = new Set<() => void>();
 let version = 0;
@@ -73,6 +75,16 @@ export const assets = {
     await (await database).put('assets', asset);
     cache.set(asset.id, asset);
     measure(asset);
+    emit();
+    return asset.id;
+  },
+
+  /** 이미 그림(data URL)인 것을 '내 스티커' 장에 넣는다. 올가미로 만든 스티커 */
+  async addPicture(data: string): Promise<string> {
+    if (!isImageData(data)) throw new Error('스티커로 만들지 못했어요.');
+    const asset: Asset = { id: `sticker-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, kind: 'sticker', data, page: MADE };
+    await (await database).put('assets', asset);
+    cache.set(asset.id, asset);
     emit();
     return asset.id;
   },

@@ -5,7 +5,7 @@ import { COVERS, CoverFill } from '../covers';
 import { ALL_PAGES, PAGE_NO } from '../decor/catalog';
 import { StickerArt } from '../decor/DecorShapes';
 import { arranged, moveTo } from '../decor/geometry';
-import { assets } from '../store/assets';
+import { MADE, assets } from '../store/assets';
 import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
 import { clonePage, closeCover, coverWith, finishFlip, flip, openCover } from './flip';
 import { Floating } from './Floating';
@@ -70,20 +70,22 @@ function split(key: string, title: string, kind: Leaf['kind'], ids: string[], pe
 /** '내 사진 넣기' 칸 */
 const ADD = '+';
 
-/** 장 순서: 표지, 내 이미지·스티커 만들기, 기본 스티커, 내가 만든 장 */
+/** 장 순서: 표지, 내 이미지·스티커 만들기, 내 스티커(올가미로 만든 것), 기본 스티커, 내가 만든 장 */
 function leaves(order: Prefs['order']): Leaf[] {
   const own = assets.list('sticker');
   const covers = [...COVERS.map((cover) => cover.id), ...assets.list('cover').map((asset) => asset.id), ADD];
   return [
     ...split('cover', '표지', 'cover', covers, PER_COVER),
     ...split('mine', '내 이미지', 'mine', arranged(own.filter((asset) => !asset.page).map((asset) => asset.id), order.mine), PER_MINE),
+    // 올가미로 만든 스티커는 내 이미지 바로 옆 장에 모은다. 비어 있어도 자리는 있다.
+    ...split(`c:${MADE}`, MADE, 'custom', arranged(own.filter((asset) => asset.page === MADE).map((asset) => asset.id), order[`c:${MADE}`]), PER_PAGE),
     ...ALL_PAGES.map((page): Leaf => {
       const key = `a:${PAGE_NO[page.title]}`;
       const ids = arranged(page.arts.map((art) => art.id), order[key]);
       // '식물 2'처럼 이어지는 장은 장 위에 이름을 쓰지 않고 목록에만 보인다.
       return { key, title: / \d+$/.test(page.title) ? '' : page.title, name: page.title, label: page.title, kind: 'art', ids, group: key, all: ids };
     }),
-    ...assets.pages().flatMap((name) => split(`c:${name}`, name, 'custom', arranged(own.filter((asset) => asset.page === name).map((asset) => asset.id), order[`c:${name}`]), PER_PAGE)),
+    ...assets.pages().filter((name) => name !== MADE).flatMap((name) => split(`c:${name}`, name, 'custom', arranged(own.filter((asset) => asset.page === name).map((asset) => asset.id), order[`c:${name}`]), PER_PAGE)),
   ];
 }
 /** 이만큼(px) 옆으로 밀면 넘긴다. 빠르게 튕기면 더 짧아도 된다. */
@@ -492,7 +494,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
               <ImagePlus size={18} aria-hidden />
             </button>
           )}
-          {leaf.kind === 'custom' && (
+          {leaf.kind === 'custom' && leaf.name !== MADE && (
             <button className="more" title="장 이름 고치기" aria-label="장 이름 고치기" onClick={() => setRenaming(leaf.key)}>
               <Pencil size={17} aria-hidden />
             </button>

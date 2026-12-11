@@ -1,7 +1,7 @@
 // 스티커 전체 목록. 기본 8장(art.ts)에 다꾸 재료와 기록 칸(trackers.ts)을 더한다. 그림은 모두 직접 그린 것.
 import { ART_PAGES, INK, a, box, circle, fill, heart, line, oval, star, text, type Art, type ArtPage, type Shape } from './art';
 import { EXTRA, skyClip } from './extra';
-import { PLANTS, TICKETS, TREES } from './pictures';
+import { LOGO, PLANTS, TICKETS, TREES } from './pictures';
 import { RETIRED, TRACKERS } from './trackers';
 
 /** 가운데가 아닌 곳의 글자 */
@@ -175,7 +175,7 @@ const memoPaper = sources.find((page) => page.title === '메모지')!;
 const vintagePage = sources.find((page) => page.title === '빈티지')!;
 
 /** 장마다 25개(계획 9개). 트래커 자리는 티켓이 대신한다. 빈티지는 티켓의 왼쪽 장, 식물은 티켓 다음 장, 메모지는 계획 바로 앞이다. */
-export const ALL_PAGES: ArtPage[] = [...sources.filter((page) => page !== memoPaper && page !== vintagePage).map(drawn), drawn(vintagePage), TICKETS, PLANTS, TREES, drawn(memoPaper), drawn(plans)];
+export const ALL_PAGES: ArtPage[] = [...sources.filter((page) => page !== memoPaper && page !== vintagePage).map(drawn), drawn(vintagePage), TICKETS, PLANTS, TREES, drawn(memoPaper), drawn(plans), LOGO];
 
 const removed = [...sources.flatMap((page) => page.arts)].filter((art) => REMOVED.has(art.id));
 export const ART = new Map([...ALL_PAGES.flatMap((page) => page.arts), ...trackers.arts, ...RETIRED, ...removed].map((art) => [art.id, art]));

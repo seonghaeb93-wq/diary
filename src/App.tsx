@@ -68,6 +68,12 @@ export function App() {
     const timer = window.setTimeout(() => setNotice(''), 6000);
     return () => window.clearTimeout(timer);
   }, [notice]);
+  // 다른 곳(올가미의 '스티커로 만들기' 등)에서 보내는 안내
+  useEffect(() => {
+    const show = (event: Event) => setNotice(String((event as CustomEvent).detail));
+    document.addEventListener('diary:notice', show);
+    return () => document.removeEventListener('diary:notice', show);
+  }, []);
   useSyncExternalStore(store.subscribe, store.version);
   const look = useSyncExternalStore(prefs.subscribe, prefs.get);
   const theme = sheetTheme(themeFor(look.theme), look.sheet);
