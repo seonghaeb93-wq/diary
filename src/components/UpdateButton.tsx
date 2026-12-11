@@ -3,11 +3,15 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
+import { isNative } from '../store/standalone';
 
 /** 켜 둔 채로도 새 버전을 알 수 있게 살피는 간격(ms) */
 const EVERY = 10 * 60_000;
 
-export function UpdateButton() {
+/** 안드로이드 앱은 새 앱(APK)을 설치해서 바꾸므로 이 단추가 없다. */
+export const UpdateButton = () => (isNative ? null : <Updater />);
+
+function Updater() {
   const [ready, setReady] = useState(false);
   const apply = useRef<(() => void) | null>(null);
 

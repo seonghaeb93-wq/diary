@@ -9,9 +9,12 @@
     "preview": "vite preview",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
+    "apk": "node scripts/apk.mjs",
     "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
     "idb": "^8.0.4",
     "lucide-react": "^1.89.0",
     "perfect-freehand": "^1.2.3",
@@ -19,6 +22,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

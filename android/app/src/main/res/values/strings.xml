@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DUCKLOG</string>
+    <string name="title_activity_main">DUCKLOG</string>
+    <string name="package_name">app.ducklog.diary</string>
+    <string name="custom_url_scheme">app.ducklog.diary</string>
+</resources>

@@ -83,3 +83,11 @@ npm run smoke   # 빌드한 사이트를 크롬으로 띄워 주요 동작 점�
 
 ## 배포
 `npm run deploy`를 실행하면 gh-pages 브랜치에 올라갑니다.
+
+## 안드로이드 앱(APK)
+사이트를 [Capacitor](https://capacitorjs.com)로 앱 안에 담습니다. 인터넷 없이 열리고, 마우스 필기는 앱에서 쓰지 않습니다.
+- 필요한 것: JDK 21, 안드로이드 SDK(platform 36, build-tools 36). 기본 위치는 `C:\Users\<이름>\dev-tools\`(`jdk21`, `android-sdk`)이고, 다른 곳에 있으면 `JAVA_HOME`, `ANDROID_HOME`으로 알려 줍니다.
+- `npm run apk`를 실행하면 `android/app/build/outputs/apk/debug/app-debug.apk`가 만들어집니다(자기 태블릿에서 써 보는 디버그용).
+- 앱 이름은 DUCKLOG, 패키지 ID는 `app.ducklog.diary`입니다(`capacitor.config.ts`).
+- 앱은 업데이트 단추가 없습니다. 새 APK를 설치해서 바꿉니다.
+- 다른 사람에게 나눠 줄 때는 서명한 배포용을 따로 만들어야 합니다. 서명 키는 저장소에 올리지 않습니다.
