@@ -90,4 +90,6 @@ npm run smoke   # 빌드한 사이트를 크롬으로 띄워 주요 동작 점�
 - `npm run apk`를 실행하면 `android/app/build/outputs/apk/debug/app-debug.apk`가 만들어집니다(자기 태블릿에서 써 보는 디버그용).
 - 앱 이름은 DUCKLOG, 패키지 ID는 `app.ducklog.diary`입니다(`capacitor.config.ts`).
 - 앱은 업데이트 단추가 없습니다. 새 APK를 설치해서 바꿉니다.
+- S펜 버튼: 앱 화면 엔진은 버튼을 누른 채 그으면 필기 대신 글자를 선택합니다. 그래서 `MainActivity.java`가 버튼을 누른 채 시작한 필기를 "지우개 끝으로 그은 필기"로 바꿔 넘기고, 웹은 이를 버튼으로 읽습니다(브라우저에서 쓰는 글자판 우회는 앱에서 끕니다). 갤럭시탭 S9+에서 확인했습니다.
+- 진단: `VITE_PEN_DEBUG=1 npm run apk`로 만들면 S펜 신호 칸이 항상 보입니다.
 - 다른 사람에게 나눠 줄 때는 서명한 배포용을 따로 만들어야 합니다. 서명 키는 저장소에 올리지 않습니다.

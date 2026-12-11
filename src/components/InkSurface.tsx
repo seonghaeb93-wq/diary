@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { isDoubleTap, isTap, type Stroke } from '../ink/doubletap';
 import { gestureRecent, hasBarrel, isApple, markPen, penRecent, setGrabbing } from '../ink/input';
+import { isNative } from '../store/standalone';
 import { render } from '../ink/render';
 import { DecorLayer } from '../decor/DecorShapes';
 import { decorAt, handles, inside, isDecor, moved, reorder, resized } from '../decor/geometry';
@@ -235,7 +236,8 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
 
   useEffect(() => {
     // S펜 버튼 지우개는 글자 선택을 읽는다. 아이패드에서는 쓰다가 생긴 선택까지 지우기가 되므로 끈다.
-    if (isApple()) return;
+    // 안드로이드 앱은 버튼 신호를 안드로이드 쪽 코드(MainActivity)가 지우개 필기로 바꿔 주므로 글자판이 필요 없다.
+    if (isApple() || isNative) return;
     const onSelection = () => {
       // 평범한 펜·손가락·마우스가 닿아 있을 때의 선택은 지우개가 아니다.
       if (writing.current || tap.current) return;
@@ -611,7 +613,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
         }}
       />
       {/* S펜 버튼을 누른 채 대면 안드로이드가 이 글자를 선택한다 */}
-      {!isApple() && (
+      {!isApple() && !isNative && (
         <div ref={grid} className="barrel-grid" aria-hidden>
           {gridText(pixels.width, pixels.height)}
         </div>
