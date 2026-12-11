@@ -18,9 +18,10 @@ describe('스티커 목록', () => {
   });
   it('장마다 넘치지 않게 담는다', () => {
     const counts = Object.fromEntries(ALL_PAGES.map((page) => [page.title, page.arts.length]));
-    expect(counts).toMatchObject({ 날씨: 25, 티켓: 25, 메모지: 25, '클립·리본': 25, 문구: 25, 도장: 25, 상태: 25, 계획: 9 });
+    expect(counts).toMatchObject({ 날씨: 25, 티켓: 25, 식물: 25, 메모지: 25, '클립·리본': 25, 문구: 25, 도장: 25, 상태: 25, 계획: 9 });
     expect(ALL_PAGES.every((page) => page.arts.length <= 25)).toBe(true);
-    expect(ALL_PAGES.slice(-4).map((page) => page.title)).toEqual(['빈티지', '티켓', '메모지', '계획']);
+    expect(ALL_PAGES.slice(-5).map((page) => page.title)).toEqual(['빈티지', '티켓', '식물', '메모지', '계획']);
+    expect(PAGE_NO['식물']).toBe(18);
     expect([PAGE_NO['메모지'], PAGE_NO['티켓'], PAGE_NO['계획']]).toEqual([8, 16, 17]);
     const names = (title: string) => ALL_PAGES.find((page) => page.title === title)!.arts.map((art) => art.name);
     expect(names('도장').slice(0, 5)).toEqual(['참 잘함', '완료', '약속', '칭찬해', 'OK']);
