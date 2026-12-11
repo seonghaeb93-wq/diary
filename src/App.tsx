@@ -447,7 +447,7 @@ export function App() {
           {notice}
         </p>
       )}
-      {new URLSearchParams(location.search).has('pen') && <PenDebug />}
+      {(import.meta.env.VITE_PEN_DEBUG || new URLSearchParams(location.search).has('pen')) && <PenDebug />}
     </main>
   );
 }
