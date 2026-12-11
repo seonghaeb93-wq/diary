@@ -1,7 +1,7 @@
 // 스티커 전체 목록. 기본 8장(art.ts)에 다꾸 재료와 기록 칸(trackers.ts)을 더한다. 그림은 모두 직접 그린 것.
 import { ART_PAGES, INK, a, box, circle, fill, heart, line, oval, star, text, type Art, type ArtPage, type Shape } from './art';
-import { EXTRA } from './extra';
-import { TICKETS, WORDS } from './pictures';
+import { EXTRA, skyClip } from './extra';
+import { TICKETS } from './pictures';
 import { RETIRED, TRACKERS } from './trackers';
 
 /** 가운데가 아닌 곳의 글자 */
@@ -144,9 +144,34 @@ const MORE: ArtPage[] = [
   },
 ];
 
-const drawn = (page: ArtPage): ArtPage => ({ ...page, arts: [...page.arts, ...(EXTRA[page.title] ?? [])] });
 const [trackers, plans] = TRACKERS;
+const sources = [...ART_PAGES, ...MORE];
 
-/** 장마다 25개(계획 9개). 트래커 자리는 티켓이 대신한다. */
-export const ALL_PAGES: ArtPage[] = [...[...ART_PAGES, ...MORE].map(drawn), TICKETS, drawn(plans), ...WORDS];
-export const ART = new Map([...ALL_PAGES.flatMap((page) => page.arts), ...trackers.arts, ...RETIRED].map((art) => [art.id, art]));
+/** 장의 번호. 인덱스와 바꾼 순서가 이 번호로 저장되므로, 장의 자리를 옮겨도 번호는 그대로다. */
+export const PAGE_NO: Record<string, number> = Object.fromEntries([...sources.map((page) => page.title), '티켓', '계획'].map((title, i) => [title, i]));
+
+/** 사용자가 다이어리에서 놓아 본 순서를 기본으로 한다 */
+const ARRANGED: Record<string, string> = {
+  메모: 'todo memo dday good birthday pay n-work n-off n-rest n-date n-meet n-exam n-due n-hospital n-gym n-trip n-anniv n-party n-delivery n-study n-plan n-check n-love done important',
+  '클립·리본':
+    'c-safety c-clip k2-safety c-wax c-wax2 k2-clip-p k2-clip-g k2-clip-y k2-btn-r c-button k2-btn-y k2-btn-b k2-bind-p k2-bind-b k2-bind-k c-bulldog k2-bow-g k2-bow-y k2-bow-k k2-bow-i c-bow k2-twine k2-pin-r k2-pin-b j-paperclip',
+};
+/** 도장은 이름 순서로 */
+const STAMPS = ['참 잘함', '완료', '약속', '칭찬해', 'OK', '최고', '통과', '확인', '노력상', '100점', '화이팅', '비밀', 'NO', '하트 도장', '발바닥 도장', '고마워', '신나', '휴식', '입금', '구매', '청소', '산책', '물 마심', '일찍 잠', 'YES'];
+/** 스티커북에서 뺀 그림. 이미 붙인 것은 보여야 한다. */
+const REMOVED = new Set(['m-grid', 'm-line', 'c-pin']);
+
+const drawn = (page: ArtPage): ArtPage => {
+  const all = [...page.arts, ...(EXTRA[page.title] ?? []), ...(page.title === '클립·리본' ? [skyClip] : [])].filter((art) => !REMOVED.has(art.id));
+  const order = ARRANGED[page.title]?.split(' ') ?? (page.title === '도장' ? STAMPS.map((name) => all.find((art) => art.name === name)?.id ?? name) : []);
+  const rank = (id: string) => (order.indexOf(id) + 1 || order.length + 1);
+  return { ...page, arts: [...all].sort((x, y) => rank(x.id) - rank(y.id)) };
+};
+
+const memoPaper = sources.find((page) => page.title === '메모지')!;
+
+/** 장마다 25개(계획 9개). 트래커 자리는 티켓이 대신하고, 메모지는 계획 바로 앞에 둔다. */
+export const ALL_PAGES: ArtPage[] = [...sources.filter((page) => page !== memoPaper).map(drawn), TICKETS, drawn(memoPaper), drawn(plans)];
+
+const removed = [...sources.flatMap((page) => page.arts)].filter((art) => REMOVED.has(art.id));
+export const ART = new Map([...ALL_PAGES.flatMap((page) => page.arts), ...trackers.arts, ...RETIRED, ...removed].map((art) => [art.id, art]));

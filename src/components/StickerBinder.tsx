@@ -2,12 +2,12 @@
 import { Bookmark, ChevronLeft, ChevronRight, ImagePlus, Maximize2, Minus, Trash2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
-import { ALL_PAGES } from '../decor/catalog';
+import { ALL_PAGES, PAGE_NO } from '../decor/catalog';
 import { StickerArt } from '../decor/DecorShapes';
 import { arranged, moveTo } from '../decor/geometry';
 import { assets } from '../store/assets';
 import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
-import { clonePage, coverWith, finishFlip, flip } from './flip';
+import { clonePage, coverWith, finishFlip, flip, openCover } from './flip';
 import { Floating } from './Floating';
 import { PageMenu } from './PageMenu';
 import { StickerMaker } from './StickerMaker';
@@ -56,9 +56,10 @@ function leaves(order: Prefs['order']): Leaf[] {
   return [
     ...split('cover', '표지', 'cover', covers, PER_COVER),
     ...split('mine', '내 이미지', 'mine', arranged(own.filter((asset) => !asset.page).map((asset) => asset.id), order.mine), PER_MINE),
-    ...ALL_PAGES.map((page, i): Leaf => {
-      const ids = arranged(page.arts.map((art) => art.id), order[`a:${i}`]);
-      return { key: `a:${i}`, title: page.title, kind: 'art', ids, group: `a:${i}`, all: ids };
+    ...ALL_PAGES.map((page): Leaf => {
+      const key = `a:${PAGE_NO[page.title]}`;
+      const ids = arranged(page.arts.map((art) => art.id), order[key]);
+      return { key, title: page.title, kind: 'art', ids, group: key, all: ids };
     }),
     ...assets.pages().flatMap((name) => split(`c:${name}`, name, 'custom', arranged(own.filter((asset) => asset.page === name).map((asset) => asset.id), order[`c:${name}`]), PER_PAGE)),
   ];
@@ -156,6 +157,21 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
   useSyncExternalStore(assets.subscribe, assets.version);
   /** 스티커 만들기 창. 값은 처음에 적어 둘 장 이름 */
   const [making, setMaking] = useState<string | null>(null);
+
+  /** 닫힌 책의 표지. 펼칠 때 책장처럼 넘긴다. */
+  const body = useRef<HTMLDivElement>(null);
+  const lifting = useRef<HTMLElement | null>(null);
+  const pressed = useRef<number | null>(null);
+  const openBook = (element: HTMLElement) => {
+    lifting.current = clonePage(element);
+    setView('open');
+  };
+  useLayoutEffect(() => {
+    const face = lifting.current;
+    if (view !== 'open' || !face || !body.current) return;
+    lifting.current = null;
+    openCover(body.current, face);
+  }, [view]);
 
   const book = leaves(order);
   const spreads = Math.ceil(book.length / 2);
@@ -390,7 +406,8 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
             )}
           </div>
         ) : (
-          <div className="stickers">
+          // 계획표는 아홉 개가 장을 가득 채운다.
+          <div className={leaf.title === '계획' && leaf.kind === 'art' ? 'stickers nine' : 'stickers'}>
             {leaf.ids.map((id) =>
               leaf.kind === 'art' ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, leaf.kind === 'mine' && framed ? `frame:${id}` : id, leaf.title, id),
             )}
@@ -419,7 +436,8 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
     </button>
   );
   // 펼쳤을 때는 표지 테두리와 링을 잡아 옮긴다. 작아졌거나 닫혀 있으면 어디를 잡아도 된다.
-  const grips = view === 'open' ? '.binder-page, .turn, .shut, .binder-small, .tab, .jump, .jump-list' : '.tab, .shut, .binder-small';
+  // 닫힌 책의 표지를 밀면 열리므로, 옮길 때는 왼쪽 링을 잡는다.
+  const grips = view === 'open' ? '.binder-page, .turn, .shut, .binder-small, .tab, .jump, .jump-list' : view === 'shut' ? '.tab, .shut, .binder-cover.big svg' : '.tab, .shut, .binder-small';
 
   return (
     <Floating spot={spot} fallback={{ x: 0.003, y: 0.095 }} onMove={onMove} className={`binder-${view === 'icon' ? 'closed' : view}`} label="스티커 다이어리" canDrag={(element) => !element.closest(grips)}>
@@ -430,7 +448,19 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
       )}
       {view === 'shut' && (
         <>
-          <button className="binder-cover big" aria-label="스티커 다이어리 펼치기" onClick={() => setView('open')}>
+          <button
+            className="binder-cover big"
+            aria-label="스티커 다이어리 펼치기"
+            onClick={(event) => openBook(event.currentTarget)}
+            // 책장처럼 왼쪽으로 밀어도 열린다.
+            onPointerDown={(event) => {
+              pressed.current = event.clientX;
+            }}
+            onPointerUp={(event) => {
+              if (pressed.current !== null && pressed.current - event.clientX > 30) openBook(event.currentTarget);
+              pressed.current = null;
+            }}
+          >
             {front}
           </button>
           {close}
@@ -438,7 +468,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
       )}
       {open && (
         <>
-          <div className="binder-body">
+          <div className="binder-body" ref={body}>
             <svg className="binder-skin" viewBox="0 0 200 130" preserveAspectRatio="none" aria-hidden>
               <CoverFill cover={cover} width={200} height={130} />
             </svg>

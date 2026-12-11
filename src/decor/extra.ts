@@ -200,24 +200,33 @@ const daily = [
 const dots = [28, 40, 52, 64, 76].flatMap((y) => [22, 36, 50, 64, 78].map((x) => circle(x, y, 1.2))).join('');
 const rules = [28, 42, 56, 70, 84].map((y) => `M20 ${y}h60`).join('');
 const squares = [22, 36, 50, 64, 78].map((v) => `M${v} 18v68M16 ${v}h68`).join('');
-const memo = (id: string, name: string, paper: string, mark: string, rule: Shape[]): Art => ({
-  ...a(id, name, [fill(box(12, 8, 76, 86, 4), paper), ...rule, { ...fill(box(34, 2, 32, 12, 1), mark), opacity: 0.85 }]),
-  scale: 2.4,
-});
+/** 위에 아무것도 붙지 않은 색 메모지 */
+const sheetMemo = (id: string, name: string, paper: string, rule: Shape): Art => ({ ...a(id, name, [fill(box(12, 8, 76, 86, 4), paper), rule]), scale: 2.4 });
 const memos = (
   [
-    ['pink', '분홍', '#ffe3ec', '#f2a0b8', '#eab9c8'],
-    ['sky', '하늘', '#e3f2fd', '#9ac9ea', '#bcd8ec'],
-    ['mint', '민트', '#e2f5ec', '#9fd8c4', '#b8ddcc'],
-    ['lemon', '레몬', '#fff7c9', '#f2d36b', '#e8da92'],
-    ['lilac', '라일락', '#f0e9fb', '#c0a6ea', '#d3c4ee'],
+    ['pink', '분홍', '#ffe3ec', '#eab9c8'],
+    ['sky', '하늘', '#e3f2fd', '#bcd8ec'],
+    ['mint', '민트', '#e2f5ec', '#b8ddcc'],
+    ['lemon', '레몬', '#fff7c9', '#e8da92'],
+    ['lilac', '라일락', '#f0e9fb', '#d3c4ee'],
   ] as const
-).flatMap(([id, name, paper, mark, rule]) => [
-  memo(`u-line-${id}`, `${name} 줄 메모`, paper, mark, [line(rules, rule, 0.9)]),
-  memo(`u-dot-${id}`, `${name} 도트 메모`, paper, mark, [fill(dots, rule)]),
-  memo(`u-grid-${id}`, `${name} 모눈 메모`, paper, mark, [line(squares, rule, 0.5)]),
-]);
-const kraft = [memo('u-kraft', '크라프트 메모', '#e4cba4', '#f3ead9', [line(rules, '#c4a477', 0.8)]), memo('u-white', '흰 메모', '#ffffff', '#b9c4cf', [])];
+).flatMap(([id, name, paper, rule]) => [sheetMemo(`u-line-${id}`, `${name} 줄 메모`, paper, line(rules, rule, 0.9)), sheetMemo(`u-grid-${id}`, `${name} 모눈 메모`, paper, line(squares, rule, 0.5))]);
+
+/** 모양 메모지. 가운데 밝은 곳에 글을 쓴다. */
+const shaped = (id: string, name: string, shapes: Shape[]): Art => ({ ...a(id, name, shapes), scale: 2.4 });
+const PAPER = '#fffaf0';
+const HEART = 'M50 92C18 70 4 52 6 33c2-26 32-32 44-9c12-23 42-17 44 9c2 19-12 37-44 59Z';
+const shapedMemos = [
+  shaped('u-heart', '하트 메모지', [fill(HEART, '#ff9db4'), fill('M50 80C27 63 16 50 17 36c2-18 23-21 33-4c10-17 31-14 33 4c1 14-10 27-33 44Z', PAPER)]),
+  shaped('u-star', '별 메모지', [fill(star(50, 52, 50, 31), '#ffcf4d'), fill(circle(50, 54, 25), PAPER)]),
+  shaped('u-bear', '곰 메모지', [fill(circle(22, 22, 16) + circle(78, 22, 16), '#c08a60'), fill(circle(22, 22, 8) + circle(78, 22, 8), '#f3dcc0'), fill(oval(50, 56, 42, 38), '#c08a60'), fill(oval(50, 64, 33, 26), PAPER), fill(circle(36, 32, 3.5) + circle(64, 32, 3.5), INK)]),
+  shaped('u-cat', '고양이 메모지', [fill('M12 46L14 6l28 18h16l28-18l2 40Z', '#9aa6b8'), fill(oval(50, 56, 42, 36), '#9aa6b8'), fill(box(20, 42, 60, 42, 18), PAPER), fill(circle(36, 32, 3.5) + circle(64, 32, 3.5), INK), line('M6 50l14 3M6 62l14-1M94 50l-14 3M94 62l-14-1', INK, 2)]),
+  shaped('u-berry', '딸기 메모지', [fill('M50 96C20 80 8 54 16 38c8-14 24-10 34-8c10-2 26-6 34 8c8 16-4 42-34 58Z', '#ef5a68'), fill('M22 32l20 0l8-24l8 24l20 0l-16 14H38Z', '#5aa84f'), fill(box(27, 44, 46, 32, 12), PAPER)]),
+  shaped('u-lemon', '레몬 메모지', [fill('M6 56C12 30 32 18 54 20c16 1 26 8 32 18q10 3 10 12q-2 9-9 9C78 80 62 90 42 86q-16-2-24-14q-12 0-12-16Z', '#ffdd4a'), fill(oval(50, 54, 33, 24), PAPER), fill('M56 20q10-16 26-12q-8 16-26 12Z', '#79bd6e')]),
+  shaped('u-talk', '말풍선 메모지', [fill('M18 10h64q12 0 12 12v44q0 12-12 12H46L24 94l4-16H18Q6 78 6 66V22q0-12 12-12Z', '#8fd0c0'), fill(box(13, 17, 74, 54, 8), PAPER)]),
+  shaped('u-house', '집 메모지', [fill(box(66, 14, 10, 22, 1), '#a8754c'), fill('M50 4L96 44H4Z', '#ef7d6a'), fill(box(14, 42, 72, 52, 3), '#e9c79a'), fill(box(20, 46, 60, 42, 3), PAPER)]),
+  shaped('u-flower', '꽃 메모지', [fill(Array.from({ length: 8 }, (_, i) => circle(50 + 31 * Math.cos((i * Math.PI) / 4), 50 + 31 * Math.sin((i * Math.PI) / 4), 16)).join(''), '#c9aef0'), fill(circle(50, 50, 33), PAPER)]),
+];
 
 // ── 도장 ─────────────────────────
 const stamp = (id: string, value: string, color: string, size: number): Art => ({
@@ -290,7 +299,7 @@ const supplies = [
   a('j-brush', '붓', [line('M80 12L44 56', '#a8754c', 9), fill('M48 52l-10-6q-18 8-16 28q-4 12-14 14q22 10 38-4q10-12 2-32Z', '#6fa8dc')]),
   a('j-calc', '계산기', [fill(box(20, 6, 60, 88, 10), '#8f9aa6'), fill(box(28, 14, 44, 20, 3), '#d9f0cf'), fill([46, 62, 78].flatMap((y) => [32, 50, 68].map((x) => circle(x, y, 6))).join(''), W)]),
   a('j-tape', '테이프', [ball('#ffd9a0', 36, 48), fill(circle(50, 48, 16), W), fill('M50 84h42l-4-8l4-8H62Z', '#ffe9c4')]),
-  a('j-paperclip', '서류 클립', [line('M38 30v40a12 12 0 0 0 24 0V26a20 20 0 0 0-40 0v46a28 28 0 0 0 56 0V30', '#7a9fd6', 6)]),
+  a('j-stapler', '스테이플러', [fill(box(8, 70, 84, 14, 6), '#5f8fc4'), fill('M10 52Q14 30 40 28l50 8q6 14-2 24H16q-8-2-6-8Z', '#7ec8ff'), fill(box(20, 60, 62, 8, 2), '#8f9aa6'), fill(circle(80, 62, 8), '#5f8fc4'), line('M26 40q18-6 44 0', W, 4)]),
   a('j-folder', '파일', [fill('M8 20h30l8 10h46v58H8Z', '#f2b13c'), fill(box(8, 38, 84, 50, 5), '#ffd266')]),
 ];
 
@@ -298,6 +307,8 @@ const supplies = [
 const paperClip = (id: string, name: string, color: string) => a(id, name, [line('M38 28v42a12 12 0 0 0 24 0V24a20 20 0 0 0-40 0v50a28 28 0 0 0 56 0V28', color, 7)]);
 const binderClip = (id: string, name: string, color: string) => a(id, name, [line('M34 44V16a8 8 0 0 1 16 0M66 44V16a8 8 0 0 0-16 0', '#8f9aa6', 4), fill('M20 42h60l10 40H10Z', color), line('M24 50h52', W, 3)]);
 const button = (id: string, name: string, color: string) => a(id, name, [ball(color, 36, 50), line(circle(50, 50, 26), '#00000033', 3), fill(circle(42, 42, 5) + circle(58, 42, 5) + circle(42, 58, 5) + circle(58, 58, 5), W)]);
+/** 문구 장에서 옮겨 온 하늘색 클립 */
+export const skyClip = a('j-paperclip', '서류 클립', [line('M38 30v40a12 12 0 0 0 24 0V26a20 20 0 0 0-40 0v46a28 28 0 0 0 56 0V30', '#7a9fd6', 6)]);
 const clips = [
   paperClip('k2-clip-p', '분홍 클립', '#ff8fb8'),
   paperClip('k2-clip-g', '초록 클립', '#5fb878'),
@@ -413,7 +424,7 @@ export const EXTRA: Record<string, Art[]> = {
   메모: tags,
   동물: critters,
   일상: daily,
-  메모지: [...memos, ...kraft],
+  메모지: [...memos, ...shapedMemos],
   도장: stamps,
   낙서: doodles,
   문구: supplies,

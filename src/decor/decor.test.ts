@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { backupAge, parseBackup, makeBackup } from '../store/backupFormat';
 import { lunarLabel, lunarOf } from '../calendar/lunar';
-import { ALL_PAGES, ART } from './catalog';
+import { ALL_PAGES, PAGE_NO, ART } from './catalog';
 import { cleanPrefs } from '../store/backupFormat';
 import { CAPS, tapePath } from './caps';
 import { backgroundMask, findPieces } from './cutout';
@@ -18,8 +18,15 @@ describe('스티커 목록', () => {
   });
   it('장마다 넘치지 않게 담는다', () => {
     const counts = Object.fromEntries(ALL_PAGES.map((page) => [page.title, page.arts.length]));
-    expect(counts).toMatchObject({ 날씨: 25, 티켓: 25, 계획: 9, 글귀: 25, '글귀 2': 25, '글귀 3': 20 });
+    expect(counts).toMatchObject({ 날씨: 25, 티켓: 25, 메모지: 25, '클립·리본': 25, 문구: 25, 도장: 25, 메모: 25, 계획: 9 });
     expect(ALL_PAGES.every((page) => page.arts.length <= 25)).toBe(true);
+    expect(ALL_PAGES.slice(-2).map((page) => page.title)).toEqual(['메모지', '계획']);
+    expect([PAGE_NO['메모지'], PAGE_NO['티켓'], PAGE_NO['계획']]).toEqual([8, 16, 17]);
+    const names = (title: string) => ALL_PAGES.find((page) => page.title === title)!.arts.map((art) => art.name);
+    expect(names('도장').slice(0, 5)).toEqual(['참 잘함', '완료', '약속', '칭찬해', 'OK']);
+    expect(names('도장').at(-1)).toBe('YES');
+    expect(names('클립·리본').at(-1)).toBe('서류 클립');
+    expect(['m-grid', 'm-line', 'c-pin'].every((id) => ART.has(id))).toBe(true);
     expect(ART.has('k-habit') && !counts['트래커']).toBe(true);
   });
   it('스티커북에서 뺀 그림도 붙여 둔 곳에는 남는다', () => {
