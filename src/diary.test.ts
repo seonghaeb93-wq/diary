@@ -11,10 +11,20 @@ import { recognizeShape } from './ink/shapes';
 import { follow, type Ends, type Trail } from './components/barrel';
 import { nibPoints } from './ink/fountain';
 import { toSixRows } from './calendar/migrate';
+import { isApple } from './ink/input';
 import { makeBackup, mergeColors, mergeItems, parseBackup } from './store/backupFormat';
 import type { Point } from './tools/types';
 import { isDoubleTap } from './ink/doubletap';
 import type { Item, StrokeItem } from './tools/types';
+
+describe('기기 구분', () => {
+  it('아이패드는 S펜 지우개를 끄고, 갤럭시탭은 켠다', () => {
+    expect(isApple('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15')).toBe(true);
+    expect(isApple('Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 CriOS/125.0 Mobile/15E148 Safari/604.1')).toBe(true);
+    expect(isApple('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36')).toBe(false);
+    expect(isApple('Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 SamsungBrowser/25.0 Chrome/121.0 Safari/537.36')).toBe(false);
+  });
+});
 
 describe('달력 배치', () => {
   it.each([2027, 2028])('%i년의 모든 날짜가 겹치지 않고 달력 안에 들어간다', (year) => {

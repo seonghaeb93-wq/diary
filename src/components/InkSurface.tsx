@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { isDoubleTap, isTap, type Stroke } from '../ink/doubletap';
-import { gestureRecent, hasBarrel, markPen, penRecent, setGrabbing } from '../ink/input';
+import { gestureRecent, hasBarrel, isApple, markPen, penRecent, setGrabbing } from '../ink/input';
 import { render } from '../ink/render';
 import { DecorLayer } from '../decor/DecorShapes';
 import { decorAt, handles, inside, isDecor, moved, reorder, resized } from '../decor/geometry';
@@ -106,6 +106,22 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
 
   useEffect(() => store.load(id), [id]);
 
+  // 애플펜슬: 사파리의 손글씨 입력(Scribble)·글자 선택·돋보기가 획을 가로채지 않게 한다.
+  // 손가락 터치는 그대로 둔다.
+  useEffect(() => {
+    const element = box.current!;
+    const hold = (event: TouchEvent) => {
+      const stylus = [...event.changedTouches].some((touch) => (touch as Touch & { touchType?: string }).touchType === 'stylus');
+      if (stylus && event.cancelable) event.preventDefault();
+    };
+    element.addEventListener('touchstart', hold, { passive: false });
+    element.addEventListener('touchmove', hold, { passive: false });
+    return () => {
+      element.removeEventListener('touchstart', hold);
+      element.removeEventListener('touchmove', hold);
+    };
+  }, []);
+
   // 쓰는 도중에 영역이 바뀌거나 닫혀도 획을 잃지 않는다.
   useEffect(
     () => () => {
@@ -206,6 +222,8 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
   }
 
   useEffect(() => {
+    // S펜 버튼 지우개는 글자 선택을 읽는다. 아이패드에서는 쓰다가 생긴 선택까지 지우기가 되므로 끈다.
+    if (isApple()) return;
     const onSelection = () => {
       // 평범한 펜·손가락·마우스가 닿아 있을 때의 선택은 지우개가 아니다.
       if (writing.current || tap.current) return;
@@ -511,9 +529,11 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, onUndo
       <canvas ref={inkCanvas} width={pixels.width} height={pixels.height} />
       <canvas ref={liveCanvas} width={pixels.width} height={pixels.height} />
       {/* S펜 버튼을 누른 채 대면 안드로이드가 이 글자를 선택한다 */}
-      <div ref={grid} className="barrel-grid" aria-hidden>
-        {gridText(pixels.width, pixels.height)}
-      </div>
+      {!isApple() && (
+        <div ref={grid} className="barrel-grid" aria-hidden>
+          {gridText(pixels.width, pixels.height)}
+        </div>
+      )}
     </div>
   );
 }

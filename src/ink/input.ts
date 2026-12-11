@@ -13,6 +13,9 @@ export function hasBarrel({ pointerType, button, buttons }: PenSignal): boolean 
   return button === 2 || button === 5 || (buttons & (2 | 32)) !== 0;
 }
 
+/** 아이패드(사파리는 Macintosh라고 알린다)·아이폰·맥. S펜 버튼이 없는 기기다. */
+export const isApple = (userAgent: string = navigator.userAgent) => /Macintosh|iPad|iPhone|iPod/.test(userAgent);
+
 let lastPen = -Infinity;
 let lastGesture = -Infinity;
 
