@@ -49,6 +49,9 @@ export interface Prefs {
   /** 다크 모드. 속지는 그대로 두고 바깥과 창만 어둡게 */
   dark: boolean;
   gutter: boolean;
+  /** 올가미가 글·스티커도 고르는지 */
+  lassoText: boolean;
+  lassoDecor: boolean;
   /** 달력에 음력 초하루·보름 적기 */
   lunar: boolean;
   cover: string;
@@ -163,6 +166,8 @@ export function cleanPrefs(value: unknown): Prefs {
     finger: p.finger === true,
     mouse: p.mouse === true,
     gutter: p.gutter !== false,
+    lassoText: p.lassoText !== false,
+    lassoDecor: p.lassoDecor === true,
     lunar: p.lunar === true,
     cover: isName(p.cover) ? p.cover : 'sky',
     binderCover: isName(p.binderCover) ? p.binderCover : 'gingham',

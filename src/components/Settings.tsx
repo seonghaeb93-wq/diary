@@ -150,6 +150,12 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
           <button className="chip" aria-pressed={prefs.lockOn} onClick={() => onChange({ lockOn: !prefs.lockOn })}>
             페이지 잠금 {prefs.lockOn ? 'on' : 'off'}
           </button>
+          <button className="chip" aria-pressed={prefs.lassoText} onClick={() => onChange({ lassoText: !prefs.lassoText })}>
+            올가미로 글도 고르기 {prefs.lassoText ? 'on' : 'off'}
+          </button>
+          <button className="chip" aria-pressed={prefs.lassoDecor} onClick={() => onChange({ lassoDecor: !prefs.lassoDecor })}>
+            올가미로 스티커도 고르기 {prefs.lassoDecor ? 'on' : 'off'}
+          </button>
           <button className="chip" onClick={onSaveImage}>
             <ImageDown size={16} aria-hidden />
             지금 장을 그림으로 저장

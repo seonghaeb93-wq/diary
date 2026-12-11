@@ -7,6 +7,7 @@ import { calendarCells, miniCells, CALENDAR } from './calendar/grid';
 import holidays from './holidays/KR/2027.json';
 import { takeExact, takeLast } from './store/history';
 import { erase, erasePartial } from './tools/eraser';
+import { weightFor } from './ink/render';
 import { recognizeShape } from './ink/shapes';
 import { follow, type Ends, type Trail } from './components/barrel';
 import { nibPoints } from './ink/fountain';
@@ -271,6 +272,59 @@ describe('도형 보정', () => {
   it('손이 조금 떨린 직선은 물결이 아니라 직선', () => {
     expect(recognizeShape(draw([[100, 200], [460, 203]], 2))).toHaveLength(2);
     expect(recognizeShape(draw([[100, 200], [460, 260]], 1))).toHaveLength(2);
+  });
+
+  /** 점 목록을 손떨림처럼 조금 흔든다 */
+  const shake = (list: [number, number][], amount = 1.2): Point[] => list.map(([x, y], i): Point => [x + Math.sin(i * 1.9) * amount, y + Math.cos(i * 2.3) * amount, 0.5]);
+
+  it('휘어진 선(호)은 매끈한 호로', () => {
+    // 가운데로 갈수록 반지름이 변하는, 손으로 그린 호
+    const hand = Array.from({ length: 70 }, (_, i): [number, number] => {
+      const a = Math.PI * 0.85 + (i / 69) * 0.9;
+      const r = 230 - i * 0.9;
+      return [300 + r * Math.cos(a), 400 + r * Math.sin(a)];
+    });
+    const arc = recognizeShape(shake(hand))!;
+    expect(arc.length).toBeGreaterThan(8);
+    // 되도록 곧은 선이 되지 않고, 원래 끝점 근처에서 시작하고 끝난다.
+    expect(Math.hypot(arc[0][0] - hand[0][0], arc[0][1] - hand[0][1])).toBeLessThan(12);
+    expect(Math.hypot(arc.at(-1)![0] - hand.at(-1)![0], arc.at(-1)![1] - hand.at(-1)![1])).toBeLessThan(14);
+  });
+
+  it('꺾은선(^ 모양)은 두 직선으로', () => {
+    const caret = recognizeShape(draw([[210, 250], [255, 228], [262, 268]], 1.5))!;
+    expect(caret).toHaveLength(3);
+    expect(Math.abs(caret[1][0] - 255)).toBeLessThan(8);
+  });
+
+  it('고리가 이어진 선은 고른 고리로', () => {
+    // 크기와 간격이 들쭉날쭉한 ℓℓℓ
+    const coil = Array.from({ length: 220 }, (_, i): [number, number] => {
+      const t = (i / 219) * 2 * Math.PI * 3;
+      const wobble = 1 + Math.sin(t * 0.7) * 0.12;
+      return [40 + 22 * t - 42 * wobble * Math.sin(t), 120 - 40 * wobble * Math.cos(t)];
+    });
+    const fixed = recognizeShape(shake(coil, 1.5))!;
+    expect(fixed.length).toBeGreaterThan(100);
+    const xs = fixed.map((p) => p[0]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(300);
+  });
+
+  it('직선 세 개로 된 삼각형은 덜 닫혀도 삼각형으로', () => {
+    // 끝이 시작에 닿지 않고, 한 변이 휘고, 모서리가 둥글다.
+    const sloppy = recognizeShape(draw([[200, 100], [330, 305], [90, 292], [190, 132]], 3))!;
+    expect(sloppy).toHaveLength(4);
+    expect(sloppy[0]).toEqual(sloppy[3]);
+    // 구불구불한 선의 한 토막은 삼각형이 아니다.
+    expect(recognizeShape(draw([[100, 100], [150, 200], [200, 100], [250, 200], [300, 100]]))).toBeNull();
+  });
+
+  it('보정한 선은 손으로 쓴 평균 굵기를 지킨다', () => {
+    const light = { type: 'stroke' as const, id: 'x', tool: 'pencil' as const, grain: 'hb' as const, color: '#000', size: 10, simulatePressure: false, points: Array.from({ length: 30 }, (_, i): Point => [100 + i * 10, 100, 0.3]) };
+    const weight = weightFor(light)!;
+    expect(weight).toBeLessThan(0.95);
+    expect(weight).toBeGreaterThan(0.6);
+    expect(weightFor({ ...light, tool: 'highlighter', points: light.points.map((p): Point => [p[0], p[1], 0.9]) })).toBeUndefined();
   });
 
   it('작은 획과 구불구불한 선은 그대로 둔다', () => {

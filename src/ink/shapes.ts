@@ -1,4 +1,4 @@
-// 손으로 그린 획이 직선·물결선·원·삼각형·사각형·별이면 반듯한 점 목록으로 바꾼다.
+// 손으로 그린 획이 직선·물결선·원·원호·꺾은선·고리 물결·삼각형·사각형·별이면 반듯한 점 목록으로 바꾼다.
 import type { Point } from '../tools/types';
 
 type XY = { x: number; y: number };
@@ -121,13 +121,13 @@ function fitTriangle(points: XY[], size: number): XY[] | null {
           const d = Math.min(offSegment(p, a, b), offSegment(p, b, c), offSegment(p, c, a));
           sum += d;
           if (d > worst) worst = d;
-          if (worst > size * 0.08) break;
+          if (worst > size * 0.11) break;
         }
-        if (worst <= size * 0.08 && sum < bestError) [best, bestError] = [[a, b, c], sum];
+        if (worst <= size * 0.11 && sum < bestError) [best, bestError] = [[a, b, c], sum];
       }
     }
   }
-  if (!best || bestError / samples.length > size * 0.025) return null;
+  if (!best || bestError / samples.length > size * 0.04) return null;
 
   const [a, b, c] = best;
   const area = Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
@@ -308,6 +308,167 @@ function fitWave(points: XY[]): XY[] | null {
   });
 }
 
+/** 한쪽으로만 휘는 호. 원에 (또는 한 번 휜 곡선에) 맞으면 그 호의 점 목록, 아니면 null */
+function fitArc(points: XY[], length: number): XY[] | null {
+  const n = points.length;
+  const mean = { x: points.reduce((s, p) => s + p.x, 0) / n, y: points.reduce((s, p) => s + p.y, 0) / n };
+  const local = points.map((p) => ({ x: p.x - mean.x, y: p.y - mean.y }));
+
+  // 방향이 한쪽으로만 도는지: 굵게 본 방향 변화의 합과 절댓값 합. 손떨림이 쌓이지 않게 열 토막으로 본다.
+  const step = Math.max(4, Math.floor(n / 10));
+  let signed = 0;
+  let absolute = 0;
+  let before = Math.atan2(points[step].y - points[0].y, points[step].x - points[0].x);
+  for (let i = step; i + step < n; i += step) {
+    const heading = Math.atan2(points[i + step].y - points[i].y, points[i + step].x - points[i].x);
+    const d = Math.atan2(Math.sin(heading - before), Math.cos(heading - before));
+    signed += d;
+    absolute += Math.abs(d);
+    before = heading;
+  }
+  // 반대로 꺾이는 곳이 많거나 한 바퀴 가까이 돌면 호가 아니다.
+  if (Math.abs(signed) < 0.35 || Math.abs(signed) < absolute * 0.6 || Math.abs(signed) > 5) return null;
+
+  // 원 맞추기(최소제곱): x²+y² + A·x + B·y + C = 0
+  let [sxx, sxy, syy, sx, sy, sz, sxz, syz] = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (const { x, y } of local) {
+    const z = x * x + y * y;
+    [sxx, sxy, syy, sx, sy, sz, sxz, syz] = [sxx + x * x, sxy + x * y, syy + y * y, sx + x, sy + y, sz + z, sxz + x * z, syz + y * z];
+  }
+  const det = (m: number[][]) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const matrix = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, n]];
+  const base = det(matrix);
+  if (Math.abs(base) > 1e-9) {
+    const rhs = [-sxz, -syz, -sz];
+    const solve = (column: number) => det(matrix.map((row, r) => row.map((value, c) => (c === column ? rhs[r] : value)))) / base;
+    const [a, b, c] = [solve(0), solve(1), solve(2)];
+    const center = { x: -a / 2, y: -b / 2 };
+    const radius2 = center.x * center.x + center.y * center.y - c;
+    if (radius2 > 0) {
+      const radius = Math.sqrt(radius2);
+      const errors = local.map((p) => Math.abs(Math.hypot(p.x - center.x, p.y - center.y) - radius));
+      const mine = errors.reduce((s, e) => s + e, 0) / n;
+      const span = signed;
+      // 너무 넓게 퍼진(거의 직선인) 원이나 아주 작은 원호는 제외
+      if (mine <= radius * 0.06 && Math.max(...errors) <= radius * 0.16 && radius * Math.abs(span) > length * 0.7 && radius * Math.abs(span) < length * 1.3) {
+        const start = Math.atan2(local[0].y - center.y, local[0].x - center.x);
+        const count = Math.max(8, Math.ceil(Math.abs(span) / 0.07));
+        return Array.from({ length: count + 1 }, (_, i) => ({
+          x: mean.x + center.x + radius * Math.cos(start + (span * i) / count),
+          y: mean.y + center.y + radius * Math.sin(start + (span * i) / count),
+        }));
+      }
+    }
+  }
+
+  // 원은 아니어도 한 번 휜 곡선이면 2차 곡선으로 고른다. 끝점은 그대로 둔다.
+  const [p0, p2] = [points[0], points[n - 1]];
+  const along = [0];
+  for (let i = 1; i < n; i++) along.push(along[i - 1] + dist(points[i - 1], points[i]));
+  let [nx, ny, dd] = [0, 0, 0];
+  points.forEach((p, i) => {
+    const t = along[i] / along[n - 1];
+    const w = 2 * t * (1 - t);
+    nx += (p.x - (1 - t) ** 2 * p0.x - t * t * p2.x) * w;
+    ny += (p.y - (1 - t) ** 2 * p0.y - t * t * p2.y) * w;
+    dd += w * w;
+  });
+  if (!dd) return null;
+  const control = { x: nx / dd, y: ny / dd };
+  const curve = Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40;
+    return { x: (1 - t) ** 2 * p0.x + 2 * t * (1 - t) * control.x + t * t * p2.x, y: (1 - t) ** 2 * p0.y + 2 * t * (1 - t) * control.y + t * t * p2.y };
+  });
+  const gaps = points.map((p) => Math.min(...curve.map((q) => dist(p, q))));
+  const average = gaps.reduce((s, g) => s + g, 0) / n;
+  // 거의 곧은 것은 호가 아니다. 중간 점이 끝점을 잇는 선에서 충분히 떨어져 있어야 한다.
+  const bow = offLine(curve[20], p0, p2);
+  if (average > length * 0.025 || Math.max(...gaps) > length * 0.07 || bow < dist(p0, p2) * 0.08) return null;
+  return curve;
+}
+
+/** 서로 만나는 두 직선(^, V, ✓, 화살촉). 꺾인 곳 하나가 뚜렷하고 두 쪽이 곧으면 세 점, 아니면 null */
+function fitCorner(points: XY[]): XY[] | null {
+  const [first, last] = [points[0], points[points.length - 1]];
+  let index = 0;
+  let far = 0;
+  points.forEach((p, i) => {
+    const d = offLine(p, first, last);
+    if (d > far) [far, index] = [d, i];
+  });
+  const apex = points[index];
+  const [one, two] = [dist(first, apex), dist(apex, last)];
+  if (Math.min(one, two) < 12 || Math.min(one, two) < Math.max(one, two) * 0.15) return null;
+
+  // 두 쪽 모두 곧아야 한다(휘는 호는 호로 따로 본다).
+  const straight = (from: number, to: number, a: XY, b: XY) => points.slice(from, to + 1).every((p) => offSegment(p, a, b) <= dist(a, b) * 0.09);
+  if (!straight(0, index, first, apex) || !straight(index, points.length - 1, apex, last)) return null;
+
+  // 꺾인 각이 뚜렷해야 한다. (거의 펴진 것은 직선, 거의 되접은 것은 제외)
+  const bend = Math.abs(turn(first, apex, last));
+  if (bend < 0.5 || bend > 2.85) return null;
+  return [first, apex, last];
+}
+
+/**
+ * 고리가 이어진 물결(ℓℓℓ). 방향이 한쪽으로 두 바퀴 넘게 돌며 앞으로 나아가면
+ * 같은 크기와 간격의 고리 물결로 바꾼다. 맞지 않으면 null
+ */
+function fitCoil(points: XY[]): XY[] | null {
+  const n = points.length;
+  const step = 4;
+  if (n < 30) return null;
+  let total = 0;
+  let before = Math.atan2(points[step].y - points[0].y, points[step].x - points[0].x);
+  for (let i = 1; i + step < n; i++) {
+    const heading = Math.atan2(points[i + step].y - points[i].y, points[i + step].x - points[i].x);
+    total += Math.atan2(Math.sin(heading - before), Math.cos(heading - before));
+    before = heading;
+  }
+  const turns = Math.abs(total) / (2 * Math.PI);
+  if (turns < 1.6) return null;
+
+  const [first, last] = [points[0], points[n - 1]];
+  const progress = dist(first, last);
+  if (!progress) return null;
+  const e = { x: (last.x - first.x) / progress, y: (last.y - first.y) / progress };
+  const local = points.map((p) => ({ u: (p.x - first.x) * e.x + (p.y - first.y) * e.y, v: -(p.x - first.x) * e.y + (p.y - first.y) * e.x }));
+  const vs = local.map((p) => p.v).sort((a, b) => a - b);
+  const [low, high] = [vs[Math.floor(n * 0.04)], vs[Math.ceil(n * 0.96) - 1]];
+  const b = (high - low) / 2;
+  const middle = (high + low) / 2;
+  // 제자리에서 돌린 것(나선·낙서)은 고리 물결이 아니다.
+  if (b < 6 || progress / turns < b * 0.4) return null;
+
+  const t1 = 2 * Math.PI * turns;
+  const a = (progress + b * Math.sin(t1)) / t1;
+  if (a <= 0 || a >= b * 1.05) return null;
+
+  const samples = local.filter((_, i) => i % 2 === 0);
+  const count = Math.ceil(turns * 48) + 1;
+  let best: { points: XY[]; error: number } | null = null;
+  for (const side of [1, -1]) {
+    for (let k = 0; k < 36; k++) {
+      const phase = (k * Math.PI) / 18;
+      // 한 바퀴에 앞으로 2πa만큼 나아가며 반지름 b로 도는 점
+      const x = (t: number) => a * t - b * Math.sin(t + phase);
+      const y = (t: number) => -side * b * Math.cos(t + phase);
+      const start = { x: x(0), y: y(0) };
+      const curve = Array.from({ length: count }, (_, i) => {
+        const t = (t1 * i) / (count - 1);
+        return { u: x(t) - start.x, v: middle + y(t) - start.y + (local[0].v - middle) * 0 };
+      });
+      // 시작점이 그린 시작점 높이와 비슷해야 같은 위치에서 시작한다.
+      const shift = local[0].v - curve[0].v;
+      const shifted = curve.map((c) => ({ u: c.u, v: c.v + shift }));
+      const error = samples.reduce((s, p) => s + Math.min(...shifted.map((c) => Math.hypot(p.u - c.u, p.v - c.v))), 0) / samples.length;
+      if (!best || error < best.error) best = { points: shifted.map((c) => ({ x: first.x + c.u * e.x - c.v * e.y, y: first.y + c.u * e.y + c.v * e.x })), error };
+    }
+  }
+  return best && best.error <= b * 0.3 ? best.points : null;
+}
+
 /** 도형으로 알아보면 꼭짓점 목록, 아니면 null */
 export function recognizeShape(raw: Point[]): Point[] | null {
   const points = raw.map(([x, y]) => ({ x, y }));
@@ -328,7 +489,7 @@ export function recognizeShape(raw: Point[]): Point[] | null {
   const [first, last] = [even[0], even[even.length - 1]];
   const extent = Math.max(...even.map((p) => dist(p, first)));
   // 글씨의 짧은 획은 건드리지 않는다.
-  if (extent < 40) return null;
+  if (extent < 22) return null;
 
   const pressure = 0.5;
   const output = (shape: XY[]) => shape.map((p): Point => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, pressure]);
@@ -348,7 +509,10 @@ export function recognizeShape(raw: Point[]): Point[] | null {
 
   const loop = closedPart(even, length);
   const shape = loop && closedShape(loop);
-  return shape && output(shape);
+  if (shape) return output(shape);
+  // 닫히지 않은 획: 고리 물결, 호, 꺾은선(^) 순서로 본다. 글씨 같은 획은 건드리지 않는다.
+  const open = fitCoil(even) ?? fitArc(even, length) ?? (extent >= 28 ? fitCorner(even) : null);
+  return open && output(open);
 }
 
 /**
@@ -366,5 +530,10 @@ function closedPart(points: XY[], length: number): XY[] | null {
       if (gap < best) [best, from, to] = [gap, i, j];
     }
   }
-  return best <= Math.max(35, length * 0.18) ? points.slice(from, to + 1) : null;
+  // 덜 닫은 정도가 클수록 획 대부분이 그 도형이어야 한다. (구불구불한 선의 한 토막을 도형으로 보지 않게)
+  const kept = (to - from + 1) / points.length;
+  // 작은 획은 고정 거리 대신 길이에 견준다. (작은 ^가 삼각형으로 닫히지 않게)
+  const floor = Math.min(35, length * 0.12);
+  if (best <= Math.max(floor, length * 0.18)) return points.slice(from, to + 1);
+  return best <= length * 0.26 && kept >= 0.85 ? points.slice(from, to + 1) : null;
 }

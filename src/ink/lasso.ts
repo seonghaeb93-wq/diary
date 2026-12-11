@@ -1,4 +1,4 @@
-import type { Item, Point, StrokeItem } from '../tools/types';
+import type { Item, Point } from '../tools/types';
 
 export interface Box {
   left: number;
@@ -27,38 +27,96 @@ const dense = (points: Point[]) =>
     return Array.from({ length: steps }, (_, s): Point => [point[0] + ((next[0] - point[0]) * s) / steps, point[1] + ((next[1] - point[1]) * s) / steps, point[2]]);
   });
 
-/** 절반 넘게 안에 든 획의 id */
-export function pickInside(items: Item[], loop: Point[]): string[] {
+/** 글상자의 높이는 화면에서 재서 알려 준다. 모르면 undefined */
+export type Measure = (id: string) => number | undefined;
+
+/** 필기 말고 무엇까지 같이 고를지 */
+export interface Scope {
+  text: boolean;
+  decor: boolean;
+}
+
+const WRITING_ONLY: Scope = { text: false, decor: false };
+/** 높이를 잴 수 없을 때 글상자로 치는 높이 */
+const TEXT_HEIGHT = 40;
+
+/** 항목이 차지하는 네모. 획은 굵기까지 잰다. 점이 없는 획은 null */
+export function extentOf(item: Item, measure?: Measure): Box | null {
+  switch (item.type) {
+    case 'stroke': {
+      const half = item.size / 2;
+      const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      for (const [x, y] of item.points) {
+        box.left = Math.min(box.left, x - half);
+        box.top = Math.min(box.top, y - half);
+        box.right = Math.max(box.right, x + half);
+        box.bottom = Math.max(box.bottom, y + half);
+      }
+      return box.left <= box.right ? box : null;
+    }
+    case 'sticker': {
+      // 돌린 네모를 감싸는 네모
+      const angle = (item.rotation * Math.PI) / 180;
+      const half = (item.size / 2) * (Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle)));
+      return { left: item.x - half, top: item.y - half, right: item.x + half, bottom: item.y + half };
+    }
+    case 'tape': {
+      const half = item.width / 2;
+      return { left: Math.min(item.x1, item.x2) - half, top: Math.min(item.y1, item.y2) - half, right: Math.max(item.x1, item.x2) + half, bottom: Math.max(item.y1, item.y2) + half };
+    }
+    case 'text':
+      return { left: item.x, top: item.y, right: item.x + item.w, bottom: item.y + (measure?.(item.id) ?? TEXT_HEIGHT) };
+  }
+}
+
+/** 네모 위의 아홉 곳(모서리·변 가운데·한가운데) */
+const samples = (box: Box): Point[] =>
+  [0, 0.5, 1].flatMap((fy) => [0, 0.5, 1].map((fx): Point => [box.left + (box.right - box.left) * fx, box.top + (box.bottom - box.top) * fy, 0]));
+
+/** 절반 넘게 안에 든 항목의 id. 글·스티커·테이프는 scope가 허락할 때만 */
+export function pickInside(items: Item[], loop: Point[], scope: Scope = WRITING_ONLY, measure?: Measure): string[] {
   if (loop.length < 3) return [];
   return items.flatMap((item) => {
-    if (item.type !== 'stroke') return [];
-    const points = dense(item.points);
-    return points.filter((point) => within(point, loop)).length * 2 > points.length ? [item.id] : [];
+    if (item.type === 'stroke') {
+      const points = dense(item.points);
+      return points.filter((point) => within(point, loop)).length * 2 > points.length ? [item.id] : [];
+    }
+    if (!(item.type === 'text' ? scope.text : scope.decor)) return [];
+    const box = extentOf(item, measure);
+    return box && samples(box).filter((point) => within(point, loop)).length * 2 > 9 ? [item.id] : [];
   });
 }
 
-const chosen = (items: Item[], ids: string[]) => items.filter((item): item is StrokeItem => item.type === 'stroke' && ids.includes(item.id));
+/** id가 같은 항목들 */
+export const itemsOf = (items: Item[], ids: string[]) => items.filter((item) => ids.includes(item.id));
 
-/** 고른 획을 감싸는 네모. 고른 것이 남아 있지 않으면 null */
-export function boundsOf(items: Item[], ids: string[]): Box | null {
+/** 고른 것을 감싸는 네모. 고른 것이 남아 있지 않으면 null */
+export function boundsOf(items: Item[], ids: string[], measure?: Measure): Box | null {
   const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-  for (const stroke of chosen(items, ids)) {
-    const half = stroke.size / 2;
-    for (const [x, y] of stroke.points) {
-      box.left = Math.min(box.left, x - half);
-      box.top = Math.min(box.top, y - half);
-      box.right = Math.max(box.right, x + half);
-      box.bottom = Math.max(box.bottom, y + half);
-    }
+  for (const item of itemsOf(items, ids)) {
+    const one = extentOf(item, measure);
+    if (!one) continue;
+    box.left = Math.min(box.left, one.left);
+    box.top = Math.min(box.top, one.top);
+    box.right = Math.max(box.right, one.right);
+    box.bottom = Math.max(box.bottom, one.bottom);
   }
   return box.left <= box.right ? box : null;
 }
 
-/** 고른 획만 옮긴 목록 */
-export function shiftStrokes(items: Item[], ids: string[], dx: number, dy: number): Item[] {
-  return items.map((item) =>
-    item.type === 'stroke' && ids.includes(item.id) ? { ...item, points: item.points.map(([x, y, p]): Point => [x + dx, y + dy, p]) } : item,
-  );
+/** 고른 것만 옮긴 목록 */
+export function shiftItems(items: Item[], ids: string[], dx: number, dy: number): Item[] {
+  return items.map((item) => {
+    if (!ids.includes(item.id)) return item;
+    switch (item.type) {
+      case 'stroke':
+        return { ...item, points: item.points.map(([x, y, p]): Point => [x + dx, y + dy, p]) };
+      case 'tape':
+        return { ...item, x1: item.x1 + dx, y1: item.y1 + dy, x2: item.x2 + dx, y2: item.y2 + dy };
+      default:
+        return { ...item, x: item.x + dx, y: item.y + dy };
+    }
+  });
 }
 
 export type Grip = 'rotate' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
@@ -111,12 +169,26 @@ export function pull(box: Box, grip: Grip, from: Point, to: Point): Change {
   return { grow: Math.sqrt(sx * sy), turn: 0, map: (x, y) => [ax + (x - ax) * sx, ay + (y - ay) * sy] };
 }
 
-/** 고른 획만 변형한 목록 */
-export function reshapeStrokes(items: Item[], ids: string[], { map, grow }: Change): Item[] {
-  return items.map((item) =>
-    item.type === 'stroke' && ids.includes(item.id) ? { ...item, size: item.size * grow, points: item.points.map(([x, y, p]): Point => [...map(x, y), p]) } : item,
-  );
+/** 고른 것만 변형한 목록. 글상자는 글자를 키우거나 돌리지 않고 자리만 옮긴다. */
+export function reshapeItems(items: Item[], ids: string[], { map, grow, turn }: Change): Item[] {
+  return items.map((item) => {
+    if (!ids.includes(item.id)) return item;
+    switch (item.type) {
+      case 'stroke':
+        return { ...item, size: item.size * grow, points: item.points.map(([x, y, p]): Point => [...map(x, y), p]) };
+      case 'sticker': {
+        const [x, y] = map(item.x, item.y);
+        return { ...item, x, y, size: item.size * grow, rotation: item.rotation + turn };
+      }
+      case 'tape': {
+        const [x1, y1] = map(item.x1, item.y1);
+        const [x2, y2] = map(item.x2, item.y2);
+        return { ...item, x1, y1, x2, y2, width: item.width * grow };
+      }
+      case 'text': {
+        const [x, y] = map(item.x, item.y);
+        return { ...item, x, y };
+      }
+    }
+  });
 }
-
-/** 고른 획만 */
-export const strokesOf = chosen;

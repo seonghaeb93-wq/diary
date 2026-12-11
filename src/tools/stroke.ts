@@ -1,5 +1,6 @@
 import type { NibLevel } from '../ink/fountain';
 import type { Grain } from '../ink/grain';
+import { weightFor } from '../ink/render';
 import { recognizeShape } from '../ink/shapes';
 import type { Point, StrokeItem, ToolContext, ToolSession } from './types';
 
@@ -30,8 +31,11 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
             const detail = shape ? `성공 (점 ${shape.length}개)` : '도형 아님';
             document.dispatchEvent(new CustomEvent('diary:shape', { detail }));
             if (!shape) return;
+            // 점을 바꾸기 전에, 손으로 쓴 굵기를 재어 둔다.
+            const weight = weightFor(stroke);
             stroke.points = shape;
             stroke.shape = true;
+            if (weight) stroke.weight = weight;
             context.preview({ ...stroke });
           },
     move(points) {

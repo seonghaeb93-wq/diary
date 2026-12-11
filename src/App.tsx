@@ -236,7 +236,7 @@ export function App() {
   };
 
   /** 어느 장의 표면에나 같은 것 */
-  const common = { brush, readOnly: locked, finger: look.finger, mouse: look.mouse && !isApp, night, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
+  const common = { brush, readOnly: locked, lassoWith: { text: look.lassoText, decor: look.lassoDecor }, finger: look.finger, mouse: look.mouse && !isApp, night, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
 
   const panel = (className: string, style?: CSSProperties) => {
     const large = className === 'large';

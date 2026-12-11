@@ -1,10 +1,10 @@
 // 올가미: 둘러서 고르고, 끌어 옮기고, 손잡이로 키우고 돌린다. 빈 곳을 꾹 누르면 붙여넣기.
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { boundsOf, frameOf, gripsOf, pickInside, pull, reshapeStrokes, shiftStrokes, strokesOf, type Grip } from '../ink/lasso';
+import { boundsOf, extentOf, frameOf, gripsOf, itemsOf, pickInside, pull, reshapeItems, shiftItems, type Grip, type Measure, type Scope } from '../ink/lasso';
 import { clipboard } from '../store/clipboard';
 import { store } from '../store/surfaces';
 import { setGrabbing } from '../ink/input';
-import type { Item, Point, StrokeItem } from '../tools/types';
+import type { Item, Point } from '../tools/types';
 import { SelectionMenu } from './SelectionMenu';
 
 const LONG_PRESS = 550;
@@ -29,6 +29,10 @@ interface Options {
   draft: Item[] | null;
   setDraft(items: Item[] | null): void;
   toPoint(event: { clientX: number; clientY: number }): Point;
+  /** 필기 말고 글·스티커도 둘러서 고르는지 */
+  scope: Scope;
+  /** 글상자의 높이 */
+  measure: Measure;
   /** 꾹 누른 곳에 붙인 것이 있으면 그것을 고르고 true */
   onHoldDecor(pointerId: number, point: Point): boolean;
 }
@@ -43,7 +47,7 @@ interface Dragging {
   next: Item[] | null;
 }
 
-export function useLasso({ id, width, height, pad, unit, active, finger, mouse, tool, box, items, draft, setDraft, toPoint, onHoldDecor }: Options) {
+export function useLasso({ id, width, height, pad, unit, active, finger, mouse, tool, box, items, draft, setDraft, toPoint, scope, measure, onHoldDecor }: Options) {
   const [picked, setPicked] = useState<string[]>([]);
   const [loop, setLoop] = useState<Point[] | null>(null);
   /** 돌리는 동안의 각과, 돌리기 전의 네모 */
@@ -96,7 +100,7 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     setPaste(null);
     if (!active || !items) return false;
     const [x, y] = point;
-    const area = boundsOf(items, picked);
+    const area = boundsOf(items, picked, measure);
     const frame = area && frameOf(area, unit);
     const grip = frame && gripsOf(frame, unit).find(([, gx, gy]) => Math.hypot(x - gx, y - gy) <= 13 * unit)?.[0];
     const inFrame = !!frame && x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom;
@@ -136,16 +140,16 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     }
     const to = points[points.length - 1];
     if (!current.next && Math.hypot(to[0] - current.from[0], to[1] - current.from[1]) < 3 * unit) return true;
-    const area = boundsOf(current.items, current.ids)!;
+    const area = boundsOf(current.items, current.ids, measure)!;
     if (current.mode === 'move') {
       // 고른 것이 장 밖으로 나가 잃어버리지 않게 가운데는 안에 남긴다.
       const middle = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
       const dx = Math.max(-pad - middle.x, Math.min(width + pad - middle.x, to[0] - current.from[0]));
       const dy = Math.max(-middle.y, Math.min(height - middle.y, to[1] - current.from[1]));
-      current.next = shiftStrokes(current.items, current.ids, dx, dy);
+      current.next = shiftItems(current.items, current.ids, dx, dy);
     } else {
       const change = pull(area, current.mode, current.from, to);
-      current.next = reshapeStrokes(current.items, current.ids, change);
+      current.next = reshapeItems(current.items, current.ids, change);
       setTurn(change.turn);
     }
     setDraft(current.next);
@@ -163,7 +167,7 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     setLoop(null);
     setDraft(null);
     if (event.type !== 'pointerup') return true;
-    if (current.mode === 'loop') setPicked(pickInside(current.items, current.points));
+    if (current.mode === 'loop') setPicked(pickInside(current.items, current.points, scope, measure));
     else if (current.next) store.commit(id, current.next);
     return true;
   }
@@ -173,15 +177,15 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     if (current) store.commit(id, current.filter((item) => !picked.includes(item.id)));
     clear();
   }
-  const copy = () => clipboard.copy(strokesOf(items ?? [], picked));
+  const copy = () => clipboard.copy(itemsOf(items ?? [], picked));
 
-  function put(strokes: StrokeItem[], [x, y]: Point) {
+  function put(copied: Item[], [x, y]: Point) {
     const current = store.items(id);
     if (!current) return;
-    const added = clipboard.paste(strokes, x, y);
+    const added = clipboard.paste(copied, x, y);
     store.commit(id, [...current, ...added]);
     setPaste(null);
-    setPicked(added.map((stroke) => stroke.id));
+    setPicked(added.map((item) => item.id));
   }
 
   /** 페이지 좌표를 화면 좌표로 */
@@ -190,9 +194,9 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     return { x: bounds.left + ((x + pad) / (width + pad * 2)) * bounds.width, y: bounds.top + (y / height) * bounds.height };
   };
 
-  const shown = boundsOf(draft ?? items ?? [], picked);
+  const shown = boundsOf(draft ?? items ?? [], picked, measure);
   // 돌리는 동안에는 처음 네모를 같은 각만큼 돌려 보인다.
-  const frame = shown && frameOf(turn && drag.current ? boundsOf(drag.current.items, picked)! : shown, unit);
+  const frame = shown && frameOf(turn && drag.current ? boundsOf(drag.current.items, picked, measure)! : shown, unit);
   const dots = (points: Point[]) => points.map(([x, y]) => `${x},${y}`).join(' ');
 
   const overlay = (
@@ -241,15 +245,17 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
           }}
         >
           {paste.list ? (
-            clipboard.list().map((strokes, i) => {
-              const ids = strokes.map((stroke) => stroke.id);
-              const area = boundsOf(strokes, ids)!;
+            clipboard.list().map((copied, i) => {
+              const area = boundsOf(copied, copied.map((item) => item.id))!;
               return (
-                <button key={i} className="clip" aria-label={`클립보드 ${i + 1}`} onClick={() => put(strokes, paste.at)}>
+                <button key={i} className="clip" aria-label={`클립보드 ${i + 1}`} onClick={() => put(copied, paste.at)}>
                   <svg viewBox={`${area.left} ${area.top} ${area.right - area.left} ${area.bottom - area.top}`}>
-                    {strokes.map((stroke) => (
-                      <polyline key={stroke.id} points={dots(stroke.points)} stroke={stroke.color} strokeWidth={stroke.size} />
-                    ))}
+                    {copied.map((item) => {
+                      if (item.type === 'stroke') return <polyline key={item.id} points={dots(item.points)} stroke={item.color} strokeWidth={item.size} />;
+                      // 글·스티커·테이프는 자리만 보여 준다.
+                      const one = extentOf(item)!;
+                      return <rect key={item.id} x={one.left} y={one.top} width={one.right - one.left} height={one.bottom - one.top} fill="#8883" stroke="none" />;
+                    })}
                   </svg>
                 </button>
               );

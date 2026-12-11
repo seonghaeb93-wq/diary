@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item, Point } from '../tools/types';
-import { boundsOf, pickInside, pull, reshapeStrokes, shiftStrokes } from './lasso';
+import { boundsOf, pickInside, pull, reshapeItems, shiftItems } from './lasso';
 
 const stroke = (id: string, points: Point[]): Item => ({ type: 'stroke', id, tool: 'pen', color: '#000', size: 4, simulatePressure: false, points });
 const items = [stroke('in', [[10, 10, 0.5], [20, 20, 0.5]]), stroke('out', [[200, 200, 0.5], [220, 220, 0.5]]), stroke('half-out', [[40, 40, 0.5], [400, 40, 0.5]])];
@@ -17,9 +17,30 @@ describe('올가미', () => {
   });
 
   it('고른 획만 옮긴다', () => {
-    const moved = shiftStrokes(items, ['in'], 5, -5);
+    const moved = shiftItems(items, ['in'], 5, -5);
     expect(boundsOf(moved, ['in'])).toEqual({ left: 13, top: 3, right: 27, bottom: 17 });
     expect(moved[1]).toBe(items[1]);
+  });
+
+  it('글과 스티커는 허락했을 때만 고르고, 함께 옮기고 키운다', () => {
+    const mixed: Item[] = [
+      ...items,
+      { type: 'text', id: 'words', x: 10, y: 10, w: 40, html: 'a' },
+      { type: 'sticker', id: 'star', art: 'x', x: 30, y: 30, size: 20, rotation: 0 },
+      { type: 'tape', id: 'tape', pattern: 'p', x1: 5, y1: 50, x2: 55, y2: 50, width: 10 },
+      { type: 'sticker', id: 'far', art: 'x', x: 500, y: 500, size: 20, rotation: 0 },
+    ];
+    expect(pickInside(mixed, loop)).toEqual(['in']);
+    expect(pickInside(mixed, loop, { text: true, decor: false }, () => 30)).toEqual(['in', 'words']);
+    expect(pickInside(mixed, loop, { text: false, decor: true })).toEqual(['in', 'star', 'tape']);
+
+    const ids = ['words', 'star', 'tape'];
+    const moved = shiftItems(mixed, ids, 5, 7);
+    expect(moved.filter((item) => ids.includes(item.id)).map((item) => (item.type === 'text' || item.type === 'sticker' ? [item.x, item.y] : item.type === 'tape' ? [item.x1, item.y2] : []))).toEqual([[15, 17], [35, 37], [10, 57]]);
+    const grown = reshapeItems(mixed, ids, pull({ left: 0, top: 0, right: 60, bottom: 60 }, 'se', [60, 60, 0], [120, 120, 0]));
+    expect(grown.find((item) => item.id === 'star')).toMatchObject({ x: 60, y: 60, size: 40 });
+    expect(grown.find((item) => item.id === 'tape')).toMatchObject({ x1: 10, x2: 110, width: 20 });
+    expect(boundsOf(mixed, ['words'], () => 30)).toEqual({ left: 10, top: 10, right: 50, bottom: 40 });
   });
 
   const box = { left: 0, top: 0, right: 100, bottom: 50 };
@@ -36,7 +57,7 @@ describe('올가미', () => {
   it('돌리면 90도 가까이에서 딱 맞는다', () => {
     const turn = pull(box, 'rotate', [50, 0, 0], [75, 26, 0]);
     expect(turn.turn).toBe(90);
-    const [x, y] = reshapeStrokes([stroke('a', [[50, 0, 0.5], [50, 25, 0.5]])], ['a'], turn).flatMap((item) => (item.type === 'stroke' ? item.points[0] : []));
+    const [x, y] = reshapeItems([stroke('a', [[50, 0, 0.5], [50, 25, 0.5]])], ['a'], turn).flatMap((item) => (item.type === 'stroke' ? item.points[0] : []));
     expect([Math.round(x), Math.round(y)]).toEqual([75, 25]);
   });
 });

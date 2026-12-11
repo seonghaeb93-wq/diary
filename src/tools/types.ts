@@ -20,6 +20,8 @@ export interface StrokeItem {
   points: Point[];
   /** 도형으로 보정한 획. 점이 꼭짓점이며 곧은 선으로 그린다. */
   shape?: boolean;
+  /** 보정한 획의 굵기 배율. 손으로 쓴 평균 굵기에 맞춘다. 없으면 1 */
+  weight?: number;
 }
 
 /** 마스킹 테이프 한 조각. 두 끝점 사이에 붙는다. */

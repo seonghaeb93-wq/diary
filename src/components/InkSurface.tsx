@@ -44,6 +44,8 @@ interface Props {
   night?: boolean;
   /** 잠근 장: 누르기(날짜 고르기)만 받고 아무것도 바꾸지 않는다 */
   readOnly?: boolean;
+  /** 올가미가 필기 말고 글·스티커도 고르는지 */
+  lassoWith?: { text: boolean; decor: boolean };
   /** 마우스 왼쪽 단추로도 쓴다 */
   mouse?: boolean;
   /** 손가락(또는 마우스 클릭)으로 누른 위치 */
@@ -78,7 +80,7 @@ interface Writing {
   rest: { x: number; y: number; time: number; timer: number };
 }
 
-export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, onPlaced, onTap, mouse = false, night = false, readOnly = false, className, style, children }: Props) {
+export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, onPlaced, onTap, mouse = false, night = false, readOnly = false, lassoWith = { text: false, decor: false }, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
@@ -544,6 +546,9 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
     draft,
     setDraft,
     toPoint,
+    scope: lassoWith,
+    // 글상자의 높이는 화면에 그려진 것에서 읽는다(층이 페이지 크기라 그대로 페이지 좌표다).
+    measure: (boxId) => box.current?.querySelector<HTMLElement>(`[data-box="${boxId}"]`)?.offsetHeight,
     onHoldDecor(pointerId, [x, y]) {
       const item = decorAt(store.items(id) ?? [], x, y);
       if (item) chooseByPress(item, pointerId, x, y);

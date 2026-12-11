@@ -37,11 +37,30 @@ function outlineFor(item: StrokeItem): number[][] {
   return outline;
 }
 
+/** 손으로 쓴 획의 평균 굵기(테두리 넓이 ÷ 길이). 보정하면 이 굵기를 그대로 지킨다. */
+export function meanWidth(item: StrokeItem): number {
+  const outline = outlineFor(item);
+  let area = 0;
+  outline.forEach(([x, y], i) => {
+    const [nx, ny] = outline[(i + 1) % outline.length];
+    area += x * ny - nx * y;
+  });
+  const length = item.points.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - item.points[i - 1][0], p[1] - item.points[i - 1][1]) : 0), 0);
+  return length ? Math.abs(area) / 2 / length : item.size;
+}
+
+/** 보정한 획의 굵기 배율. 거의 같으면 없는 것으로 */
+export function weightFor(item: StrokeItem): number | undefined {
+  const base = item.size * (item.tool === 'pencil' ? TEXTURES[item.grain ?? 'hb'].width : 1);
+  const ratio = Math.max(0.35, Math.min(1.4, meanWidth(item) / base));
+  return Math.abs(ratio - 1) < 0.08 ? undefined : Math.round(ratio * 100) / 100;
+}
+
 function washFor(item: StrokeItem): Path2D[] {
   const cached = washes.get(item);
   if (cached) return cached;
   // 곧게 보정한 도형은 선을 따라, 아니면 붓 자국 테두리를 따라 번진다.
-  const width = item.size * TEXTURES.water.width;
+  const width = item.size * TEXTURES.water.width * (item.shape ? (item.weight ?? 1) : 1);
   const outline = item.shape ? getStroke(item.points, { size: width, thinning: 0, last: true }) : outlineFor(item);
   const layers = washLayers(outline, width).map((ring) => {
     const path = new Path2D();
@@ -84,7 +103,7 @@ function pathFor(item: StrokeItem): Path2D {
 function strokeShape(context: CanvasRenderingContext2D, item: StrokeItem, color: string) {
   const grain = item.tool === 'pencil' ? (item.grain ?? 'hb') : null;
   context.strokeStyle = grain ? grainFill(context, grain, color, item.size) : color;
-  context.lineWidth = item.size * (grain ? TEXTURES[grain].width : 1);
+  context.lineWidth = item.size * (grain ? TEXTURES[grain].width : 1) * (item.weight ?? 1);
   context.lineCap = 'round';
   context.lineJoin = 'round';
   context.beginPath();
