@@ -33,6 +33,8 @@ export interface Prefs {
   ink: string;
   paper: 'lined' | 'grid' | 'dot' | 'plain';
   gutter: boolean;
+  /** 달력에 음력 초하루·보름 적기 */
+  lunar: boolean;
   cover: string;
   binderCover: string;
   /** 스티커 다이어리의 장 번호 → 인덱스 */
@@ -98,6 +100,7 @@ export function cleanPrefs(value: unknown): Prefs {
     ink: isColor(p.ink) ? p.ink : '',
     paper: ['lined', 'grid', 'dot', 'plain'].includes(p.paper!) ? p.paper! : 'lined',
     gutter: p.gutter !== false,
+    lunar: p.lunar === true,
     cover: isName(p.cover) ? p.cover : 'sky',
     binderCover: isName(p.binderCover) ? p.binderCover : 'gingham',
     bookmarks,

@@ -1,3 +1,4 @@
+import { lunarLabel } from '../calendar/lunar';
 import { CALENDAR, MINI, calendarCells, miniCells, monthKey, type DayCell } from '../calendar/grid';
 import type { Holidays } from '../holidays';
 import type { Theme } from '../themes';
@@ -14,9 +15,10 @@ interface Props {
   today: string;
   /** 그날의 글이나 꾸미기가 있는 날 */
   written: Set<string>;
+  lunar: boolean;
 }
 
-export function MonthBackground({ year, month, selected, holidays, theme, today, written }: Props) {
+export function MonthBackground({ year, month, selected, holidays, theme, today, written, lunar }: Props) {
   const color = (cell: DayCell) =>
     cell.weekday === 0 || holidays[cell.date] ? theme.sunday : cell.weekday === 6 ? theme.saturday : theme.subtext;
   const [, mm] = monthKey(year, month).split('-');
@@ -64,6 +66,11 @@ export function MonthBackground({ year, month, selected, holidays, theme, today,
             {cell.day}
           </text>
           {written.has(cell.date) && <circle cx={cell.rect.x + cell.rect.width - 11} cy={cell.rect.y + 12} r={4} fill={theme.accent} />}
+          {lunar && (
+            <text x={cell.rect.x + cell.rect.width - 6} y={cell.rect.y + cell.rect.height - 7} fontSize={11} textAnchor="end" fill={theme.subtext}>
+              {lunarLabel(cell.date)}
+            </text>
+          )}
           {holidays[cell.date] && (
             <text x={cell.rect.x + 34} y={cell.rect.y + 21} fontSize={13} fill={theme.sunday}>
               {holidays[cell.date]}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { backupAge, parseBackup, makeBackup } from '../store/backupFormat';
+import { lunarLabel, lunarOf } from '../calendar/lunar';
 import { ALL_PAGES, ART } from './catalog';
 import { inside } from './geometry';
 
@@ -44,5 +45,17 @@ describe('백업 알림', () => {
     expect(backupAge(0, [], 100 * day)).toBeNull();
     expect(backupAge(5 * day, [record(3 * day)], 100 * day)).toBeNull();
     expect(backupAge(0, [record(day)], 3 * day)).toBeNull();
+  });
+});
+
+describe('음력', () => {
+  it('2027년 명절이 맞는다', () => {
+    expect(lunarOf('2027-02-07')).toMatchObject({ month: 1, day: 1 }); // 설날
+    expect(lunarOf('2027-05-13')).toMatchObject({ month: 4, day: 8 }); // 부처님오신날
+    expect(lunarLabel('2027-09-15')).toBe('음 8.15'); // 추석
+    expect(lunarLabel('2027-09-16')).toBe('');
+  });
+  it('윤달을 표시한다', () => {
+    expect(lunarLabel('2025-07-25')).toBe('음 윤6.1');
   });
 });

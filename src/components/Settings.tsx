@@ -76,6 +76,9 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
         </div>
         <h3>책</h3>
         <div className="row">
+          <button className="chip" aria-pressed={prefs.lunar} onClick={() => onChange({ lunar: !prefs.lunar })}>
+            음력 {prefs.lunar ? '켜짐' : '꺼짐'}
+          </button>
           <button className="chip" aria-pressed={prefs.gutter} onClick={() => onChange({ gutter: !prefs.gutter })}>
             가운데 선 {prefs.gutter ? '켜짐' : '꺼짐'}
           </button>

@@ -313,7 +313,7 @@ export function App() {
                 }}
                 {...common}
               >
-                <MonthBackground year={config.year} month={month} selected={selected} holidays={holidays ?? {}} theme={theme} today={today} written={written} />
+                <MonthBackground year={config.year} month={month} selected={selected} holidays={holidays ?? {}} theme={theme} today={today} written={written} lunar={look.lunar} />
               </InkSurface>
 
               {!expanded && panel('panel', panelStyle)}
