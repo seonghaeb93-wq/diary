@@ -244,7 +244,7 @@ export function App() {
       <InkSurface key={panelId} id={panelId} width={PANEL.width} height={PANEL.height} pad={large ? MARGIN : 0} zoom={large ? 1 : zoom.settled} className={className} style={style} {...common}>
         {large && <PanelBackground title={panelTitle} theme={theme} paper={look.paper} />}
         {/* 작게 보기에 보이는 범위 */}
-        {large && [-8, PANEL.width + 8].map((x) => <line key={x} x1={x} x2={x} y1={0} y2={PANEL.height} stroke={theme.line} strokeDasharray="3 5" />)}
+        {large && [0, PANEL.width].map((x) => <line key={x} x1={x} x2={x} y1={0} y2={PANEL.height} stroke={theme.line} strokeDasharray="3 5" />)}
       </InkSurface>
     );
   };
