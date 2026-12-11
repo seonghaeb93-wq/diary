@@ -30,11 +30,15 @@ interface Props {
   onPick(id: string | null): void;
 }
 
+/** 화면 아래에 눕혀 둔 상태 */
+export const isDocked = (spot: Spot | null) => spot?.y === 1;
+
 export function TapeRack({ spot, onMove, active, onPick }: Props) {
   const [open, setOpen] = useState(() => window.innerWidth > 900);
+  const flat = isDocked(spot);
 
   return (
-    <Floating spot={spot} fallback={{ x: 0.003, y: 0.23 }} onMove={onMove} className="rack" label="마스킹 테이프 걸이">
+    <Floating spot={spot} fallback={{ x: 0.003, y: 0.23 }} onMove={onMove} className={flat ? 'rack flat' : 'rack'} label="마스킹 테이프 걸이">
       <button className="rack-top" aria-expanded={open} onClick={() => setOpen(!open)}>
         테이프 {open ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
       </button>

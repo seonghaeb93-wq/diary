@@ -43,7 +43,7 @@ export const assets = {
   },
   version: () => version,
   get: (id: string) => cache.get(id),
-  list: (kind: Asset['kind']) => [...cache.values()].filter((asset) => asset.kind === kind),
+  list: (kind: Asset['kind']) => [...cache.values()].filter((asset) => asset.kind === kind && !asset.hidden),
   all: () => [...cache.values()],
 
   async add(file: File, kind: Asset['kind']): Promise<string> {
@@ -55,6 +55,16 @@ export const assets = {
     cache.set(asset.id, asset);
     emit();
     return asset.id;
+  },
+
+  /** 목록에서만 뺀다. 데이터는 남겨 붙여 둔 곳이 비지 않게 한다. */
+  async hide(id: string) {
+    const asset = cache.get(id);
+    if (!asset) return;
+    const next = { ...asset, hidden: true };
+    await (await database).put('assets', next);
+    cache.set(id, next);
+    emit();
   },
 
   /** 백업에서 가져온 것 중 없는 것만 더한다. */

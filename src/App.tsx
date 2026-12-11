@@ -14,7 +14,7 @@ import { PanelBackground } from './components/PanelBackground';
 import { PenDebug } from './components/PenDebug';
 import { Settings } from './components/Settings';
 import { StickerBinder } from './components/StickerBinder';
-import { TapeRack } from './components/TapeRack';
+import { TapeRack, isDocked } from './components/TapeRack';
 import { Toolbar } from './components/Toolbar';
 import { useZoom } from './components/useZoom';
 import { YearBackground } from './components/YearBackground';
@@ -235,7 +235,7 @@ export function App() {
   );
 
   return (
-    <main style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
+    <main className={isDocked(look.rack) ? 'rack-bottom' : undefined} style={{ background: theme.desk, '--paper': theme.paper, '--accent': theme.accent } as CSSProperties}>
       <header>
         {toolbar}
         <MonthPicker year={config.year} leaf={leaf} />

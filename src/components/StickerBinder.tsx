@@ -78,6 +78,8 @@ interface Props {
 export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, onPick, onError }: Props) {
   const [open, setOpen] = useState(false);
   const [spread, setSpread] = useState(0);
+  /** 내 이미지를 목록에서 빼는 중 */
+  const [tidying, setTidying] = useState(false);
   /** 고르기 창이 닫힐 때까지 입력 요소를 붙잡아 둔다 */
   const picking = useRef<HTMLInputElement | null>(null);
   useSyncExternalStore(assets.subscribe, assets.version);
@@ -170,11 +172,27 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, on
           {index < OWN && ART_PAGES[index].arts.map((art) => sticker(art.id, art.name))}
           {index === OWN && (
             <>
-              {assets.list('sticker').map((asset) => sticker(asset.id, '내 이미지'))}
+              {assets.list('sticker').map((asset) =>
+                tidying ? (
+                  <button key={asset.id} className="pick removing" aria-label="내 이미지 목록에서 빼기" onClick={() => assets.hide(asset.id)}>
+                    <svg viewBox="-8 -8 116 116" aria-hidden>
+                      <StickerArt art={asset.id} />
+                    </svg>
+                    <X size={16} aria-hidden />
+                  </button>
+                ) : (
+                  sticker(asset.id, '내 이미지')
+                ),
+              )}
               <button className="pick add" onClick={() => addImage('sticker')}>
                 <ImagePlus size={24} aria-hidden />
                 그림 넣기
               </button>
+              {assets.list('sticker').length > 0 && (
+                <button className="pick add" aria-pressed={tidying} onClick={() => setTidying(!tidying)}>
+                  {tidying ? '정리 끝' : '목록 정리'}
+                </button>
+              )}
             </>
           )}
           {index === COVER && (

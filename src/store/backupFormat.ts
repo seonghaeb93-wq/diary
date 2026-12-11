@@ -11,6 +11,8 @@ export interface Asset {
   id: string;
   kind: 'sticker' | 'cover';
   data: string;
+  /** 목록에서 뺀 것. 이미 붙인 곳에는 계속 보인다. */
+  hidden?: boolean;
 }
 
 export interface Bookmark {

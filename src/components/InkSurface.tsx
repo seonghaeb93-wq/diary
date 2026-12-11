@@ -268,7 +268,8 @@ export function InkSurface({ id, width, height, brush, zoom = 1, onUndo, onPlace
       store.commit(id, current.filter((item) => item.id !== edit.item.id));
       setChosen(null);
     } else if (edit.next) {
-      store.commit(id, current.map((item) => (item.id === edit.item.id ? edit.next! : item)));
+      // 옮기거나 키운 것은 맨 위로 올린다.
+      store.commit(id, [...current.filter((item) => item.id !== edit.item.id), edit.next]);
     }
   }
 

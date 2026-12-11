@@ -625,6 +625,33 @@ button.chip {
   box-shadow: 0 4px 12px #0004, inset 0 0 0 2px #ffffff40;
 }
 
+/* 화면 아래에 놓으면 가로로 눕고, 책은 그만큼 위로 비켜난다 */
+.rack.flat {
+  --w: max-content;
+  display: flex;
+  align-items: center;
+  max-width: calc(100vw - 8px);
+}
+
+.rack.flat .rack-top {
+  width: 52px;
+  flex-shrink: 0;
+}
+
+.rack.flat .rack-rolls {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.rack.flat .rack-rolls button {
+  flex-shrink: 0;
+}
+
+main.rack-bottom .stage {
+  margin-bottom: 52px;
+}
+
 .rack-top {
   display: flex;
   gap: 1px;
@@ -829,6 +856,22 @@ button.chip {
   height: 100%;
 }
 
+.pick.removing {
+  position: relative;
+}
+
+.pick.removing > svg:last-child {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  color: #fff;
+  background: #e05260;
+  border-radius: 50%;
+}
+
 .pick.add,
 .swatch.add {
   align-content: center;
@@ -836,6 +879,14 @@ button.chip {
   border: 2px dashed #0003;
   font-size: 12px;
   color: #777;
+}
+
+/* 넣기 단추의 아이콘은 그림처럼 칸을 채우지 않는다 */
+.pick.add svg,
+.swatch.add svg {
+  width: 24px;
+  height: 24px;
+  box-shadow: none;
 }
 
 .covers {
