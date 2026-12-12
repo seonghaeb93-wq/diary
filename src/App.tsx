@@ -297,7 +297,7 @@ export function App() {
 
   return (
     <main
-      className={[isDocked(look.rack) ? 'rack-bottom' : !look.rack || look.rack.x < 0.12 ? 'rack-left' : '', textured ? 'textured' : '', night ? 'night' : '', sheetColor(look.sheet) ? 'tinted' : ''].join(' ').trim() || undefined}
+      className={[isDocked(look.rack) ? 'rack-bottom' : 'rack-left', textured ? 'textured' : '', night ? 'night' : '', sheetColor(look.sheet) ? 'tinted' : ''].join(' ').trim() || undefined}
       style={{ background: look.dark ? '#47474d' : theme.desk, '--paper': theme.paper, '--accent': theme.accent, '--grain': grainImage } as CSSProperties}
     >
       <header>
