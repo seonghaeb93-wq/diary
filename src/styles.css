@@ -2803,7 +2803,7 @@ html.dark .xmenu {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #fff, #7d828c 75%);
+  background: radial-gradient(circle at 40% 35%, #f0bd74, #a8651c 75%);
   box-shadow: 0 1px 2px #0006;
 }
 
