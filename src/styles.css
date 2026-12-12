@@ -2505,10 +2505,18 @@ main.night .palette .dot {
   touch-action: pan-y;
 }
 
+/* 칸 높이는 보이는 자리의 3분의 1. 너비는 표지 비율을 따른다 */
+.xstart > .xcovers .swatch {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 200 / 260;
+  justify-self: center;
+}
+
 .xstart > .xcovers {
   overscroll-behavior: contain;
   /* 칸이 눌려 작아지지 않고 넘치면 밀리게. 높이는 세 줄까지만 */
-  grid-auto-rows: max-content;
+  grid-auto-rows: calc((100% - 12px) / 3);
   max-height: 96cqw;
   flex: 1;
   min-height: 0;

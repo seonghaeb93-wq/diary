@@ -123,6 +123,8 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public void run() {
                     getDelegate().setLocalNightMode(dark ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+                    // 위쪽 표시줄의 글씨도 바탕에 맞춘다(밝은 바탕에는 어두운 글씨).
+                    WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).setAppearanceLightStatusBars(!dark);
                 }
             });
         }
