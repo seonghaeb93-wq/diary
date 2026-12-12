@@ -75,8 +75,22 @@ try {
   await click('[aria-label="교환일기 열기"]');
   await click('[aria-label="교환일기 펼치기"]');
   await sleep(800);
+  check('교환일기 첫 화면에서 표지를 고를 수 있다', (await run(`document.querySelectorAll('.exchange .xstart .xcovers .swatch').length`)) >= 8);
   await text('.exchange .chip', '내가 먼저');
   await sleep(400);
+  // 날짜를 직접 정해서 새 장을 쓴다
+  await run(`(() => { const input = document.querySelector('.exchange input[type=date]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '2027-03-05'); input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(200);
+  await text('.exchange .chip', '새 장 쓰기');
+  await sleep(600);
+  const label = await run(`document.querySelector('.exchange .jump')?.textContent ?? ''`);
+  check('정한 날짜가 장 고르기 목록에 보인다', label.includes('3/5'), label);
+  // 보내기 전의 장은 지울 수 있다
+  await click('.exchange .xfoot .more');
+  await text('.xmenu button', '이 장 지우기');
+  await text('.xmenu button', '네, 지우기');
+  await sleep(500);
+  check('보내기 전의 장은 지울 수 있다', (await run(`JSON.parse(localStorage.getItem('diary.exchange')).pages.length`)) === 0);
   await text('.exchange .chip', '새 장 쓰기');
   await sleep(600);
   const sheet = await point('.exchange .xsheet', 0.4, 0.5);

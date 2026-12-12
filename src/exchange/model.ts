@@ -8,6 +8,8 @@ const VERSION = 1;
 const MAX_PAGES = 1000;
 
 const ID = /^[a-z0-9-]{4,60}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const isDate = (value: unknown) => value === undefined || (typeof value === 'string' && DATE.test(value));
 
 export interface Person {
   id: string;
@@ -20,6 +22,8 @@ export interface Page {
   by: string;
   /** 쓰기 시작한 때 */
   made: number;
+  /** 쓴 사람이 정한 날짜(YYYY-MM-DD). 예전 장에는 없다 */
+  date?: string;
   /** 상대에게 보낸 때. 있으면 잠긴 장 */
   sent: number | null;
 }
@@ -67,10 +71,17 @@ export const canEdit = (book: Notebook, page: Page) => isMine(book, page) && pag
 export const hasUnsent = (book: Notebook) => book.pages.some((page) => canEdit(book, page));
 
 /** 새 장을 더한다. 차례가 아니면 던진다. */
-export function addPage(book: Notebook, now: number): { book: Notebook; page: Page } {
+export function addPage(book: Notebook, now: number, date?: string): { book: Notebook; page: Page } {
   if (!myTurn(book)) throw new Error(`${book.friend?.name ?? '친구'}의 장이 도착한 뒤에 쓸 수 있어요.`);
-  const page: Page = { id: newId('p'), by: book.me.id, made: now, sent: null };
+  const page: Page = { id: newId('p'), by: book.me.id, made: now, sent: null, ...(date && DATE.test(date) ? { date } : {}) };
   return { book: { ...book, pages: [...book.pages, page] }, page };
+}
+
+/** 아직 보내지 않은 내 장을 지운다. 보낸 장과 받은 장은 지울 수 없다 */
+export function removePage(book: Notebook, id: string): Notebook {
+  const page = book.pages.find((one) => one.id === id);
+  if (!page || !canEdit(book, page)) throw new Error('보내기 전의 내 장만 지울 수 있어요.');
+  return { ...book, pages: book.pages.filter((one) => one !== page) };
 }
 
 /** 보내는 순간: 아직 안 보낸 내 장을 모두 보낸 것으로 만든다 */
@@ -112,7 +123,7 @@ export function parsePackage(text: string): Package {
     ID.test(data.notebook) &&
     isPerson(data.from) &&
     data.pages.length <= MAX_PAGES &&
-    data.pages.every((page) => ID.test(page?.id) && ID.test(page.by) && Number.isFinite(page.made) && (page.sent === null || Number.isFinite(page.sent)) && Array.isArray(page.items) && page.items.every(isItem));
+    data.pages.every((page) => ID.test(page?.id) && ID.test(page.by) && Number.isFinite(page.made) && isDate(page.date) && (page.sent === null || Number.isFinite(page.sent)) && Array.isArray(page.items) && page.items.every(isItem));
   if (!sound) throw new Error('파일의 일부가 망가져 있어 가져오지 않았습니다.');
   const assets = (Array.isArray(data.assets) ? data.assets : []).filter((a) => /^[\w:.-]{1,80}$/.test(a?.id) && ['sticker', 'cover', 'tape'].includes(a.kind) && isImageData(a.data));
   return { ...data, assets, from: { id: data.from.id, name: cleanName(data.from.name) || '친구' } };
@@ -158,6 +169,6 @@ export function receive(book: Notebook | null, pkg: Package, myName: string): Re
 export function cleanNotebook(value: unknown): Notebook | null {
   const book = value as Notebook;
   if (!book || !ID.test(book.id) || !isPerson(book.me) || !(book.friend === null || isPerson(book.friend)) || !Array.isArray(book.pages)) return null;
-  const pages = book.pages.filter((page) => ID.test(page?.id) && ID.test(page.by) && Number.isFinite(page.made) && (page.sent === null || Number.isFinite(page.sent)));
+  const pages = book.pages.filter((page) => ID.test(page?.id) && ID.test(page.by) && Number.isFinite(page.made) && isDate(page.date) && (page.sent === null || Number.isFinite(page.sent)));
   return { id: book.id, me: book.me, friend: book.friend, pages };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../tools/types';
-import { addPage, assetIdsOf, canEdit, makePackage, markSent, myTurn, parsePackage, receive, startNotebook, type Notebook } from './model';
+import { addPage, assetIdsOf, canEdit, makePackage, markSent, myTurn, parsePackage, receive, removePage, startNotebook, type Notebook } from './model';
 
 const dot = (id: string): Item => ({ type: 'stroke', id, tool: 'pen', color: '#000', size: 4, points: [[1, 1, 0.5]] }) as Item;
 const picture = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -28,6 +28,24 @@ describe('차례와 잠금', () => {
     expect(sent.pages[0].sent).toBe(3000);
     // 이미 보낸 장의 보낸 시각은 바뀌지 않는다.
     expect(markSent(sent, 9999).pages[0].sent).toBe(3000);
+  });
+});
+
+describe('날짜와 지우기', () => {
+  it('정한 날짜가 장에 남고, 파일로 보내도 따라간다', () => {
+    const { book } = addPage(startNotebook('가영'), 1000, '2027-03-05');
+    expect(book.pages[0].date).toBe('2027-03-05');
+    const pkg = makePackage(markSent(book, 2000), () => [], () => undefined);
+    expect(receive(null, parsePackage(JSON.stringify(pkg)), '나').book.pages[0].date).toBe('2027-03-05');
+    expect(() => parsePackage(JSON.stringify({ ...pkg, pages: [{ ...pkg.pages[0], date: 'x' }] }))).toThrow(/망가져/);
+  });
+
+  it('보내기 전의 내 장은 지우고 다시 쓸 수 있고, 보낸 장은 지울 수 없다', () => {
+    const { book, page } = started();
+    const emptied = removePage(book, page.id);
+    expect(emptied.pages).toEqual([]);
+    expect(myTurn(emptied)).toBe(true);
+    expect(() => removePage(markSent(book, 2000), page.id)).toThrow(/보내기 전/);
   });
 });
 

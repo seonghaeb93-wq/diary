@@ -2476,6 +2476,20 @@ main.night .palette .dot {
   gap: 12px;
 }
 
+/* 닫힌 표지를 펼친 한쪽 면과 같은 크기로 해야 덮을 때 책이 줄어들지 않는다 */
+.floating.binder-shut.exchange {
+  --w: min(390px, 47vw, 61dvh);
+}
+
+/* 첫 화면의 표지 고르기는 남는 자리를 쓰고 넘치면 밀어서 본다 */
+.xstart > .xcovers {
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  align-content: start;
+  overflow-y: auto;
+}
+
 .xstart .chip {
   min-height: 40px;
 }

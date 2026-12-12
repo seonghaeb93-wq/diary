@@ -1,5 +1,5 @@
 // 교환일기: 둘이서 번갈아 한 장씩 쓰는 8공 노트. 파일로 주고받는다.
-import { Bookmark, CalendarDays, Ellipsis, FileDown, Palette, Pencil, PenLine, Send } from 'lucide-react';
+import { Bookmark, CalendarDays, Ellipsis, FileDown, Palette, Pencil, PenLine, Send, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { config } from '../../diary.config';
 import { calendarCells } from '../calendar/grid';
@@ -174,6 +174,11 @@ function DayPicker({ onPick, onClose }: { onPick(date: string): void; onClose():
   );
 }
 
+const today = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
 export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink, paper, onNotice, onVisible }: Props) {
   const book = useSyncExternalStore(exchange.subscribe, exchange.get);
   useSyncExternalStore(assets.subscribe, assets.version);
@@ -181,8 +186,10 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const picking = useRef<HTMLInputElement | null>(null);
   /** 열려 있는 ⋯ 메뉴가 있는 장 */
   const [menu, setMenu] = useState<string | null>(null);
-  /** 보내기를 한 번 더 눌러야 하는 확인 단계 */
-  const [sure, setSure] = useState(false);
+  /** 한 번 더 눌러야 하는 확인 단계 */
+  const [sure, setSure] = useState<'send' | 'remove' | null>(null);
+  /** 새 장에 적을 날짜. 처음에는 오늘 */
+  const [date, setDate] = useState(today);
   const [name, setName] = useState('나');
   const [days, setDays] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -191,8 +198,9 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const turn = !!book && myTurn(book);
   const nameOf = (nb: Notebook, page: Page) => (isMine(nb, page) ? nb.me.name : nb.friend?.name ?? '친구');
   const labelOf = (nb: Notebook, page: Page) => {
-    const date = new Date(page.made);
-    return `${date.getMonth() + 1}/${date.getDate()} ${nameOf(nb, page)}`;
+    const made = new Date(page.made);
+    const [month, day] = page.date ? page.date.split('-').slice(1).map(Number) : [made.getMonth() + 1, made.getDate()];
+    return `${month}/${day} ${nameOf(nb, page)}`;
   };
   // 맨 앞장은 늘 첫 화면이고, 일기는 그다음 장부터다.
   const front = { key: 'start', name: '시작', label: '첫 화면' };
@@ -211,7 +219,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     grab: '.none',
     onLeave: () => {
       setMenu(null);
-      setSure(false);
+      setSure(null);
     },
     // 펜(또는 쓰기로 켠 손가락·마우스)으로 필기 칸을 누르면 쓰는 것이다. 책장은 단추와 장 고르기로 넘긴다.
     noSwipe: (event) => !!(event.target as Element).closest('.xsheet') && (event.pointerType === 'pen' || ink.finger || (ink.mouse && event.pointerType === 'mouse')),
@@ -228,7 +236,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
 
   const writeNew = () => {
     try {
-      const page = exchange.newPage();
+      const page = exchange.newPage(date);
       goToLast((exchange.get()?.pages.length ?? 0) + 1);
       return page;
     } catch (cause) {
@@ -270,7 +278,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
       // 건네는 창까지 열렸으면 이 장들은 보낸 것으로 잠근다.
       exchange.sent(next);
       setMenu(null);
-      setSure(false);
+      setSure(null);
       onNotice(message);
     } catch (cause) {
       console.error('교환일기를 보내지 못했습니다.', cause);
@@ -298,6 +306,18 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     }
   };
 
+  const remove = (page: Page) => {
+    setMenu(null);
+    setSure(null);
+    exchange.remove(page.id);
+    if (marks[page.id]) setMark(page.id, null);
+    onNotice('장을 지웠어요.');
+  };
+  const toggleMenu = (id: string) => {
+    setSure(null);
+    setMenu(menu === id ? null : id);
+  };
+
   const setMark = (key: string, mark: Mark | null) => {
     const next = { ...marks };
     if (mark) next[key] = mark;
@@ -312,18 +332,18 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     return (
       <div className="xmenu" role="menu">
         {unsent ? (
-          sure ? (
+          sure === 'send' ? (
             <>
               <p className="hint">보내면 이 장은 고칠 수 없어요. 보낼까요?</p>
               <button role="menuitem" disabled={busy} onClick={send}>
                 <Send size={16} aria-hidden /> 네, 보내기
               </button>
-              <button role="menuitem" onClick={() => setSure(false)}>
+              <button role="menuitem" onClick={() => setSure(null)}>
                 아니요
               </button>
             </>
           ) : (
-            <button role="menuitem" onClick={() => setSure(true)}>
+            <button role="menuitem" onClick={() => setSure('send')}>
               <Send size={16} aria-hidden /> 보내기
             </button>
           )
@@ -348,6 +368,22 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
             <CalendarDays size={16} aria-hidden /> 내 다이어리에서 가져오기
           </button>
         )}
+        {editable &&
+          (sure === 'remove' ? (
+            <>
+              <p className="hint">이 장을 지울까요? 쓴 것은 되살릴 수 없어요.</p>
+              <button role="menuitem" onClick={() => remove(page)}>
+                <Trash2 size={16} aria-hidden /> 네, 지우기
+              </button>
+              <button role="menuitem" onClick={() => setSure(null)}>
+                아니요
+              </button>
+            </>
+          ) : (
+            <button role="menuitem" onClick={() => setSure('remove')}>
+              <Trash2 size={16} aria-hidden /> 이 장 지우기
+            </button>
+          ))}
         <button role="menuitem" aria-expanded={showCovers} onClick={() => setShowCovers(!showCovers)}>
           <Palette size={16} aria-hidden /> 표지 고르기
         </button>
@@ -403,7 +439,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
           </InkSurface>
         </Fit>
         <div className="xfoot">
-          <button className="more" aria-label="더 보기" aria-expanded={menu === page.id} onClick={() => setMenu(menu === page.id ? null : page.id)}>
+          <button className="more" aria-label="더 보기" aria-expanded={menu === page.id} onClick={() => toggleMenu(page.id)}>
             <Ellipsis size={20} aria-hidden />
           </button>
           {menu === page.id && sheetMenu(nb, page)}
@@ -453,6 +489,8 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
           <button className="chip" onClick={() => pick(take)}>
             <FileDown size={16} aria-hidden /> {book ? '친구가 보낸 파일 가져오기' : '친구가 보낸 파일로 시작하기'}
           </button>
+          <p className="hint">표지 고르기</p>
+          <CoverChoices cover={cover} onCover={onCover} />
         </section>
       );
     }
@@ -464,11 +502,15 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
             <h3>{book.friend ? `${book.friend.name}의 장이 도착했어요` : '첫 장'}</h3>
           </header>
           <p className="hint">이제 내 차례예요.</p>
-          <button className="chip" onClick={writeNew}>
+          <label className="xname">
+            날짜
+            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} onKeyDown={(event) => event.stopPropagation()} />
+          </label>
+          <button className="chip" disabled={!date} onClick={writeNew}>
             <Pencil size={16} aria-hidden /> 새 장 쓰기
           </button>
           <div className="xfoot">
-            <button className="more" aria-label="더 보기" aria-expanded={menu === 'new'} onClick={() => setMenu(menu === 'new' ? null : 'new')}>
+            <button className="more" aria-label="더 보기" aria-expanded={menu === 'new'} onClick={() => toggleMenu('new')}>
               <Ellipsis size={20} aria-hidden />
             </button>
             {menu === 'new' && sheetMenu(book, { id: 'new', by: book.me.id, made: 0, sent: null })}

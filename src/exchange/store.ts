@@ -2,7 +2,7 @@
 import type { Asset } from '../store/backupFormat';
 import { assets } from '../store/assets';
 import { store } from '../store/surfaces';
-import { addPage, assetIdsOf, canEdit, cleanNotebook, makePackage, markSent, parsePackage, receive, startNotebook, surfaceOf, type Notebook, type Package, type Page } from './model';
+import { addPage, assetIdsOf, canEdit, cleanNotebook, makePackage, markSent, parsePackage, receive, removePage, startNotebook, surfaceOf, type Notebook, type Package, type Page } from './model';
 import type { Item } from '../tools/types';
 
 const KEY = 'diary.exchange';
@@ -51,11 +51,19 @@ export const exchange = {
   },
 
   /** 새 장을 쓰기 시작한다. 만든 장의 id */
-  newPage(): Page {
+  newPage(date: string): Page {
     if (!current) throw new Error('먼저 교환일기를 시작해 주세요.');
-    const { book, page } = addPage(current, Date.now());
+    const { book, page } = addPage(current, Date.now(), date);
     set(book);
     return page;
+  },
+
+  /** 보내기 전의 내 장을 필기와 함께 지운다 */
+  remove(page: string) {
+    if (!current) return;
+    set(removePage(current, page));
+    const id = surfaceOf(page);
+    if (store.items(id)?.length) store.commit(id, []);
   },
 
   /** 내 이름을 바꾼다 */
