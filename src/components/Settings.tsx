@@ -1,6 +1,6 @@
 // 꾸밈 설정 창: 테마, 속지, 가운데 선, 책 표지, 그림으로 저장
 import { FileDown, FileUp, ImageDown, ImagePlus, X } from 'lucide-react';
-import { useRef, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
 import { cutAuto, openPicture, toData } from '../decor/cutImage';
 import { chooseBackup, exportBackup, hasBackupFolder, importSaved } from '../store/backup';
@@ -30,6 +30,41 @@ const PAPERS: [Prefs['paper'], string][] = [
   ['plain', '무지'],
 ];
 
+/** 켜고 끄는 항목. 묶음 이름, 그 안의 [설정 이름, 제목, 설명] */
+type Toggle = 'lunar' | 'gutter' | 'lockOn' | 'standMove' | 'tapUndo' | 'shapeFix' | 'lassoText' | 'lassoDecor' | 'photoFrame';
+const TOGGLES: [string, [Toggle, string, string][]][] = [
+  [
+    '화면',
+    [
+      ['lunar', '음력', '달력에 음력 날짜를 함께 보여 줘요'],
+      ['gutter', '가운데 선', '펼친 면 가운데에 접힌 선을 그려요'],
+      ['lockOn', '페이지 잠금', '달마다 잠금 스위치를 보여 줘요'],
+      ['standMove', '받침대 옮기기', '켜고 받침대를 끌어 옮긴 뒤 끄면 고정돼요'],
+    ],
+  ],
+  [
+    '필기',
+    [
+      ['tapUndo', '두 번 톡 쳐서 되돌리기', '펜으로 같은 자리를 두 번 톡 치면 되돌려요'],
+      ['shapeFix', '글씨 보정', '긋고 잠시 멈추면 반듯하게 고쳐 줘요'],
+    ],
+  ],
+  [
+    '올가미 · 가져오기',
+    [
+      ['lassoText', '올가미로 글도 고르기', '올가미 안의 글상자도 함께 옮겨요'],
+      ['lassoDecor', '올가미로 스티커도 고르기', '올가미 안의 스티커와 테이프도 함께 옮겨요'],
+      ['photoFrame', '가져올 때 사진 틀', '교환일기에 가져온 날짜 칸에 흰 테두리를 둘러요'],
+    ],
+  ],
+];
+
+const TABS = [
+  ['deco', '꾸미기'],
+  ['detail', '세부 설정'],
+  ['save', '저장 · 백업'],
+] as const;
+
 interface Props {
   prefs: Prefs;
   onChange(change: Partial<Prefs>): void;
@@ -41,6 +76,7 @@ interface Props {
 export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Props) {
   const picking = useRef<HTMLInputElement | null>(null);
   useSyncExternalStore(assets.subscribe, assets.version);
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('deco');
   const theme = themeFor(prefs.theme);
   const custom = prefs.theme.startsWith('#');
 
@@ -83,17 +119,30 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
   return (
     <div className="binder-shade" onClick={onClose}>
       <div className="settings" role="dialog" aria-label="꾸밈 설정" onClick={(event) => event.stopPropagation()}>
-        <button className="shut" aria-label="설정 닫기" onClick={onClose}>
-          <X size={18} aria-hidden />
-        </button>
-        <div className="mode" role="group" aria-label="화면 밝기">
-          <button aria-pressed={!prefs.dark} onClick={() => onChange({ dark: false })}>
-            White
+        <header>
+          <strong>꾸밈 설정</strong>
+          <div className="mode" role="group" aria-label="화면 밝기">
+            <button aria-pressed={!prefs.dark} onClick={() => onChange({ dark: false })}>
+              White
+            </button>
+            <button aria-pressed={prefs.dark} onClick={() => onChange({ dark: true })}>
+              Dark
+            </button>
+          </div>
+          <button className="shut" aria-label="설정 닫기" onClick={onClose}>
+            <X size={18} aria-hidden />
           </button>
-          <button aria-pressed={prefs.dark} onClick={() => onChange({ dark: true })}>
-            Dark
-          </button>
+        </header>
+        <div className="tabs" role="tablist">
+          {TABS.map(([id, name]) => (
+            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+              {name}
+            </button>
+          ))}
         </div>
+        <div className="settings-body" key={tab}>
+          {tab === 'deco' && (
+            <>
         <h3>테마</h3>
         <div className="row">
           {THEMES.map((option) => (
@@ -139,72 +188,6 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             </button>
           ))}
         </div>
-        <h3>세부 설정</h3>
-        <div className="row">
-          <button className="chip" aria-pressed={prefs.lunar} onClick={() => onChange({ lunar: !prefs.lunar })}>
-            음력 {prefs.lunar ? 'on' : 'off'}
-          </button>
-          <button className="chip" aria-pressed={prefs.gutter} onClick={() => onChange({ gutter: !prefs.gutter })}>
-            가운데 선 {prefs.gutter ? 'on' : 'off'}
-          </button>
-          <button className="chip" aria-pressed={prefs.lockOn} onClick={() => onChange({ lockOn: !prefs.lockOn })}>
-            페이지 잠금 {prefs.lockOn ? 'on' : 'off'}
-          </button>
-          <button className="chip" aria-pressed={prefs.tapUndo} onClick={() => onChange({ tapUndo: !prefs.tapUndo })}>
-            두 번 톡 쳐서 되돌리기 {prefs.tapUndo ? 'on' : 'off'}
-          </button>
-          <button className="chip" aria-pressed={prefs.shapeFix} onClick={() => onChange({ shapeFix: !prefs.shapeFix })}>
-            글씨 보정 {prefs.shapeFix ? 'on' : 'off'}
-          </button>
-          <button className="chip" aria-pressed={prefs.standMove} onClick={() => onChange({ standMove: !prefs.standMove })}>
-            받침대 옮기기 {prefs.standMove ? 'on' : 'off'}
-          </button>
-          <button className="chip" aria-pressed={prefs.photoFrame} onClick={() => onChange({ photoFrame: !prefs.photoFrame })}>
-            가져올 때 사진 틀 {prefs.photoFrame ? 'on' : 'off'}
-          </button>
-          <button className="chip" aria-pressed={prefs.lassoText} onClick={() => onChange({ lassoText: !prefs.lassoText })}>
-            올가미로 글도 고르기 {prefs.lassoText ? 'on' : 'off'}
-          </button>
-          <button className="chip" aria-pressed={prefs.lassoDecor} onClick={() => onChange({ lassoDecor: !prefs.lassoDecor })}>
-            올가미로 스티커도 고르기 {prefs.lassoDecor ? 'on' : 'off'}
-          </button>
-          <button className="chip" onClick={onSaveImage}>
-            <ImageDown size={16} aria-hidden />
-            지금 장을 그림으로 저장
-          </button>
-        </div>
-        <h3>백업</h3>
-        <p className="hint">필기는 지금처럼 자동으로 저장됩니다. 다른 기기나 새 앱으로 옮길 때 파일로 받아 불러오세요.</p>
-        <div className="row">
-          <button
-            className="chip"
-            onClick={() =>
-              exportBackup().then(onError, (cause: unknown) => {
-                console.error('백업을 만들지 못했습니다.', cause);
-                onError('백업을 만들지 못했습니다.');
-              })
-            }
-          >
-            <FileDown size={16} aria-hidden />
-            {hasBackupFolder() ? '지금 백업하기' : '백업 파일 받기'}
-          </button>
-          <button className="chip" onClick={() => (picking.current = chooseBackup(onError))}>
-            <FileUp size={16} aria-hidden />
-            {hasBackupFolder() ? '파일 골라 불러오기' : '백업 불러오기'}
-          </button>
-          {hasBackupFolder() && (
-            <>
-              <button className="chip" onClick={() => importSaved('latest').then(onError, () => onError('백업을 불러오지 못했습니다.'))}>
-                <FileUp size={16} aria-hidden />
-                저장된 백업 불러오기
-              </button>
-              <button className="chip" onClick={() => importSaved('previous').then(onError, () => onError('백업을 불러오지 못했습니다.'))}>
-                <FileUp size={16} aria-hidden />
-                바로 앞 백업 불러오기
-              </button>
-            </>
-          )}
-        </div>
         <h3>하루 일기 속지</h3>
         <div className="row">
           {PAPERS.map(([id, name]) => (
@@ -245,6 +228,69 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
             <ImagePlus size={22} aria-hidden />
             내 사진
           </button>
+        </div>
+            </>
+          )}
+          {tab === 'detail' &&
+            TOGGLES.map(([group, items]) => (
+              <section key={group}>
+                <h3>{group}</h3>
+                <div className="switches">
+                  {items.map(([key, title, help]) => (
+                    <button key={key} role="switch" aria-checked={prefs[key]} onClick={() => onChange({ [key]: !prefs[key] })}>
+                      <span>
+                        {title}
+                        <small>{help}</small>
+                      </span>
+                      <i aria-hidden />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
+          {tab === 'save' && (
+            <>
+        <h3>그림으로 저장</h3>
+        <div className="row">
+          <button className="chip" onClick={onSaveImage}>
+            <ImageDown size={16} aria-hidden />
+            지금 장을 그림으로 저장
+          </button>
+        </div>
+        <h3>백업</h3>
+        <p className="hint">필기는 지금처럼 자동으로 저장됩니다. 다른 기기나 새 앱으로 옮길 때 파일로 받아 불러오세요.</p>
+        <div className="row">
+          <button
+            className="chip"
+            onClick={() =>
+              exportBackup().then(onError, (cause: unknown) => {
+                console.error('백업을 만들지 못했습니다.', cause);
+                onError('백업을 만들지 못했습니다.');
+              })
+            }
+          >
+            <FileDown size={16} aria-hidden />
+            {hasBackupFolder() ? '지금 백업하기' : '백업 파일 받기'}
+          </button>
+          <button className="chip" onClick={() => (picking.current = chooseBackup(onError))}>
+            <FileUp size={16} aria-hidden />
+            {hasBackupFolder() ? '파일 골라 불러오기' : '백업 불러오기'}
+          </button>
+          {hasBackupFolder() && (
+            <>
+              <button className="chip" onClick={() => importSaved('latest').then(onError, () => onError('백업을 불러오지 못했습니다.'))}>
+                <FileUp size={16} aria-hidden />
+                저장된 백업 불러오기
+              </button>
+              <button className="chip" onClick={() => importSaved('previous').then(onError, () => onError('백업을 불러오지 못했습니다.'))}>
+                <FileUp size={16} aria-hidden />
+                바로 앞 백업 불러오기
+              </button>
+            </>
+          )}
+        </div>
+            </>
+          )}
         </div>
       </div>
     </div>
