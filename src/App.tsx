@@ -364,6 +364,8 @@ export function App() {
                 {/* 오른쪽 칸의 줄도 여기에 그려야, 붙인 스티커가 줄 위에 온다 */}
                 <g transform={`translate(${PANEL.x} ${PANEL.y})`}>
                   <PanelBackground title={panelTitle} theme={theme} paper={look.paper} />
+                  {/* 여기서 긋기 시작하면 이 칸의 필기가 된다. 그 테두리 */}
+                  <rect x={-6} width={PANEL.width + 12} height={PANEL.height} rx={6} fill="none" stroke={theme.accent} strokeWidth={1.5} strokeDasharray="4 5" opacity={0.8} />
                 </g>
               </InkSurface>
 
