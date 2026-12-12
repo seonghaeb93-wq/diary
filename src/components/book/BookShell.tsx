@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { CoverFill } from '../../covers';
 import type { Prefs, Spot } from '../../store/backupFormat';
 import { Floating } from '../Floating';
+import { onStand } from '../BookStand';
 import { PageMenu } from '../PageMenu';
 import type { Pinch } from '../usePinch';
 import { RoundWord } from '../RoundWord';
@@ -17,6 +18,14 @@ export const Rings = () => (
     ))}
   </div>
 );
+
+export interface Dock {
+  on: boolean;
+  /** 받침대를 접었으면 꽂힌 노트는 보이지 않는다 */
+  folded: boolean;
+  slot: Spot;
+  set(on: boolean): void;
+}
 
 interface Props {
   /** 사람에게 보이는 이름. 단추 이름에도 쓴다 */
@@ -39,12 +48,14 @@ interface Props {
   menuRows?: number;
   /** 두 손가락으로 확대하는 책이면 */
   pinch?: Pinch;
+  /** 받침대에 꽂는 방법. on이면 작을 때 spot 대신 꽂힌 칸에 있다 */
+  dock: Dock;
   /** index번째 장의 내용 */
   page(index: number): ReactNode;
   children?: ReactNode;
 }
 
-export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, book, shell, extra, fallback = { x: 0.003, y: 0.095 }, page, menuRows, pinch, children }: Props) {
+export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, book, shell, extra, fallback = { x: 0.003, y: 0.095 }, page, menuRows, pinch, dock, children }: Props) {
   const { view, setView, open, shown, spreads, body, paper, shutCover, pressed, flicked, openBook, turnTo, swipe, openAt, goTo } = shell;
   const front = (
     <>
@@ -64,12 +75,23 @@ export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, boo
   // 펼쳤을 때는 표지 테두리와 링을 잡아 옮긴다. 작아졌거나 닫혀 있으면 어디를 잡아도 된다.
   const grips = view === 'open' ? '.binder-page, .turn, .shut, .binder-small, .tab, .jump, .jump-list' : view === 'shut' ? '.tab, .shut' : '.tab, .shut, .binder-small';
 
+  if (dock.on && dock.folded && view === 'icon') return null;
+
   return (
     <Floating
-      spot={spot}
+      spot={dock.on ? dock.slot : spot}
       fallback={fallback}
-      onMove={(next) => {
-        if (!flicked.current) onMove(next);
+      onMove={(next, point) => {
+        if (!flicked.current) {
+          // 받침대에 가져다 놓으면 작게 접혀 칸에 꽂히고, 다른 곳에 두면 빠진다.
+          if (onStand(point)) {
+            dock.set(true);
+            setView('icon');
+          } else {
+            dock.set(false);
+            onMove(next);
+          }
+        }
         flicked.current = false;
       }} pinch={pinch} className={`binder-${view === 'icon' ? 'closed' : view}${extra ? ` ${extra}` : ''}`} label={name} canDrag={(element) => !element.closest(grips)}>
       {view === 'icon' && (

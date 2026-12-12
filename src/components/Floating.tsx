@@ -8,7 +8,8 @@ interface Props {
   /** 화면 비율 좌표. 없으면 fallback */
   spot: Spot | null;
   fallback: Spot;
-  onMove(spot: Spot): void;
+  /** point는 손(펜)을 뗀 곳 */
+  onMove(spot: Spot, point: { x: number; y: number }): void;
   className: string;
   label: string;
   /** 여기를 누르고 끌면 옮겨진다. 없으면 어디든. */
@@ -70,7 +71,7 @@ export function Floating({ spot, fallback, onMove, className, label, canDrag, pi
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
-      if (next.type === 'pointerup' && last) onMove(last);
+      if (next.type === 'pointerup' && last) onMove(last, { x: next.clientX, y: next.clientY });
       setDragged(null);
     };
     window.addEventListener('pointermove', move);

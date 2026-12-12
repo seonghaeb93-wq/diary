@@ -84,6 +84,11 @@ export interface Prefs {
   binder: Spot | null;
   /** 교환일기 책의 자리·표지·인덱스(장 id → 인덱스) */
   exchange: Spot | null;
+  /** 노트 받침대의 자리와 접힘, 작은 노트가 꽂혀 있는지 */
+  stand: Spot | null;
+  standFolded: boolean;
+  binderDocked: boolean;
+  exchangeDocked: boolean;
   exchangeCover: string;
   exchangeMarks: Record<string, Bookmark>;
 }
@@ -204,6 +209,10 @@ export function cleanPrefs(value: unknown): Prefs {
     favorites: Array.isArray(p.favorites) ? p.favorites.filter(isName).slice(0, 100) : [],
     binder: spot(p.binder),
     exchange: spot(p.exchange),
+    stand: spot(p.stand),
+    standFolded: p.standFolded === true,
+    binderDocked: p.binderDocked !== false,
+    exchangeDocked: p.exchangeDocked !== false,
     exchangeCover: isName(p.exchangeCover) ? p.exchangeCover : 'sky',
     exchangeMarks,
   };

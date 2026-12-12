@@ -2628,3 +2628,67 @@ html.dark .xmenu {
   height: auto;
   padding: 8px 14px;
 }
+
+/* 작은 노트를 세워 두는 독서대 */
+.floating.stand {
+  --w: 132px;
+  z-index: 7;
+  height: 94px;
+  border-radius: 9px 9px 7px 7px;
+  /* 대나무 판 */
+  background: repeating-linear-gradient(1deg, #0000 0 9px, #a8651c1f 9px 10px, #0000 10px 23px, #fff3 23px 24px), linear-gradient(168deg, #e2a85a, #cf8d3c);
+  box-shadow: 0 5px 12px #0004, inset 0 0 0 1px #ffffff55;
+}
+
+.stand-ledge {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: -3px;
+  height: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 26px;
+  border-radius: 3px 3px 8px 8px;
+  background: linear-gradient(#fff, #e9e7e3);
+  box-shadow: 0 2px 4px #0004, inset 0 1px 0 #fff;
+}
+
+.stand-ledge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(#fff, #8d929b 70%);
+}
+
+html.dark .stand-ledge {
+  background: linear-gradient(#4a4a4e, #333336);
+  box-shadow: 0 2px 4px #0007, inset 0 1px 0 #ffffff26;
+}
+
+.floating .stand-fold {
+  position: absolute;
+  right: -15px;
+  top: 30px;
+  width: 16px;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border-radius: 0 8px 8px 0;
+  background: #c58334;
+  color: #fff;
+  box-shadow: 2px 1px 4px #0003;
+}
+
+.floating.stand.folded {
+  --w: 0px;
+  height: 94px;
+  background: none;
+  box-shadow: none;
+}
+
+.floating.stand.folded .stand-fold {
+  right: -18px;
+  width: 18px;
+}

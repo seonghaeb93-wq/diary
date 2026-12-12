@@ -16,6 +16,7 @@ import { InkSurface, type Brush } from './InkSurface';
 import { BookShell } from './book/BookShell';
 import { MARK_COLORS, freeSpot } from './book/Tabs';
 import { usePinch } from './usePinch';
+import type { Dock } from './book/BookShell';
 import { useBook } from './book/useBook';
 
 /** 한 장의 필기 칸(논리 좌표) */
@@ -43,6 +44,7 @@ interface Props {
   marks: Prefs['bookmarks'];
   onMarks(marks: Prefs['bookmarks']): void;
   ink: InkSettings;
+  dock: Dock;
   /** 속지 색 */
   paper: string;
   /** 가져오는 그림에 즉석사진 틀을 씌운다 */
@@ -191,7 +193,7 @@ const today = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
-export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink, paper, photoFrame, calendarTheme, lunar, onNotice, onVisible }: Props) {
+export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, dock, ink, paper, photoFrame, calendarTheme, lunar, onNotice, onVisible }: Props) {
   const book = useSyncExternalStore(exchange.subscribe, exchange.get);
   useSyncExternalStore(assets.subscribe, assets.version);
   const held = useRef(false);
@@ -564,7 +566,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const editing = book?.pages.find((one) => canEdit(book, one));
 
   return (
-    <BookShell name="교환일기" word="DIARY" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={leaves} shell={shell} pinch={pinch} extra="exchange" fallback={{ x: 0.075, y: 0.095 }} page={page}>
+    <BookShell name="교환일기" word="DIARY" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={leaves} shell={shell} dock={dock} pinch={pinch} extra="exchange" fallback={{ x: 0.075, y: 0.095 }} page={page}>
       {days && editing && <DayPicker onPick={(date) => bring(date, editing)} onClose={() => setDays(false)} />}
     </BookShell>
   );

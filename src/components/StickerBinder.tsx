@@ -1,4 +1,5 @@
 // 8공 스티커 다이어리. 놓인 자리에서 펼쳐지고, 펼친 채로 다이어리에 붙인다.
+import type { Dock } from './book/BookShell';
 import { Bookmark, ImagePlus, Pencil, Trash2 } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { COVERS, CoverFill } from '../covers';
@@ -85,10 +86,11 @@ interface Props {
   order: Prefs['order'];
   onOrder(order: Prefs['order']): void;
   onPick(art: string): void;
+  dock: Dock;
   onError(message: string): void;
 }
 
-export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, order, onOrder, onPick, onError }: Props) {
+export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, order, onOrder, onPick, onError, dock }: Props) {
   /** 내 이미지를 즉석사진 틀에 넣어 붙인다. 설정의 사진 틀과 따로 이 책 안에서 켜고 끈다 */
   const [framed, setFramed] = useState(false);
   const [doomed, setDoomed] = useState<string | null>(null);
@@ -336,7 +338,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
   };
 
   return (
-    <BookShell name="스티커 다이어리" word="STICKER" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={book} shell={shell} page={page} menuRows={5}>
+    <BookShell name="스티커 다이어리" word="STICKER" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={book} shell={shell} dock={dock} page={page} menuRows={5}>
       {making !== null && (
         <StickerMaker
           pages={assets.pages().filter((name) => name !== MADE)}

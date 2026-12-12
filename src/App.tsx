@@ -17,6 +17,7 @@ import { PenDebug } from './components/PenDebug';
 import { Settings } from './components/Settings';
 import { ExchangeBook } from './components/ExchangeBook';
 import { StickerBinder } from './components/StickerBinder';
+import { BookStand, useSlots } from './components/BookStand';
 import { TapeRack, isDocked } from './components/TapeRack';
 import { Toolbar } from './components/Toolbar';
 import { useZoom } from './components/useZoom';
@@ -82,6 +83,7 @@ export function App() {
   const textured = look.skin === 'paper';
   const grainImage = useMemo(() => (textured ? `url(${paperTile(night).toDataURL()})` : 'none'), [textured, night]);
   useEffect(() => void store.loadAll(), []);
+  const slots = useSlots(look.stand);
 
   const zoom = useZoom({
     canNext: leaf < LAST_LEAF,
@@ -427,7 +429,9 @@ export function App() {
         onFavorites={(favorites) => prefs.set({ favorites })}
         onError={setNotice}
       />
+      <BookStand spot={look.stand} onMove={(stand) => prefs.set({ stand })} folded={look.standFolded} onFold={(standFolded) => prefs.set({ standFolded })} />
       <ExchangeBook
+        dock={{ on: look.exchangeDocked, folded: look.standFolded, slot: slots[1], set: (exchangeDocked) => prefs.set({ exchangeDocked }) }}
         photoFrame={look.photoFrame}
         calendarTheme={themeFor(look.theme)}
         lunar={look.lunar}
@@ -444,6 +448,7 @@ export function App() {
         onVisible={setExchangeIds}
       />
       <StickerBinder
+        dock={{ on: look.binderDocked, folded: look.standFolded, slot: slots[0], set: (binderDocked) => prefs.set({ binderDocked }) }}
         spot={look.binder}
         onMove={(binder) => prefs.set({ binder })}
         cover={look.binderCover}
