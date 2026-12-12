@@ -1,4 +1,5 @@
 // 교환일기: 둘이서 번갈아 한 장씩 쓰는 8공 노트. 파일로 주고받는다.
+import { createPortal } from 'react-dom';
 import { Bookmark, CalendarDays, Ellipsis, FileDown, ImagePlus, Pencil, PenLine, Send, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { config } from '../../diary.config';
@@ -150,7 +151,8 @@ function DayPicker({ onPick, onClose }: { onPick(date: string): void; onClose():
   }, [month]);
   const cells = calendarCells(config.year, month);
   const lead = cells[0]?.weekday ?? 0;
-  return (
+  // 책 밖에 띄운다. 책 안에 두면 책을 확대할 때 창도 커지고 자리가 밀린다.
+  return createPortal(
     <div className="xmodal" role="dialog" aria-label="내 다이어리에서 가져오기">
       <div className="xmodal-box">
         <div className="xmodal-head">
@@ -184,7 +186,8 @@ function DayPicker({ onPick, onClose }: { onPick(date: string): void; onClose():
           ))}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

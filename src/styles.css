@@ -2425,6 +2425,9 @@ main.night .palette .dot {
 }
 
 .xmenu {
+  /* 책을 확대해도 메뉴는 원래 크기로 뜬다 */
+  transform: scale(calc(1 / var(--pinch, 1)));
+  transform-origin: right bottom;
   position: absolute;
   right: 0;
   bottom: 36px;

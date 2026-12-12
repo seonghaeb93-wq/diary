@@ -1,5 +1,5 @@
 // 화면의 남는 곳에 놓고 끌어서 옮길 수 있는 도구함.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { gestureRecent } from '../ink/input';
 import type { Spot } from '../store/backupFormat';
 import type { Pinch } from './usePinch';
@@ -85,7 +85,7 @@ export function Floating({ spot, fallback, onMove, className, label, canDrag, pi
       className={`floating ${className}`}
       aria-label={label}
       // 화면 밖으로 나가지 않게 남은 폭 안에서 놓는다.
-      style={{ left: `min(${at.x * 100}vw, max(0px, calc(100vw - ${size.width + 4}px)))`, top: `min(${at.y * 100}dvh, max(0px, calc(100dvh - ${size.height + 4}px)))`, ...(pinch && pinch.view.scale > 1 && { transform: `translate(${pinch.view.x}px, ${pinch.view.y}px) scale(${pinch.view.scale})` }) }}
+      style={{ left: `min(${at.x * 100}vw, max(0px, calc(100vw - ${size.width + 4}px)))`, top: `min(${at.y * 100}dvh, max(0px, calc(100dvh - ${size.height + 4}px)))`, ...(pinch && pinch.view.scale > 1 && ({ transform: `translate(${pinch.view.x}px, ${pinch.view.y}px) scale(${pinch.view.scale})`, '--pinch': pinch.view.scale } as CSSProperties)) }}
       onPointerDownCapture={pinch?.down}
       onPointerDown={startDrag}
       // 끌어 옮긴 뒤의 클릭은 무시한다.
