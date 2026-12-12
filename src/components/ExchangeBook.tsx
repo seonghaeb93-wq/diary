@@ -42,6 +42,8 @@ interface Props {
   ink: InkSettings;
   /** 속지 색 */
   paper: string;
+  /** 가져오는 그림에 즉석사진 틀을 씌운다 */
+  photoFrame: boolean;
   onNotice(message: string): void;
   /** 지금 펼쳐 보이는 필기 칸들(되돌리기 대상) */
   onVisible(ids: string[]): void;
@@ -179,7 +181,7 @@ const today = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
-export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink, paper, onNotice, onVisible }: Props) {
+export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink, paper, photoFrame, onNotice, onVisible }: Props) {
   const book = useSyncExternalStore(exchange.subscribe, exchange.get);
   useSyncExternalStore(assets.subscribe, assets.version);
   const held = useRef(false);
@@ -294,15 +296,16 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const bring = async (date: string, page: Page) => {
     setDays(false);
     try {
-      const picture = await dayPicture(date);
+      const picture = await dayPicture(date, photoFrame);
       if (!picture) return onNotice('그날 칸에는 꾸민 것이 없어요.');
       const asset = await assets.addHidden(picture.data);
       // 다이어리에서 보던 크기의 두 배쯤으로 붙인다. 너무 작거나 장을 넘지 않게 한다.
-      const size = Math.min(600, Math.max(100, Math.round(Math.max(picture.width, picture.height) * 2)));
+      // 틀에서는 사진이 전체 폭의 74%만 차지한다.
+      const size = Math.min(600, Math.max(100, Math.round((Math.max(picture.width, picture.height) * 2) / (photoFrame ? 0.74 : 1))));
       const id = surfaceOf(page.id);
       const items = store.items(id);
       if (!items) return onNotice('장을 아직 읽는 중이에요. 잠깐 뒤에 다시 해 주세요.');
-      store.commit(id, [...items, { type: 'sticker', id: `day-${Date.now().toString(36)}`, art: asset, x: SHEET.width / 2, y: SHEET.height * 0.55, size, rotation: 0 }]);
+      store.commit(id, [...items, { type: 'sticker', id: `day-${Date.now().toString(36)}`, art: photoFrame ? `frame:${asset}` : asset, x: SHEET.width / 2, y: SHEET.height * 0.55, size, rotation: 0 }]);
       onNotice('그날 칸을 가져왔어요. 끌어서 옮기고 크기를 바꿀 수 있어요.');
     } catch (cause) {
       console.error('다이어리 칸을 가져오지 못했습니다.', cause);

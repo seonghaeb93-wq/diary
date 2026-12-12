@@ -86,9 +86,11 @@ interface Props {
   onOrder(order: Prefs['order']): void;
   onPick(art: string): void;
   onError(message: string): void;
+  /** 내 이미지를 즉석사진 틀에 넣어 붙인다 */
+  photoFrame: boolean;
 }
 
-export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, order, onOrder, onPick, onError }: Props) {
+export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, order, onOrder, onPick, onError, photoFrame }: Props) {
   const [doomed, setDoomed] = useState<string | null>(null);
   /** 꾹 누른 손을 떼는 것은 붙이기가 아니다 */
   const held = useRef(false);
@@ -322,7 +324,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
           // 계획표는 아홉 개가 장을 가득 채운다.
           <div className={leaf.title === '계획' && leaf.kind === 'art' ? 'stickers nine' : 'stickers'}>
             {leaf.ids.map((id) =>
-              leaf.kind === 'art' || names.has(id) ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, id, leaf.name, id),
+              leaf.kind === 'art' || names.has(id) ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, leaf.kind === 'mine' && photoFrame ? `frame:${id}` : id, leaf.name, id),
             )}
           </div>
         )}

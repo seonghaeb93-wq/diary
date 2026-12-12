@@ -15,6 +15,9 @@ const SCALE = 2;
 /** 그림 둘레의 여유(논리 좌표). 굵은 획의 가장자리가 잘리지 않게 한다. */
 const MARGIN = 12;
 
+/** 사진 틀 안 사진 칸의 비율(가로/세로) */
+const FRAME_RATIO = 74 / 70;
+
 /** 달력 칸 안에 중심이 있는 항목들 */
 export function itemsInCell(items: Item[], rect: { x: number; y: number; width: number; height: number }): Item[] {
   return items.filter((item) => {
@@ -41,8 +44,8 @@ export interface DayPicture {
   height: number;
 }
 
-/** 그 날짜 칸에 쓰고 붙인 것만 담은 그림. 칸에 아무것도 없으면 null */
-export async function dayPicture(date: string): Promise<DayPicture | null> {
+/** 그 날짜 칸에 쓰고 붙인 것만 담은 그림. 칸에 아무것도 없으면 null. 틀에 넣을 것이면 틀 비율에 맞춰 잘리지 않게 한다. */
+export async function dayPicture(date: string, framed: boolean): Promise<DayPicture | null> {
   const [year, month] = date.split('-').map(Number);
   const cell = calendarCells(year, month).find((one) => one.date === date);
   if (!cell) return null;
@@ -53,8 +56,9 @@ export async function dayPicture(date: string): Promise<DayPicture | null> {
 
   // 칸을 넘겨 쓴 것도 잘리지 않게, 칸이 아니라 쓴 것 전체를 감싸는 크기로 만든다.
   const box = boundsOf(here, here.map((item) => item.id))!;
-  const [width, height] = [box.right - box.left + MARGIN * 2, box.bottom - box.top + MARGIN * 2];
-  const moved = shiftItems(here, here.map((item) => item.id), MARGIN - box.left, MARGIN - box.top);
+  let [width, height] = [box.right - box.left + MARGIN * 2, box.bottom - box.top + MARGIN * 2];
+  if (framed) [width, height] = [Math.max(width, height * FRAME_RATIO), Math.max(height, width / FRAME_RATIO)];
+  const moved = shiftItems(here, here.map((item) => item.id), (width - (box.right - box.left)) / 2 - box.left, (height - (box.bottom - box.top)) / 2 - box.top);
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(width * SCALE);
   canvas.height = Math.ceil(height * SCALE);

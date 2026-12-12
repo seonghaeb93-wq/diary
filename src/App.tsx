@@ -274,7 +274,7 @@ export function App() {
           const current = store.items(panelId);
           if (!current) return;
           const id = `photo-${Date.now().toString(36)}`;
-          store.commit(panelId, [...current, { type: 'sticker', id, art: asset, x: -MARGIN / 2, y: PANEL.height / 2, size: 150, rotation: -3 }]);
+          store.commit(panelId, [...current, { type: 'sticker', id, art: look.photoFrame ? `frame:${asset}` : asset, x: -MARGIN / 2, y: PANEL.height / 2, size: 150, rotation: -3 }]);
         },
         (cause: unknown) => setNotice(cause instanceof Error ? cause.message : '사진을 넣지 못했습니다.'),
       );
@@ -428,6 +428,7 @@ export function App() {
         onError={setNotice}
       />
       <ExchangeBook
+        photoFrame={look.photoFrame}
         spot={look.exchange}
         onMove={(exchange) => prefs.set({ exchange })}
         cover={look.exchangeCover}
@@ -441,6 +442,7 @@ export function App() {
         onVisible={setExchangeIds}
       />
       <StickerBinder
+        photoFrame={look.photoFrame}
         spot={look.binder}
         onMove={(binder) => prefs.set({ binder })}
         cover={look.binderCover}

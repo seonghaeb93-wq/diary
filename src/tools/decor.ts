@@ -7,7 +7,7 @@ import type { PointerTool, StickerItem, TapeItem } from './types';
 const newId = () => crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 /** 영역 크기에 맞는 기본 크기. 하루 칸은 작아서 비율이 더 크다. */
 const tapeWidth = (surface: number) => (surface > 1000 ? 34 : surface * 0.07);
-export const stickerSize = (surface: number, art: string) => (surface > 1000 ? 100 : surface * 0.2) * (ART.get(art)?.scale ?? 1);
+export const stickerSize = (surface: number, art: string) => (surface > 1000 ? 100 : surface * 0.2) * (art.startsWith('frame:') ? 2.2 : (ART.get(art)?.scale ?? 1));
 export { newId, tapeWidth };
 
 export const tape: PointerTool = {
