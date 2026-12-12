@@ -2675,10 +2675,10 @@ html.dark .xmenu {
 .stand-peg::after {
   content: '';
   position: absolute;
-  left: 11px;
-  top: 3px;
-  width: 10px;
-  height: 10px;
+  left: 12.5px;
+  top: 4.5px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #fff, #7d828c 75%);
   box-shadow: 0 1px 2px #0006;
