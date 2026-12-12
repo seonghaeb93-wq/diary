@@ -26,6 +26,7 @@ export interface InkSettings {
   brush: Brush;
   lassoWith: { text: boolean; decor: boolean };
   tapUndo: boolean;
+  shapeFix: boolean;
   finger: boolean;
   mouse: boolean;
   night: boolean;

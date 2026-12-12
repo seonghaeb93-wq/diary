@@ -249,9 +249,14 @@ describe('도형 보정', () => {
     expect(recognizeShape(draw(ring(36, () => 120), 1))).toHaveLength(73);
   });
 
-  it('한 획으로 그린 테두리 별과 겹쳐 그린 별', () => {
-    expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toHaveLength(11);
-    expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toHaveLength(6);
+  it('모서리가 다섯 개 이상인 모양(별·오각형·육각형)은 만들지 않는다', () => {
+    expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toBeNull();
+    expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toBeNull();
+    for (const sides of [5, 6]) {
+      const made = recognizeShape(draw(ring(sides, () => 150), 2));
+      // 둥글게 보이면 원이 될 수는 있어도 각진 모양이 되지는 않는다.
+      expect(made === null || made.length === 73).toBe(true);
+    }
   });
 
   it('둔각 삼각형과 삐뚤어진 삼각형도 그 모양대로', () => {

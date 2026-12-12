@@ -54,6 +54,8 @@ export interface Prefs {
   lassoText: boolean;
   /** 펜으로 같은 자리를 빠르게 두 번 톡 치면 되돌리기 */
   tapUndo: boolean;
+  /** 긋고 멈추면 반듯한 도형으로 보정하기 */
+  shapeFix: boolean;
   /** 사진·그림을 가져올 때 즉석사진 틀을 씌운다 */
   photoFrame: boolean;
   lassoDecor: boolean;
@@ -185,6 +187,7 @@ export function cleanPrefs(value: unknown): Prefs {
     gutter: p.gutter !== false,
     lassoText: p.lassoText !== false,
     tapUndo: p.tapUndo !== false,
+    shapeFix: p.shapeFix !== false,
     photoFrame: p.photoFrame === true,
     lassoDecor: p.lassoDecor === true,
     lunar: p.lunar === true,

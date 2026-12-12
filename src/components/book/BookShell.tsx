@@ -1,5 +1,5 @@
 // 8공 책의 겉틀: 작은 아이콘, 닫힌 책, 펼친 책, 넘기는 단추, 인덱스. 안쪽 장은 page()가 그린다.
-import { ChevronLeft, ChevronRight, Maximize2, Minus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CoverFill } from '../../covers';
 import type { Prefs, Spot } from '../../store/backupFormat';
@@ -127,7 +127,7 @@ export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, boo
           </div>
           {view === 'mini' && <button className="binder-restore" aria-label={`${name} 다시 키우기`} onClick={() => setView('open')} />}
           <button className="binder-small" aria-label={`${name} ${view === 'mini' ? '키우기' : '작게'}`} onClick={() => setView(view === 'mini' ? 'open' : 'mini')}>
-            {view === 'mini' ? <Maximize2 size={16} aria-hidden /> : <Minus size={18} aria-hidden />}
+            {view === 'mini' ? <Maximize2 size={16} aria-hidden /> : <Minimize2 size={16} aria-hidden />}
           </button>
           {close}
         </>

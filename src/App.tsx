@@ -248,7 +248,7 @@ export function App() {
   };
 
   /** 어느 장의 표면에나 같은 것 */
-  const common = { brush, readOnly: locked, lassoWith: { text: look.lassoText, decor: look.lassoDecor }, tapUndo: look.tapUndo, finger: look.finger, mouse: look.mouse && !isApp, night, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
+  const common = { brush, readOnly: locked, lassoWith: { text: look.lassoText, decor: look.lassoDecor }, tapUndo: look.tapUndo, shapeFix: look.shapeFix, finger: look.finger, mouse: look.mouse && !isApp, night, onUndo: actions.undo, onPlaced: tool === sticker ? stopDecorating : undefined };
 
   const panel = (className: string, style?: CSSProperties) => {
     const large = className === 'large';
@@ -438,7 +438,7 @@ export function App() {
         marks={look.exchangeMarks}
         onMarks={(exchangeMarks) => prefs.set({ exchangeMarks })}
         // 교환일기 속지는 늘 흰 종이라 어두운 속지용 색 바꿈을 쓰지 않는다.
-        ink={{ brush, lassoWith: common.lassoWith, tapUndo: look.tapUndo, finger: look.finger, mouse: common.mouse, night: false, onUndo: actions.undo, onPlaced: common.onPlaced }}
+        ink={{ brush, lassoWith: common.lassoWith, tapUndo: look.tapUndo, shapeFix: look.shapeFix, finger: look.finger, mouse: common.mouse, night: false, onUndo: actions.undo, onPlaced: common.onPlaced }}
         paper="#fffdf8"
         onNotice={setNotice}
         onVisible={setExchangeIds}

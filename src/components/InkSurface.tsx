@@ -43,6 +43,8 @@ interface Props {
   onUndo(): void;
   /** 펜으로 같은 자리를 두 번 톡 치면 되돌리는 기능을 쓰는지 */
   tapUndo?: boolean;
+  /** 긋고 멈추면 반듯한 도형으로 보정하는지 */
+  shapeFix?: boolean;
   /** 손가락으로도 쓰기 */
   finger?: boolean;
   /** 어두운 속지 */
@@ -64,9 +66,9 @@ interface Props {
 const MAX_PIXELS = 9_000_000;
 
 /** 선을 긋고 이만큼(ms) 멈춰 있으면 도형으로 보정한다 */
-const HOLD = 500;
+const HOLD = 800;
 /** 멈춘 것을 못 알아챘어도, 이만큼 멈췄다가 펜을 떼면 보정한다 */
-const HOLD_ON_LIFT = 300;
+const HOLD_ON_LIFT = 600;
 /** 이 거리(px) 안의 움직임은 손 떨림으로 보고 멈춘 것으로 친다 */
 const STILL = 12;
 /** 붙인 것 위에서 이만큼(ms) 누르고 있으면 수정할 수 있게 고른다 */
@@ -87,7 +89,7 @@ interface Writing {
   rest: { x: number; y: number; time: number; timer: number };
 }
 
-export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, tapUndo = true, onPlaced, onTap, mouse = false, night = false, readOnly = false, lassoWith = { text: false, decor: false }, className, style, children }: Props) {
+export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, tapUndo = true, shapeFix = true, onPlaced, onTap, mouse = false, night = false, readOnly = false, lassoWith = { text: false, decor: false }, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
@@ -298,10 +300,11 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
       else if (near(knobs.edit)) [mode, item] = ['edit', selected];
       else if (near(knobs.resize)) [mode, item] = ['resize', selected];
       else if (knobs.flip && near(knobs.flip)) [mode, item] = ['flip', selected];
-      // 길게 눌러 고른 것은 펜으로도 끌어 옮긴다.
-      else if (pen && armed.current && decorAt([selected], x, y)) item = selected;
+      // 펜과 손가락은 길게 눌러 고른 것만 끌어 옮긴다.
+      else if (event.pointerType !== 'mouse' && armed.current && decorAt([selected], x, y)) item = selected;
     }
-    if (!item && canPick) {
+    // 손가락은 바로 잡지 않는다. 꾹 눌러야 고른다.
+    if (!item && canPick && event.pointerType !== 'touch') {
       item = decorAt(current, x, y);
       if (item && item.id !== chosen) armed.current = false;
     }
@@ -311,7 +314,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
     }
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    if (pen && mode === 'edit') armed.current = true;
+    if (event.pointerType !== 'mouse' && mode === 'edit') armed.current = true;
     setChosen(item.id);
     setGrabbing(true);
     editing.current = { pointerId: event.pointerId, mode, item, x, y, next: null };
@@ -325,6 +328,20 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
     setChosen(item.id);
     setGrabbing(true);
     editing.current = { pointerId, mode: 'move', item, x, y, next: null };
+  }
+
+  /** 손가락으로 붙인 것을 그대로 누르고 있으면 그것을 고른다(쓰지 않는 손가락) */
+  function holdDecor(event: React.PointerEvent, [x, y]: Point, current: Item[]) {
+    endPress();
+    const item = decorAt(current, x, y);
+    if (!item) return;
+    const { pointerId, clientX, clientY } = event;
+    const timer = window.setTimeout(() => {
+      press.current = null;
+      tap.current = null;
+      chooseByPress(item, pointerId, x, y);
+    }, LONG_PRESS);
+    press.current = { pointerId, x: clientX, y: clientY, timer };
   }
 
   /** 붙인 것 위에서 그대로 누르고 있으면, 쓰던 것을 버리고 그것을 고른다 */
@@ -428,6 +445,9 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
 
     if (!writes) {
       tap.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() };
+      // 올가미 도구에서는 올가미가 꾹 누름을 맡는다. 두 손가락(확대)이면 그만둔다.
+      if (pointerType === 'touch' && !palm && items && brush.tool !== lasso && event.isPrimary) holdDecor(event, point, items);
+      else if (!event.isPrimary) endPress();
       return;
     }
     if (writing.current || !items) return;
@@ -481,7 +501,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
     const coalesced = native.getCoalescedEvents?.() ?? [];
     session.move((coalesced.length ? coalesced : [native]).map(toPoint));
 
-    if (session.snap && Math.hypot(event.clientX - rest.x, event.clientY - rest.y) > STILL) {
+    if (shapeFix && session.snap && Math.hypot(event.clientX - rest.x, event.clientY - rest.y) > STILL) {
       clearTimeout(rest.timer);
       const timer = window.setTimeout(() => session.snap?.(), HOLD);
       active.rest = { x: event.clientX, y: event.clientY, time: performance.now(), timer };
@@ -515,7 +535,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
       onUndo();
       return;
     }
-    if (performance.now() - rest.time >= HOLD_ON_LIFT) session.snap?.();
+    if (shapeFix && performance.now() - rest.time >= HOLD_ON_LIFT) session.snap?.();
     session.end();
     const after = store.items(id)!;
     lastTap = pen && lifted && isTap(stroke) ? { ...stroke, id, added: after === before ? null : after } : null;
