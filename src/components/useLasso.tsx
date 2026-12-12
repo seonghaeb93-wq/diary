@@ -13,7 +13,17 @@ const LONG_PRESS = 550;
 /** 이만큼(화면 px) 움직이면 누르고 있는 것이 아니다 */
 const STILL = 12;
 
+/** 고른 것을 끌어내 넘길 수 있는 바깥 장. x, y는 그 장에서 이 칸이 놓인 자리 */
+export interface Outlet {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface Options {
+  outlet?: Outlet;
   id: string;
   width: number;
   height: number;
@@ -47,9 +57,13 @@ interface Dragging {
   items: Item[];
   ids: string[];
   next: Item[] | null;
+  /** 칸 밖으로 끌고 나간 상태 */
+  out?: boolean;
 }
 
-export function useLasso({ id, width, height, pad, unit, active, finger, mouse, tool, box, items, draft, setDraft, toPoint, scope, measure, onHoldDecor }: Options) {
+export function useLasso({ id, width, height, pad, unit, active, finger, mouse, tool, box, items, draft, setDraft, toPoint, scope, measure, onHoldDecor, outlet }: Options) {
+  /** 칸 밖으로 끌고 나간 동안 따로 그려 보이는 것. 칸의 그림은 칸 밖이 잘린다 */
+  const [away, setAway] = useState<Item[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [loop, setLoop] = useState<Point[] | null>(null);
   /** 돌리는 동안의 각과, 돌리기 전의 네모 */
@@ -146,9 +160,18 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     if (current.mode === 'move') {
       // 고른 것이 장 밖으로 나가 잃어버리지 않게 가운데는 안에 남긴다.
       const middle = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
-      const dx = Math.max(-pad - middle.x, Math.min(width + pad - middle.x, to[0] - current.from[0]));
-      const dy = Math.max(-middle.y, Math.min(height - middle.y, to[1] - current.from[1]));
+      // 바깥 장이 있으면 그 장 끝까지 갈 수 있다.
+      const room = outlet ? { left: -outlet.x, top: -outlet.y, right: outlet.width - outlet.x, bottom: outlet.height - outlet.y } : { left: -pad, top: 0, right: width + pad, bottom: height };
+      const dx = Math.max(room.left - middle.x, Math.min(room.right - middle.x, to[0] - current.from[0]));
+      const dy = Math.max(room.top - middle.y, Math.min(room.bottom - middle.y, to[1] - current.from[1]));
       current.next = shiftItems(current.items, current.ids, dx, dy);
+      current.out = !!outlet && (middle.x + dx < 0 || middle.x + dx > width || middle.y + dy < 0 || middle.y + dy > height);
+      if (current.out) {
+        setAway(itemsOf(current.next, current.ids));
+        setDraft(current.items.filter((item) => !current.ids.includes(item.id)));
+        return true;
+      }
+      setAway(null);
     } else {
       const change = pull(area, current.mode, current.from, to);
       current.next = reshapeItems(current.items, current.ids, change);
@@ -168,8 +191,15 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     setTurn(0);
     setLoop(null);
     setDraft(null);
+    setAway(null);
     if (event.type !== 'pointerup') return true;
     if (current.mode === 'loop') setPicked(pickInside(current.items, current.points, scope, measure));
+    else if (current.next && current.out && outlet) {
+      // 칸 밖에 놓으면 바깥 장의 것이 된다.
+      const moved = shiftItems(itemsOf(current.next, current.ids), current.ids, outlet.x, outlet.y);
+      const there = store.items(outlet.id);
+      if (there && store.transfer(id, current.items.filter((item) => !current.ids.includes(item.id)), outlet.id, [...there, ...moved])) clear();
+    }
     else if (current.next) store.commit(id, current.next);
     return true;
   }
@@ -214,7 +244,7 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     return { x: bounds.left + ((x + pad) / (width + pad * 2)) * bounds.width, y: bounds.top + (y / height) * bounds.height };
   };
 
-  const shown = boundsOf(draft ?? items ?? [], picked, measure);
+  const shown = boundsOf(away ?? draft ?? items ?? [], picked, measure);
   // 돌리는 동안에는 처음 네모를 같은 각만큼 돌려 보인다.
   const frame = shown && frameOf(turn && drag.current ? boundsOf(drag.current.items, picked, measure)! : shown, unit);
   const dots = (points: Point[]) => points.map(([x, y]) => `${x},${y}`).join(' ');
@@ -223,6 +253,11 @@ export function useLasso({ id, width, height, pad, unit, active, finger, mouse, 
     <>
       {(loop || frame) && (
         <svg className="lasso-layer" viewBox={`${-pad} 0 ${width + pad * 2} ${height}`} strokeWidth={1.2 * unit}>
+          {away?.map((item) => {
+            if (item.type === 'stroke') return <polyline key={item.id} points={dots(item.points)} stroke={item.color} strokeWidth={item.size} strokeLinejoin="round" />;
+            const one = extentOf(item);
+            return one && <rect key={item.id} x={one.left} y={one.top} width={one.right - one.left} height={one.bottom - one.top} />;
+          })}
           {loop && <polyline points={dots(loop)} strokeDasharray={`${5 * unit} ${4 * unit}`} />}
           {frame && (
             <g transform={`rotate(${turn} ${(frame.left + frame.right) / 2} ${(frame.top + frame.bottom) / 2})`}>

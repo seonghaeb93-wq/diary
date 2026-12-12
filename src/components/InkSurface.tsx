@@ -12,7 +12,7 @@ import { lasso } from '../tools/lasso';
 import { text } from '../tools/text';
 import { writtenRect } from '../text/extent';
 import { TextLayer } from './TextLayer';
-import { useLasso } from './useLasso';
+import { useLasso, type Outlet } from './useLasso';
 import { eraser } from '../tools';
 import { tapeWidth } from '../tools/decor';
 import type { DecorItem, Item, Point, PointerTool, ToolSession } from '../tools/types';
@@ -51,6 +51,8 @@ interface Props {
   night?: boolean;
   /** 잠근 장: 누르기(날짜 고르기)만 받고 아무것도 바꾸지 않는다 */
   readOnly?: boolean;
+  /** 올가미로 끌어내 넘길 수 있는 바깥 장 */
+  outlet?: Outlet;
   /** 올가미가 필기 말고 글·스티커도 고르는지 */
   lassoWith?: { text: boolean; decor: boolean };
   /** 마우스 왼쪽 단추로도 쓴다 */
@@ -89,7 +91,7 @@ interface Writing {
   rest: { x: number; y: number; time: number; timer: number };
 }
 
-export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, tapUndo = true, shapeFix = true, onPlaced, onTap, mouse = false, night = false, readOnly = false, lassoWith = { text: false, decor: false }, className, style, children }: Props) {
+export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger = false, onUndo, tapUndo = true, shapeFix = true, onPlaced, onTap, mouse = false, night = false, readOnly = false, lassoWith = { text: false, decor: false }, outlet, className, style, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement>(null);
@@ -566,6 +568,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
   }
 
   const lassoed = useLasso({
+    outlet,
     id,
     width,
     height,

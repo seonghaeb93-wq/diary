@@ -1,6 +1,6 @@
 import { database } from './db';
 import type { Item } from '../tools/types';
-import { takeExact, takeLast, type Change } from './history';
+import { takeExact, takeGroup, takeLast, type Change } from './history';
 
 export interface SurfaceRecord {
   id: string; // month:2027-01, check:2027-01, day:2027-01-05
@@ -14,6 +14,7 @@ const listeners = new Set<() => void>();
 const undoStack: Change[] = [];
 const redoStack: Change[] = [];
 let version = 0;
+let groups = 0;
 let error: string | null = null;
 
 function emit() {
@@ -53,6 +54,12 @@ function write(id: string, items: Item[]) {
     .then((db) => db.put('surfaces', { id, items, updatedAt: Date.now() } satisfies SurfaceRecord))
     .then(() => peers?.postMessage(id))
     .catch((cause) => fail('저장하지 못했습니다. 저장 공간을 확인해 주세요.', cause));
+}
+
+/** 다시 하기 기록은 같은 영역 것만(묶인 것은 함께) 버린다 */
+function dropRedo(id: string) {
+  const groups = new Set(redoStack.filter((change) => change.id === id && change.group !== undefined).map((change) => change.group));
+  for (let i = redoStack.length - 1; i >= 0; i--) if (redoStack[i].id === id || groups.has(redoStack[i].group)) redoStack.splice(i, 1);
 }
 
 export const store = {
@@ -97,9 +104,22 @@ export const store = {
     if (!before) return;
     undoStack.push({ id, before, after: items });
     if (undoStack.length > 200) undoStack.shift();
-    // 다시 하기 기록은 같은 영역 것만 버린다.
-    for (let i = redoStack.length - 1; i >= 0; i--) if (redoStack[i].id === id) redoStack.splice(i, 1);
+    dropRedo(id);
     write(id, items);
+  },
+
+  /** 한 칸에서 빼서 다른 칸에 넣는다. 되돌리기 한 번에 둘 다 돌아간다. */
+  transfer(from: string, left: Item[], to: string, joined: Item[]) {
+    const [a, b] = [cache.get(from), cache.get(to)];
+    if (!a || !b) return false;
+    const group = ++groups;
+    undoStack.push({ id: from, before: a, after: left, group }, { id: to, before: b, after: joined, group });
+    while (undoStack.length > 200) undoStack.shift();
+    dropRedo(from);
+    dropRedo(to);
+    write(from, left);
+    write(to, joined);
+    return true;
   },
 
   /** 저장된 모든 영역 */
@@ -129,14 +149,18 @@ export const store = {
   undo(visible: string[]) {
     const change = takeLast(undoStack, visible);
     if (!change) return;
-    redoStack.push(change);
-    write(change.id, change.before);
+    for (const one of [change, ...takeGroup(undoStack, change.group)]) {
+      redoStack.push(one);
+      write(one.id, one.before);
+    }
   },
   redo(visible: string[]) {
     const change = takeLast(redoStack, visible);
     if (!change) return;
-    undoStack.push(change);
-    write(change.id, change.after);
+    for (const one of [change, ...takeGroup(redoStack, change.group)]) {
+      undoStack.push(one);
+      write(one.id, one.after);
+    }
   },
   canUndo: (visible: string[]) => undoStack.some((change) => visible.includes(change.id)),
   canRedo: (visible: string[]) => redoStack.some((change) => visible.includes(change.id)),
