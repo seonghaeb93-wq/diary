@@ -2227,6 +2227,8 @@ html.dark .settings .shut {
 
 /* 다 쓴 글에는 테두리를 그리지 않는다. 쓰는 중인 상자만 보인다. */
 .editable .text-box {
+  /* 손가락·펜으로 끌면 화면이 아니라 상자가 움직인다 */
+  touch-action: none;
   border: calc(1px * var(--k)) dashed transparent;
 }
 
@@ -2237,8 +2239,14 @@ html.dark .settings .shut {
 .editable .text-content {
   -webkit-user-select: text;
   user-select: text;
-  touch-action: manipulation;
+  touch-action: none;
   cursor: text;
+}
+
+.editable .text-box.moving .text-content {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: move;
 }
 
 .text-layer .text-grip {

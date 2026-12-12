@@ -82,7 +82,9 @@ function textLayer(texts: TextItem[]): HTMLElement {
   for (const item of texts) {
     const box = document.createElement('div');
     box.className = 'text-box';
-    box.style.cssText = `position:absolute;left:${item.x}px;top:${item.y}px;width:${item.w}px;text-align:left`;
+    // 알아서 늘어나는 상자는 글꼴이 조금 달라도 줄이 바뀌지 않게 글에 맞춘다.
+    const size = item.fixed ? `width:${item.w}px` : `width:max-content;max-width:${item.w + 4}px`;
+    box.style.cssText = `position:absolute;left:${item.x}px;top:${item.y}px;${size};text-align:left`;
     const content = document.createElement('div');
     content.className = 'text-content';
     if (item.line) content.style.lineHeight = String(item.line);

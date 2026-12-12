@@ -39,7 +39,7 @@ export function loadText(layer: HTMLElement, width: number, height: number): Pro
   const boxes = [...layer.querySelectorAll<HTMLElement>('.text-box')]
     .map((box) => {
       const content = new XMLSerializer().serializeToString(box.querySelector('.text-content')!);
-      return `<div style="position:absolute;left:${box.style.left};top:${box.style.top};width:${box.style.width};text-align:left">${content}</div>`;
+      return `<div style="position:absolute;left:${box.style.left};top:${box.style.top};width:${box.offsetWidth + 1}px;text-align:left">${content}</div>`;
     })
     .join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative"><style>${TEXT_CSS}${layer.closest('main.night') ? NIGHT_TEXT : ''}</style>${boxes}</div></foreignObject></svg>`;

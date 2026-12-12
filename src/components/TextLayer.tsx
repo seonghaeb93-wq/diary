@@ -9,6 +9,12 @@ import type { Item, TextItem } from '../tools/types';
 import { TextBar } from './TextBar';
 
 const WIDTH = 360;
+/** 알아서 늘어나는 상자가 가장 좁을 때의 폭 */
+const NARROW = 60;
+/** 상자를 이만큼(화면 px) 끌면 옮기는 것으로 본다 */
+const DRAG = 8;
+/** 이보다 오래 누른 뒤에 끄는 것은 글자를 고르는 것이다 */
+const HELD = 400;
 
 interface Props {
   items: Item[] | undefined;
@@ -44,7 +50,7 @@ export function TextLayer({ items, editable, scale, zoom, width, height, pad, on
   const save = (box: TextItem) =>
     onChange((current) => {
       const old = current.find((item) => item.id === box.id);
-      if (old?.type === 'text' && old.html === box.html && old.x === box.x && old.y === box.y && old.w === box.w && old.line === box.line) return current;
+      if (old?.type === 'text' && old.html === box.html && old.x === box.x && old.y === box.y && old.w === box.w && old.line === box.line && old.fixed === box.fixed) return current;
       return old ? current.map((item) => (item.id === box.id ? box : item)) : [...current, box];
     });
   const remove = (id: string) => {
@@ -129,6 +135,7 @@ export function TextLayer({ items, editable, scale, zoom, width, height, pad, on
           key={box.id}
           box={box}
           pad={pad}
+          limit={width + pad - box.x}
           editable={editable}
           active={editable && active === box.id}
           point={point}
@@ -151,6 +158,8 @@ export function TextLayer({ items, editable, scale, zoom, width, height, pad, on
 interface BoxProps {
   box: TextItem;
   pad: number;
+  /** 상자 왼쪽에서 장 오른쪽 끝까지의 폭. 글이 길어지면 여기까지 늘고 줄을 바꾼다 */
+  limit: number;
   editable: boolean;
   active: boolean;
   point(event: { clientX: number; clientY: number }): { x: number; y: number };
@@ -160,15 +169,20 @@ interface BoxProps {
   onRemove(): void;
 }
 
-function TextBox({ box, pad, editable, active, point, onFocus, onSave, onLeave, onRemove }: BoxProps) {
+function TextBox({ box, pad, limit, editable, active, point, onFocus, onSave, onLeave, onRemove }: BoxProps) {
   const content = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState<{ x: number; y: number; w: number } | null>(null);
   const drag = useRef<{ mode: 'move' | 'width'; x: number; y: number } | null>(null);
+  const wide = useRef(0);
+  const [resizing, setResizing] = useState(false);
   const latest = useRef({ box, onSave });
   latest.current = { box, onSave };
   const timer = useRef(0);
 
-  const read = (): TextItem => ({ ...latest.current.box, html: sanitize(content.current!.innerHTML) });
+  /** 알아서 늘어난 상자는 지금 폭을 재서 함께 저장한다 */
+  const sized = (next: TextItem): TextItem => (next.fixed || !frame.current?.offsetWidth ? next : { ...next, w: frame.current.offsetWidth });
+  const read = (): TextItem => sized({ ...latest.current.box, html: sanitize(content.current!.innerHTML) });
 
   // 고치는 중이 아닐 때만 저장된 글로 바꾼다(커서가 튀지 않게).
   useEffect(() => {
@@ -186,7 +200,7 @@ function TextBox({ box, pad, editable, active, point, onFocus, onSave, onLeave, 
       clearTimeout(timer.current);
       timer.current = 0;
       const html = sanitize(element.innerHTML);
-      if (!isBlank(html)) latest.current.onSave({ ...latest.current.box, html });
+      if (!isBlank(html)) latest.current.onSave(sized({ ...latest.current.box, html }));
     };
     window.addEventListener('pagehide', flush);
     return () => {
@@ -196,30 +210,81 @@ function TextBox({ box, pad, editable, active, point, onFocus, onSave, onLeave, 
   }, []);
 
   const shown = shift ? { ...box, ...shift } : box;
+  /** 상자 몸통을 누른 자리. 여기서 끌면 상자를 옮긴다 */
+  const press = useRef<{ id: number; x: number; y: number; time: number } | null>(null);
+  const [moving, setMoving] = useState(false);
+  const drop = () => {
+    press.current = null;
+    if (!moving) return;
+    drag.current = null;
+    setMoving(false);
+    const next = read();
+    if (shift && !isBlank(next.html)) onSave({ ...next, x: shift.x, y: shift.y });
+    setShift(null);
+  };
+  const body = editable && {
+    onPointerDown: (event: React.PointerEvent) => {
+      if ((event.target as Element).closest('button')) return;
+      press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() };
+      drag.current = { mode: 'move' as const, ...point(event) };
+    },
+    onPointerMove: (event: React.PointerEvent) => {
+      const from = press.current;
+      if (from?.id !== event.pointerId || !drag.current) return;
+      // 떠 있는 펜·마우스의 움직임
+      if (!event.buttons) return drop();
+      if (!moving) {
+        if (Math.hypot(event.clientX - from.x, event.clientY - from.y) < DRAG) return;
+        if (performance.now() - from.time > HELD) {
+          press.current = null;
+          drag.current = null;
+          return;
+        }
+        event.currentTarget.setPointerCapture(event.pointerId);
+        getSelection()?.removeAllRanges();
+        setMoving(true);
+      }
+      const at = point(event);
+      setShift({ x: box.x + at.x - drag.current.x, y: box.y + at.y - drag.current.y, w: box.w });
+    },
+    onPointerUp: drop,
+    onPointerCancel: drop,
+  };
   const grab = (mode: 'move' | 'width') => ({
     onPointerDown: (event: React.PointerEvent) => {
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
       drag.current = { mode, ...point(event) };
+      // 폭을 직접 바꿀 때는 지금 보이는 폭에서 시작한다.
+      if (mode === 'width') wide.current = frame.current!.offsetWidth;
     },
     onPointerMove: (event: React.PointerEvent) => {
       if (!drag.current) return;
       const at = point(event);
       const dx = at.x - drag.current.x;
       const dy = at.y - drag.current.y;
-      setShift(drag.current.mode === 'move' ? { x: box.x + dx, y: box.y + dy, w: box.w } : { x: box.x, y: box.y, w: Math.max(80, box.w + dx) });
+      if (drag.current.mode === 'width') setResizing(true);
+      setShift(drag.current.mode === 'move' ? { x: box.x + dx, y: box.y + dy, w: box.w } : { x: box.x, y: box.y, w: Math.max(80, wide.current + dx) });
     },
     onPointerUp: () => {
+      const mode = drag.current?.mode;
       drag.current = null;
-      if (shift) onSave({ ...read(), ...shift });
+      if (shift) onSave(mode === 'width' ? { ...read(), ...shift, fixed: true } : { ...read(), x: shift.x, y: shift.y });
       setShift(null);
+      setResizing(false);
     },
     // 단추를 눌러도 글의 초점이 남게
     onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
   });
 
   return (
-    <div className={active ? 'text-box active' : 'text-box'} data-box={box.id} style={{ left: shown.x + pad, top: shown.y, width: shown.w }}>
+    <div
+      ref={frame}
+      className={`text-box${active ? ' active' : ''}${moving ? ' moving' : ''}`}
+      data-box={box.id}
+      {...body}
+      style={{ left: shown.x + pad, top: shown.y, ...(box.fixed || resizing ? { width: shown.w } : { width: 'max-content', minWidth: NARROW, maxWidth: Math.max(NARROW, limit) }) }}
+    >
       <div
         ref={content}
         className="text-content"

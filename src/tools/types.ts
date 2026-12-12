@@ -64,6 +64,8 @@ export interface TextItem {
   x: number;
   y: number;
   w: number;
+  /** 폭을 손잡이로 정한 상자. 없으면 쓴 글에 맞춰 폭이 바뀌고 w는 마지막으로 잰 값이다 */
+  fixed?: boolean;
   html: string;
 }
 

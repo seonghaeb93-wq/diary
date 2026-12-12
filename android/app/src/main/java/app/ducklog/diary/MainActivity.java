@@ -9,6 +9,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -145,6 +147,25 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getBridge().getWebView().addJavascriptInterface(new Files(), "DuckFiles");
+        keepStill();
+    }
+
+    /**
+     * 위·옆 여백만 비우고 아래는 늘 끝까지 쓴다. 자판이 뜨면 아래 단추 줄이 함께 나오는데,
+     * 그만큼 화면을 줄이면 노트가 밀려 올라간다. 자판 정보는 화면 엔진에 넘기지 않는다.
+     */
+    private void keepStill() {
+        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (view, insets) -> {
+            int top = WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout();
+            Insets edge = insets.getInsets(top);
+            view.setPadding(edge.left, edge.top, edge.right, edge.bottom);
+            return new WindowInsetsCompat.Builder(insets)
+                .setInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                .setVisible(WindowInsetsCompat.Type.ime(), false)
+                .build();
+        });
+        ViewCompat.requestApplyInsets(getWindow().getDecorView());
     }
 
     /** 아래쪽 바(홈·뒤로 가기)는 늘 숨겨 둔다. 화면 아래에서 쓸어올리면 잠깐 나온다. */
