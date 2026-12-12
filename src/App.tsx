@@ -261,7 +261,7 @@ export function App() {
     );
   };
 
-  /** 사진을 골라 크게 보기의 왼쪽 여백에 즉석사진으로 붙인다 */
+  /** 사진을 골라 크게 보기의 왼쪽 여백에 붙인다 */
   const addPhoto = () => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -274,7 +274,7 @@ export function App() {
           const current = store.items(panelId);
           if (!current) return;
           const id = `photo-${Date.now().toString(36)}`;
-          store.commit(panelId, [...current, { type: 'sticker', id, art: `frame:${asset}`, x: -MARGIN / 2, y: PANEL.height / 2, size: 150, rotation: -3 }]);
+          store.commit(panelId, [...current, { type: 'sticker', id, art: asset, x: -MARGIN / 2, y: PANEL.height / 2, size: 150, rotation: -3 }]);
         },
         (cause: unknown) => setNotice(cause instanceof Error ? cause.message : '사진을 넣지 못했습니다.'),
       );

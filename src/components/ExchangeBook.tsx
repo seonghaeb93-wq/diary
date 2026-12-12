@@ -152,7 +152,7 @@ function DayPicker({ onPick, onClose }: { onPick(date: string): void; onClose():
             </button>
           ))}
         </div>
-        <p className="hint">꾸민 날(●)을 누르면 그날 칸이 사진처럼 붙어요.</p>
+        <p className="hint">꾸민 날(●)을 누르면 그날 칸에 쓰고 붙인 것이 그대로 붙어요.</p>
         <div className="xdays">
           {WEEKDAYS.map((day) => (
             <span key={day} className="xday-head">
@@ -294,14 +294,15 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const bring = async (date: string, page: Page) => {
     setDays(false);
     try {
-      // 흰 종이에 붙이므로 어두운 속지용 색 바꿈 없이 원래 색으로 그린다.
-      const picture = await dayPicture(date, paper, false);
+      const picture = await dayPicture(date);
       if (!picture) return onNotice('그날 칸에는 꾸민 것이 없어요.');
-      const asset = await assets.addHidden(picture);
+      const asset = await assets.addHidden(picture.data);
+      // 다이어리에서 보던 크기의 두 배쯤으로 붙인다. 너무 작거나 장을 넘지 않게 한다.
+      const size = Math.min(600, Math.max(100, Math.round(Math.max(picture.width, picture.height) * 2)));
       const id = surfaceOf(page.id);
       const items = store.items(id);
       if (!items) return onNotice('장을 아직 읽는 중이에요. 잠깐 뒤에 다시 해 주세요.');
-      store.commit(id, [...items, { type: 'sticker', id: `day-${Date.now().toString(36)}`, art: `frame:${asset}`, x: SHEET.width / 2, y: SHEET.height * 0.55, size: 360, rotation: -2 }]);
+      store.commit(id, [...items, { type: 'sticker', id: `day-${Date.now().toString(36)}`, art: asset, x: SHEET.width / 2, y: SHEET.height * 0.55, size, rotation: 0 }]);
       onNotice('그날 칸을 가져왔어요. 끌어서 옮기고 크기를 바꿀 수 있어요.');
     } catch (cause) {
       console.error('다이어리 칸을 가져오지 못했습니다.', cause);

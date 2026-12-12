@@ -92,8 +92,6 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
   const [doomed, setDoomed] = useState<string | null>(null);
   /** 꾹 누른 손을 떼는 것은 붙이기가 아니다 */
   const held = useRef(false);
-  /** 내 이미지를 즉석사진 틀에 넣어 붙인다 */
-  const [framed, setFramed] = useState(false);
   /** 고르기 창이 닫힐 때까지 입력 요소를 붙잡아 둔다 */
   const picking = useRef<HTMLInputElement | null>(null);
   useSyncExternalStore(assets.subscribe, assets.version);
@@ -305,9 +303,6 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
           <div className="mine-tools">
             <button onClick={() => setMaking('')}>스티커 만들기 (누끼)</button>
             <button onClick={() => addImage('sticker')}>그림 넣기</button>
-            <button aria-pressed={framed} onClick={() => setFramed(!framed)}>
-              사진 틀 {framed ? '켬' : '끔'}
-            </button>
           </div>
         )}
         {leaf.kind === 'cover' ? (
@@ -327,7 +322,7 @@ export function StickerBinder({ spot, onMove, cover, onCover, marks, onMarks, or
           // 계획표는 아홉 개가 장을 가득 채운다.
           <div className={leaf.title === '계획' && leaf.kind === 'art' ? 'stickers nine' : 'stickers'}>
             {leaf.ids.map((id) =>
-              leaf.kind === 'art' || names.has(id) ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, leaf.kind === 'mine' && framed ? `frame:${id}` : id, leaf.name, id),
+              leaf.kind === 'art' || names.has(id) ? sticker(leaf, id, id, names.get(id)!) : sticker(leaf, id, id, leaf.name, id),
             )}
           </div>
         )}

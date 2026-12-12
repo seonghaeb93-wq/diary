@@ -37,7 +37,7 @@ export function StickerArt({ art }: { art: string }) {
       </g>
     );
   }
-  // 내 그림을 즉석사진 틀에 넣은 것
+  // 예전에 즉석사진 틀에 넣어 붙인 것. 새로는 틀을 씌우지 않는다.
   if (art.startsWith('frame:')) {
     const photo = assets.get(art.slice(6));
     if (!photo) return null;
