@@ -14,16 +14,18 @@ interface Texture {
   rough: number;
   /** 고른 굵기에 곱하는 값 */
   width: number;
+  /** 새로 긋는 획의 굵기 배율. 같은 눈금이면 네 가지 연필이 같은 두께(약 1.3배)로 보이게 맞춘다. 써 둔 획은 바뀌지 않는다 */
+  thick?: number;
 }
 
 export const TEXTURES: Record<Grain, Texture> = {
-  plain: { holes: 0, alpha: [1, 1], dot: 1, rough: 0, width: 1 },
+  plain: { holes: 0, alpha: [1, 1], dot: 1, rough: 0, width: 1, thick: 1.3 },
   // HB: 단단한 심. 가늘고 연한 회색빛이 고르게 나온다.
-  hb: { holes: 0, alpha: [0.34, 0.76], dot: 1.2, rough: 0.1, width: 1 },
+  hb: { holes: 0, alpha: [0.34, 0.76], dot: 1.2, rough: 0.1, width: 1, thick: 1.3 },
   // 4B: 무른 심. 굵고 진하며 가장자리가 부드럽게 번진다.
-  soft: { holes: 0, alpha: [0.68, 1], dot: 1.3, rough: 0.35, width: 1.65 },
+  soft: { holes: 0, alpha: [0.68, 1], dot: 1.3, rough: 0.35, width: 1.1, thick: 0.96 },
   // 색연필: 빈틈이 숭숭하고 가장자리가 거친 알갱이 선
-  color: { holes: 0.3, alpha: [0.45, 0.9], dot: 1.6, rough: 1.2, width: 1.9 },
+  color: { holes: 0.3, alpha: [0.45, 0.9], dot: 1.6, rough: 1.2, width: 1.7, thick: 0.9 },
   // 수채화: 넓은 붓에 얼룩진 옅은 물감. 겹칠수록 진해진다.
   water: { holes: 0, alpha: [0.25, 1], dot: 2.5, rough: 2.2, width: 3.6 },
 };

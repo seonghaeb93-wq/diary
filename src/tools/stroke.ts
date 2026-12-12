@@ -1,5 +1,5 @@
 import type { NibLevel } from '../ink/fountain';
-import type { Grain } from '../ink/grain';
+import { TEXTURES, type Grain } from '../ink/grain';
 import { weightFor } from '../ink/render';
 import { recognizeShape } from '../ink/shapes';
 import type { Point, StrokeItem, ToolContext, ToolSession } from './types';
@@ -13,7 +13,7 @@ export function strokeSession(tool: StrokeItem['tool'], context: ToolContext, st
     ...(tool === 'pencil' && { grain: context.variant as Grain }),
     ...(tool === 'pen' && { nib: context.variant as NibLevel }),
     color: context.color,
-    size: context.size,
+    size: context.size * ((tool === 'pencil' && TEXTURES[context.variant as Grain]?.thick) || 1),
     simulatePressure: context.simulatePressure,
     points: [start],
   };

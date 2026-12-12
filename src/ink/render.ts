@@ -273,7 +273,7 @@ export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: n
       if (item.tool === 'pencil' && item.grain === 'soft') {
         context.globalAlpha = 0.28;
         context.strokeStyle = context.fillStyle;
-        context.lineWidth = item.size * 0.4;
+        context.lineWidth = item.size * 0.25;
         context.lineJoin = 'round';
         context.stroke(pathFor(item));
         context.globalAlpha = 1;
