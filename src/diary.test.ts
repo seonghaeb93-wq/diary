@@ -249,9 +249,12 @@ describe('도형 보정', () => {
     expect(recognizeShape(draw(ring(36, () => 120), 1))).toHaveLength(73);
   });
 
-  it('모서리가 다섯 개 이상인 모양(별·오각형·육각형)은 만들지 않는다', () => {
-    expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toBeNull();
-    expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toBeNull();
+  it('한 획으로 그린 테두리 별과 겹쳐 그린 별', () => {
+    expect(recognizeShape(draw(ring(10, (i) => (i % 2 ? 60 : 150)), 2))).toHaveLength(11);
+    expect(recognizeShape(draw(ring(5, () => 150, 2), 2))).toHaveLength(6);
+  });
+
+  it('오각형·육각형은 각진 모양으로 만들지 않는다', () => {
     for (const sides of [5, 6]) {
       const made = recognizeShape(draw(ring(sides, () => 150), 2));
       // 둥글게 보이면 원이 될 수는 있어도 각진 모양이 되지는 않는다.
@@ -310,17 +313,14 @@ describe('도형 보정', () => {
     expect(Math.abs(caret[1][0] - 255)).toBeLessThan(8);
   });
 
-  it('고리가 이어진 선은 고른 고리로', () => {
+  it('고리가 이어진 선(돼지꼬리)은 그린 대로 둔다', () => {
     // 크기와 간격이 들쭉날쭉한 ℓℓℓ
     const coil = Array.from({ length: 220 }, (_, i): [number, number] => {
       const t = (i / 219) * 2 * Math.PI * 3;
       const wobble = 1 + Math.sin(t * 0.7) * 0.12;
       return [40 + 22 * t - 42 * wobble * Math.sin(t), 120 - 40 * wobble * Math.cos(t)];
     });
-    const fixed = recognizeShape(shake(coil, 1.5))!;
-    expect(fixed.length).toBeGreaterThan(100);
-    const xs = fixed.map((p) => p[0]);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(300);
+    expect(recognizeShape(shake(coil, 1.5))).toBeNull();
   });
 
   it('직선 세 개로 된 삼각형은 덜 닫혀도 삼각형으로', () => {
