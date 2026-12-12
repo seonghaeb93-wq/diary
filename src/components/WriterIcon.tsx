@@ -1,89 +1,55 @@
-// 필기도구 고르기 창의 그림. 심이 위를 보게 세우고, 모양만 봐도 구분되게 그렸다.
+// 필기도구 고르기 창의 그림. 도구 모음의 다른 아이콘처럼 선으로 그리고 심이 위를 보게 세웠다.
 
-/** 둥근 몸통처럼 보이게 양옆을 어둡게, 왼쪽에 빛줄기를 얹는 그늘 */
-function Shade({ id }: { id: string }) {
-  return (
-    <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stopColor="#000" stopOpacity={0.22} />
-      <stop offset="0.28" stopColor="#fff" stopOpacity={0.45} />
-      <stop offset="0.55" stopColor="#fff" stopOpacity={0} />
-      <stop offset="1" stopColor="#000" stopOpacity={0.3} />
-    </linearGradient>
-  );
-}
-
-/** 깎은 나무와 그 끝의 심. lead는 심이 끝나는 높이(클수록 많이 드러남) */
-function Sharpened({ wood, color, lead }: { wood: string; color: string; lead: number }) {
-  const half = (lead - 2) * (5.5 / 14);
-  return (
-    <>
-      <path d="M12 2L17.5 16q-1.8 2-3.67 0q-1.83 2-3.66 0q-1.87 2-3.67 0Z" fill={wood} />
-      <path d={`M12 2L${12 + half} ${lead}q-${half} 1.4-${half * 2} 0Z`} fill={color} />
-    </>
-  );
-}
+/** 깎은 연필의 윤곽. 아래 끝은 지우개든 마감이든 둥글다 */
+const BODY = 'M7 15L12 3L17 15V40.500Q17 43 14.500 43H9.500Q7 43 7 40.500Z';
+/** 나무와 칠한 몸통의 물결 경계 */
+const WOOD = 'M7 15q1.670 2 3.330 0q1.670 2 3.340 0q1.660 2 3.330 0';
 
 export function WriterIcon({ kind }: { kind: string }) {
-  const shade = `url(#shade-${kind})`;
-  /** 색을 칠하고 같은 모양에 그늘을 한 번 더 덮는다 */
-  const solid = (d: string, fill: string) => (
-    <>
-      <path d={d} fill={fill} />
-      <path d={d} fill={shade} />
-    </>
-  );
   return (
-    <svg className="writer-icon" viewBox="0 0 24 52" width={24} height={52} aria-hidden>
-      <defs>
-        <Shade id={`shade-${kind}`} />
-      </defs>
+    <svg className="writer-icon" viewBox="0 0 24 46" width={24} height={46} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {kind === 'plain' && (
         <>
-          <circle cx={12} cy={3} r={1.3} fill="#3b3f47" />
-          {solid('M11 3.5h2L16 13H8Z', '#d5d9df')}
-          {solid('M7.5 13h9v10h-9Z', '#cfe3f7')}
-          <path d="M7.5 16h9M7.5 19h9" stroke="#9cc0e6" strokeWidth={1} />
-          {solid('M7 23h10v24q0 4-5 4t-5-4Z', '#5a9fe0')}
-          <path d="M7 23h10v2H7Z" fill="#eef1f5" />
-          <rect x={16} y={27} width={2.6} height={17} rx={1.3} fill="#2f6fb4" />
+          <circle cx={12} cy={3.200} r={0.900} fill="currentColor" />
+          <path d="M12 4.500L16 14H8Z" />
+          <path d="M8 14V38.500Q8 40.500 10 40.500H14Q16 40.500 16 38.500V14" />
+          <path d="M8 21H16M16 18h2.800V31" />
+          <path d="M10.500 40.500V43.500H13.500V40.500" />
         </>
       )}
       {kind === 'hb' && (
         <>
-          <Sharpened wood="#f1d2a8" color="#55565e" lead={7} />
-          {solid('M6.5 16q1.8 2 3.67 0q1.83 2 3.66 0q1.87 2 3.67 0V41h-11Z', '#ffca45')}
-          <path d="M10.17 16.5V41M13.83 16.5V41" stroke="#d99a1c" strokeWidth={0.7} />
-          {solid('M6.5 41h11v5h-11Z', '#cfd3da')}
-          <path d="M6.5 42.7h11M6.5 44.3h11" stroke="#8f95a0" strokeWidth={0.7} />
-          {solid('M6.5 46h11v2q0 3-3 3h-5q-3 0-3-3Z', '#ff9fb0')}
+          <path d={BODY} />
+          <path d={WOOD} />
+          <path d="M12 3l1.600 3.800h-3.200Z" fill="currentColor" />
+          <path d="M7 34.500H17M7 37.500H17" />
         </>
       )}
       {kind === 'soft' && (
         <>
-          <Sharpened wood="#e9c49a" color="#26262c" lead={10} />
-          {solid('M6.5 16q1.8 2 3.67 0q1.83 2 3.66 0q1.87 2 3.67 0V49q0 2-2 2h-7q-2 0-2-2Z', '#474a55')}
-          <path d="M10.17 16.5V51M13.83 16.5V51" stroke="#2b2d35" strokeWidth={0.7} />
-          <path d="M6.5 40h11v2.4h-11Z" fill="#e3bd62" />
-          <path d="M6.5 44h11v1h-11Z" fill="#e3bd62" />
+          <path d={BODY} />
+          <path d={WOOD} />
+          {/* 4B는 심이 굵게 많이 드러난다 */}
+          <path d="M12 3l3.300 7.900h-6.600Z" fill="currentColor" />
+          <path d="M7 31H17V34.500H7Z" fill="currentColor" />
         </>
       )}
       {kind === 'color' && (
         <>
-          <Sharpened wood="#f1d2a8" color="#e8515a" lead={9} />
-          {solid('M6.5 16q1.8 2 3.67 0q1.83 2 3.66 0q1.87 2 3.67 0V48q0 3-5.5 3t-5.5-3Z', '#ef6a70')}
-          <path d="M10.17 16.5V50.5M13.83 16.5V50.5" stroke="#c9424c" strokeWidth={0.7} />
-          <path d="M6.5 42h11v3h-11Z" fill="#fff" fillOpacity={0.85} />
+          <path d={BODY} />
+          <path d={WOOD} />
+          <path d="M12 3l2.900 7h-5.800Z" fill="#e8515a" stroke="#e8515a" />
+          <path d="M10.330 17.500V43M13.670 17.500V43" strokeWidth={1.200} />
         </>
       )}
       {kind === 'fountain' && (
         <>
-          {solid('M12 2C13.5 6 17.5 9 17 13.5L15.5 18h-7L7 13.5C6.5 9 10.5 6 12 2Z', '#e8c25f')}
-          <path d="M12 3v9.5" stroke="#7a5c17" strokeWidth={0.8} />
-          <circle cx={12} cy={13.5} r={1.4} fill="#7a5c17" />
-          {solid('M8.5 18h7l.8 7H7.7Z', '#2b3350')}
-          {solid('M6.5 25h11v2.6h-11Z', '#e8c25f')}
-          {solid('M6.5 27.600h11V46q0 5-5.5 5t-5.5-5Z', '#34406a')}
-          {solid('M6.700 42h10.600v1.600H6.700Z', '#e8c25f')}
+          <path d="M12 3C13.800 7.500 17.500 10 17 14.500L15 20H9L7 14.500C6.500 10 10.200 7.500 12 3Z" />
+          <path d="M12 3.500V12" />
+          <circle cx={12} cy={14} r={1.600} />
+          <path d="M8.500 20V24.500H15.500V20" />
+          <path d="M7 24.500H17V38.500Q17 43 12 43T7 38.500Z" />
+          <path d="M7 29H17" />
         </>
       )}
     </svg>

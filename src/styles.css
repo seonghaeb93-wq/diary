@@ -2951,11 +2951,6 @@ html.dark .stand-ledge {
   flex: none;
 }
 
-/* 어두운 화면에서도 진한 몸통이 보이게 */
-html.dark .writer-icon {
-  filter: drop-shadow(0 0 1px #ffffffaa);
-}
-
 .tool-popover > .nib-slider {
   display: flex;
   align-items: center;

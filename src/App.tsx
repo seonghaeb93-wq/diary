@@ -1,5 +1,6 @@
 import { COVERS } from './covers';
 import { exchangeAt } from './exchange/store';
+import { tapOnlyCloses } from './ink/dismiss';
 import { ImagePlus, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, useMemo } from 'react';
 import { config } from '../diary.config';
@@ -361,6 +362,8 @@ export function App() {
               zoom={zoom.settled}
               className="front-cover"
               onTap={() => {
+                // 붙인 것을 고른 채 처음 누른 톡은 마치기만 하고 책장을 넘기지 않는다.
+                if (tapOnlyCloses()) return;
                 location.hash = leafHash(config.year, 1);
               }}
               {...common}
