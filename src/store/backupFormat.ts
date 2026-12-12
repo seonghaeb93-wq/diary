@@ -95,6 +95,16 @@ export interface Prefs {
   exchangeDocked: boolean;
   exchangeCover: string;
   exchangeMarks: Record<string, Bookmark>;
+  /** 받침대에서 더 만든 교환일기(2~4번째)의 표지·자리·인덱스 */
+  extraDiaries: ExtraDiary[];
+}
+
+export interface ExtraDiary {
+  slot: number;
+  cover: string;
+  spot: Spot | null;
+  docked: boolean;
+  marks: Record<string, Bookmark>;
 }
 
 export interface Backup {
@@ -107,6 +117,8 @@ export interface Backup {
   prefs: Prefs;
   /** 교환일기 노트. 필기는 surfaces에 함께 있다. 없으면 null */
   exchange?: Notebook | null;
+  /** 더 만든 교환일기들. 몇 번째 권인지와 함께 */
+  exchanges?: { slot: number; book: Notebook }[];
 }
 
 export const isColor = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{3,8}$/i.test(value);
@@ -159,6 +171,17 @@ function renamed(page: number, layout: number | undefined): string {
 /** 사용자가 보내 준 순서를 기본으로 삼은 장: 메모, 메모지, 도장, 클립·리본, 계획 */
 const REARRANGED = ['a:5', 'a:8', 'a:9', 'a:12', 'a:17'];
 
+/** 교환일기 장의 인덱스 */
+function pageMarks(value: unknown): Record<string, Bookmark> {
+  const marks: Record<string, Bookmark> = {};
+  for (const [page, mark] of Object.entries((value ?? {}) as Record<string, Bookmark>)) {
+    if (/^p-[a-z0-9-]{4,60}$/.test(page) && isColor(mark?.color) && ['top', 'right', 'bottom'].includes(mark.side) && Number.isFinite(mark.at)) {
+      marks[page] = { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
+    }
+  }
+  return marks;
+}
+
 /** 모르는 값이나 이상한 값은 기본값으로 바꾼다. */
 export function cleanPrefs(value: unknown): Prefs {
   const p = (value && typeof value === 'object' ? value : {}) as Partial<Prefs>;
@@ -170,12 +193,13 @@ export function cleanPrefs(value: unknown): Prefs {
       bookmarks[page] ??= { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
     }
   }
-  const exchangeMarks: Prefs['bookmarks'] = {};
-  for (const [page, mark] of Object.entries(p.exchangeMarks ?? {})) {
-    if (/^p-[a-z0-9-]{4,60}$/.test(page) && isColor(mark?.color) && ['top', 'right', 'bottom'].includes(mark.side) && Number.isFinite(mark.at)) {
-      exchangeMarks[page] = { color: mark.color, side: mark.side, at: Math.max(0, Math.min(1, mark.at)) };
-    }
+  const exchangeMarks = pageMarks(p.exchangeMarks);
+  const extraDiaries: ExtraDiary[] = [];
+  for (const extra of Array.isArray(p.extraDiaries) ? p.extraDiaries : []) {
+    if (![2, 3, 4].includes(extra?.slot) || extraDiaries.some((one) => one.slot === extra.slot)) continue;
+    extraDiaries.push({ slot: extra.slot, cover: isName(extra.cover) ? extra.cover : 'sky', spot: spot(extra.spot), docked: extra.docked !== false, marks: pageMarks(extra.marks) });
   }
+  extraDiaries.sort((x, y) => x.slot - y.slot);
   const order: Prefs['order'] = {};
   const stale = (p as { arranged?: number }).arranged !== 1;
   for (const [group, ids] of Object.entries(p.order ?? {})) {
@@ -221,6 +245,7 @@ export function cleanPrefs(value: unknown): Prefs {
     exchangeDocked: p.exchangeDocked !== false,
     exchangeCover: isName(p.exchangeCover) ? p.exchangeCover : 'sky',
     exchangeMarks,
+    extraDiaries,
   };
 }
 
@@ -231,8 +256,9 @@ export function makeBackup(
   assets: Asset[] = [],
   prefs: Prefs = cleanPrefs({}),
   exchange: Notebook | null = null,
+  exchanges: NonNullable<Backup['exchanges']> = [],
 ): Backup {
-  return { app: APP, version: VERSION, exportedAt: now.toISOString(), surfaces: surfaces.filter((s) => s.items.length), customColors, assets, prefs, exchange };
+  return { app: APP, version: VERSION, exportedAt: now.toISOString(), surfaces: surfaces.filter((s) => s.items.length), customColors, assets, prefs, exchange, exchanges };
 }
 
 /** 백업 파일이 아니거나 망가졌으면 사용자에게 보여 줄 말을 담아 던진다. */
@@ -254,7 +280,10 @@ export function parseBackup(text: string): Backup {
   );
   // 전 버전의 백업은 5줄 달력에 쓴 것이라 새 칸 자리로 옮긴다.
   const surfaces = data.version < 3 ? data.surfaces.map((s) => ({ ...s, items: toSixRows(s.id, s.items) })) : data.surfaces;
-  return { ...data, surfaces, customColors: colors.map((c) => (isColor(c) ? c : null)), assets, prefs: cleanPrefs(data.prefs), exchange: cleanNotebook(data.exchange) };
+  return { ...data, surfaces, customColors: colors.map((c) => (isColor(c) ? c : null)), assets, prefs: cleanPrefs(data.prefs), exchange: cleanNotebook(data.exchange), exchanges: (Array.isArray(data.exchanges) ? data.exchanges : []).flatMap((one) => {
+      const book = [2, 3, 4].includes(one?.slot) ? cleanNotebook(one.book) : null;
+      return book ? [{ slot: one.slot, book }] : [];
+    }) };
 }
 
 const DAY = 86_400_000;

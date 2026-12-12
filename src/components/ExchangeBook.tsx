@@ -8,7 +8,7 @@ import { COVERS, CoverFill } from '../covers';
 import { deliver } from '../exchange/deliver';
 import { canEdit, hasUnsent, isMine, myTurn, surfaceOf, type Notebook, type Page } from '../exchange/model';
 import { dayPicture, decoratedDays } from '../exchange/picture';
-import { exchange } from '../exchange/store';
+import { exchangeAt } from '../exchange/store';
 import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
 import { assets } from '../store/assets';
 import { store } from '../store/surfaces';
@@ -38,6 +38,9 @@ export interface InkSettings {
 }
 
 interface Props {
+  /** 몇 번째 교환일기인지와 그 이름 */
+  slot: number;
+  name: string;
   spot: Spot | null;
   onMove(spot: Spot): void;
   cover: string;
@@ -196,7 +199,8 @@ const today = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
-export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, dock, ink, paper, photoFrame, calendarTheme, lunar, onNotice, onVisible }: Props) {
+export function ExchangeBook({ slot, name: title, spot, onMove, cover, onCover, marks, onMarks, dock, ink, paper, photoFrame, calendarTheme, lunar, onNotice, onVisible }: Props) {
+  const exchange = exchangeAt(slot);
   const book = useSyncExternalStore(exchange.subscribe, exchange.get);
   useSyncExternalStore(assets.subscribe, assets.version);
   const held = useRef(false);
@@ -225,7 +229,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, doc
     : [front];
 
   const shell = useBook({
-    storageKey: 'diary.exchange.book',
+    storageKey: slot === 1 ? 'diary.exchange.book' : `diary.exchange.book.${slot}`,
     count: leaves.length,
     held,
     grab: '.none',
@@ -308,7 +312,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, doc
     setBusy(true);
     try {
       const { text, book: next } = await exchange.prepare();
-      const message = await deliver(text);
+      const message = await deliver(text, slot);
       // 건네는 창까지 열렸으면 이 장들은 보낸 것으로 잠근다.
       exchange.sent(next);
       setMenu(null);
@@ -491,7 +495,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, doc
       return (
         <section className="binder-page xpage xstart" key="start">
           <header>
-            <h3>교환일기</h3>
+            <h3>{title}</h3>
           </header>
           <p className="hint">둘이서 번갈아 한 장씩 쓰는 일기예요. 쓴 장은 파일로 보내고, 친구가 보낸 파일을 가져와요.</p>
           <label className="xname">
@@ -569,7 +573,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, doc
   const editing = book?.pages.find((one) => canEdit(book, one));
 
   return (
-    <BookShell name="교환일기" word="DIARY" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={leaves} shell={shell} dock={dock} pinch={pinch} extra="exchange" fallback={{ x: 0.075, y: 0.095 }} page={page}>
+    <BookShell name={title} word="DIARY" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={leaves} shell={shell} dock={dock} pinch={pinch} extra="exchange" fallback={{ x: 0.075, y: 0.095 }} page={page}>
       {days && editing && <DayPicker onPick={(date) => bring(date, editing)} onClose={() => setDays(false)} />}
     </BookShell>
   );

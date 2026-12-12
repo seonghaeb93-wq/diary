@@ -2857,3 +2857,33 @@ html.dark .stand-ledge {
   right: auto;
   left: -18px;
 }
+
+/* 받침대 손잡이를 위(늘리기)·아래(접기) 둘로 나눈 모습 */
+.floating .stand-grow {
+  top: 12px;
+  height: 33px;
+}
+
+.floating .stand-shrink {
+  top: 48px;
+  height: 33px;
+}
+
+/* 노트를 더 만드는 빈 칸 */
+.floating .stand-add {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 54px;
+  min-width: 0;
+  height: 70px;
+  padding: 0;
+  border: 2px dashed #fff;
+  border-radius: 4px 9px 3px 3px;
+  background: #ffffff38;
+  color: #5b4327;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}

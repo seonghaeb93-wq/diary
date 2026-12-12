@@ -1,5 +1,5 @@
 // 작은 노트를 세워 두는 독서대. 대나무 판에 받침 턱이 있고, 옆으로 접으면 꽂아 둔 노트도 함께 들어간다.
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Spot } from '../store/backupFormat';
 import { Floating } from './Floating';
@@ -48,9 +48,18 @@ interface Props {
   notes: { id: string; name: string }[];
   /** 점을 끌어 노트의 자리를 바꿨을 때 */
   onOrder(ids: string[]): void;
+  /** 노트를 더 만들 수 있는지(5권까지) */
+  canAdd: boolean;
+  /** 추가하기 칸을 연 상태 */
+  wide: boolean;
+  onWide(wide: boolean): void;
+  onAdd(): void;
 }
 
-export function BookStand({ spot, onMove, folded, onFold, notes, onOrder, movable }: Props) {
+export function BookStand({ spot, onMove, folded, onFold, notes, onOrder, movable, canAdd, wide, onWide, onAdd }: Props) {
+  const adding = wide && canAdd;
+  /** 칸의 수: 노트들과, 열었으면 추가하기 칸 */
+  const count = notes.length + (adding ? 1 : 0);
   const at = spot ?? fallback();
   /** 화면 오른쪽에 두면 손잡이가 왼쪽에 붙고 오른쪽으로 접힌다 */
   const right = at.x * window.innerWidth + widthOf(notes.length) / 2 > window.innerWidth / 2;
@@ -78,8 +87,16 @@ export function BookStand({ spot, onMove, folded, onFold, notes, onOrder, movabl
       canDrag={(element) => movable && !element.closest('button')}
     >
       {!folded && (
-        <div className="stand-board" style={{ width: widthOf(notes.length) }}>
+        <div className="stand-board" style={{ width: widthOf(count) }}>
           <div className="stand-ledge" aria-hidden />
+          {adding && (
+            <button className="stand-add" style={{ left: INSET.x + notes.length * SLOT + 5, top: INSET.y }} onClick={onAdd}>
+              <Plus size={20} aria-hidden />
+              교환일기
+              <br />
+              추가하기
+            </button>
+          )}
           {/* 순서가 바뀌어도 끌던 점이 그대로 남도록 이름 순으로 그린다 */}
           {[...notes]
             .sort((a, b) => a.id.localeCompare(b.id))
@@ -96,7 +113,18 @@ export function BookStand({ spot, onMove, folded, onFold, notes, onOrder, movabl
             ))}
         </div>
       )}
-      <button className="stand-fold" title={folded ? '받침대 펼치기' : '받침대 접기'} aria-label={folded ? '받침대 펼치기' : '받침대 접기'} onClick={() => onFold(!folded)}>
+      {/* 위: 추가하기 칸 열기. 아래: 한 단계씩 접기 */}
+      {!folded && !adding && canAdd && (
+        <button className="stand-fold stand-grow" title="추가 칸 열기" aria-label="추가 칸 열기" onClick={() => onWide(true)}>
+          <Open size={16} aria-hidden />
+        </button>
+      )}
+      <button
+        className={!folded && !adding && canAdd ? 'stand-fold stand-shrink' : 'stand-fold'}
+        title={folded ? '받침대 펼치기' : adding ? '추가 칸 닫기' : '받침대 접기'}
+        aria-label={folded ? '받침대 펼치기' : adding ? '추가 칸 닫기' : '받침대 접기'}
+        onClick={() => (adding ? onWide(false) : onFold(!folded))}
+      >
         {folded ? <Open size={16} aria-hidden /> : <Close size={16} aria-hidden />}
       </button>
     </Floating>

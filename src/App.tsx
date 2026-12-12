@@ -1,3 +1,4 @@
+import { COVERS } from './covers';
 import { ImagePlus, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, useMemo } from 'react';
 import { config } from '../diary.config';
@@ -57,6 +58,8 @@ const NOTEBOOKS = [
   { id: 'binder', name: '스티커 다이어리' },
   { id: 'exchange', name: '교환일기' },
 ];
+/** 받침대에 둘 수 있는 노트의 수 */
+const MOST_NOTES = 5;
 
 export function App() {
   const [leaf, setLeaf] = useState(() => leafFromHash(location.hash));
@@ -89,11 +92,25 @@ export function App() {
   const textured = look.skin === 'paper';
   const grainImage = useMemo(() => (textured ? `url(${paperTile(night).toDataURL()})` : 'none'), [textured, night]);
   useEffect(() => void store.loadAll(), []);
-  const slots = useSlots(look.stand, NOTEBOOKS.length);
+  /** 받침대의 추가하기 칸을 열었는지 */
+  const [widened, setWidened] = useState(false);
+  const extras = look.extraDiaries;
+  const notebooks = [...NOTEBOOKS, ...extras.map(({ slot }) => ({ id: `exchange${slot}`, name: `교환일기 ${slot}` }))];
+  const canAdd = notebooks.length < MOST_NOTES;
+  const slots = useSlots(look.stand, notebooks.length + (widened && canAdd ? 1 : 0));
   // 저장해 둔 순서대로 놓고, 새로 생긴 노트는 뒤에 붙인다.
   const rank = (id: string) => (look.standOrder.includes(id) ? look.standOrder.indexOf(id) : look.standOrder.length);
-  const shelved = [...NOTEBOOKS].sort((a, b) => rank(a.id) - rank(b.id));
+  const shelved = [...notebooks].sort((a, b) => rank(a.id) - rank(b.id));
   const slotOf = (id: string) => slots[shelved.findIndex((note) => note.id === id)];
+  const addDiary = () => {
+    const slot = [2, 3, 4].find((one) => !extras.some((extra) => extra.slot === one));
+    if (!slot) return;
+    const used = ['gingham', look.exchangeCover, ...extras.map((extra) => extra.cover)];
+    const cover = COVERS.find((one) => !used.includes(one.id))?.id ?? 'sky';
+    prefs.set({ extraDiaries: [...extras, { slot, cover, spot: null, docked: true, marks: {} }] });
+  };
+  const changeExtra = (slot: number, change: Partial<(typeof extras)[number]>) =>
+    prefs.set({ extraDiaries: prefs.get().extraDiaries.map((extra) => (extra.slot === slot ? { ...extra, ...change } : extra)) });
 
   const zoom = useZoom({
     canNext: leaf < LAST_LEAF,
@@ -162,7 +179,8 @@ export function App() {
   const locked = leaf >= 2 && look.lockOn && look.locked.includes(key);
   const diaryVisible = locked ? [] : expanded ? [panelId] : pageIds;
   /** 펼쳐 놓은 교환일기 장. 되돌리기는 이 장들에도 먹는다 */
-  const [exchangeIds, setExchangeIds] = useState<string[]>([]);
+  const [openIds, setOpenIds] = useState<Record<number, string[]>>({});
+  const exchangeIds = Object.values(openIds).flat();
   const visible = [...diaryVisible, ...exchangeIds];
 
   const brush: Brush = {
@@ -441,8 +459,10 @@ export function App() {
         onFavorites={(favorites) => prefs.set({ favorites })}
         onError={setNotice}
       />
-      <BookStand movable={look.standMove} notes={shelved} onOrder={(standOrder) => prefs.set({ standOrder })} spot={look.stand} onMove={(stand) => prefs.set({ stand })} folded={look.standFolded} onFold={(standFolded) => prefs.set({ standFolded })} />
+      <BookStand canAdd={canAdd} wide={widened} onWide={setWidened} onAdd={addDiary} movable={look.standMove} notes={shelved} onOrder={(standOrder) => prefs.set({ standOrder })} spot={look.stand} onMove={(stand) => prefs.set({ stand })} folded={look.standFolded} onFold={(standFolded) => prefs.set({ standFolded })} />
       <ExchangeBook
+        slot={1}
+        name="교환일기"
         dock={{ on: look.exchangeDocked, folded: look.standFolded, slot: slotOf('exchange'), set: (exchangeDocked) => prefs.set({ exchangeDocked }) }}
         photoFrame={look.photoFrame}
         calendarTheme={themeFor(look.theme)}
@@ -457,8 +477,30 @@ export function App() {
         ink={{ brush, lassoWith: common.lassoWith, tapUndo: look.tapUndo, shapeFix: look.shapeFix, finger: look.finger, mouse: common.mouse, night: false, onUndo: actions.undo, onPlaced: common.onPlaced }}
         paper="#fffdf8"
         onNotice={setNotice}
-        onVisible={setExchangeIds}
+        onVisible={(ids) => setOpenIds((all) => ({ ...all, 1: ids }))}
       />
+      {extras.map((extra) => (
+        <ExchangeBook
+          key={extra.slot}
+          slot={extra.slot}
+          name={`교환일기 ${extra.slot}`}
+          dock={{ on: extra.docked, folded: look.standFolded, slot: slotOf(`exchange${extra.slot}`), set: (docked) => changeExtra(extra.slot, { docked }) }}
+          photoFrame={look.photoFrame}
+          calendarTheme={themeFor(look.theme)}
+          lunar={look.lunar}
+          spot={extra.spot}
+          onMove={(spot) => changeExtra(extra.slot, { spot })}
+          cover={extra.cover}
+          onCover={(cover) => changeExtra(extra.slot, { cover })}
+          marks={extra.marks}
+          onMarks={(marks) => changeExtra(extra.slot, { marks })}
+          // 교환일기 속지는 늘 흰 종이라 어두운 속지용 색 바꿈을 쓰지 않는다.
+          ink={{ brush, lassoWith: common.lassoWith, tapUndo: look.tapUndo, shapeFix: look.shapeFix, finger: look.finger, mouse: common.mouse, night: false, onUndo: actions.undo, onPlaced: common.onPlaced }}
+          paper="#fffdf8"
+          onNotice={setNotice}
+          onVisible={(ids) => setOpenIds((all) => ({ ...all, [extra.slot]: ids }))}
+        />
+      ))}
       <StickerBinder
         dock={{ on: look.binderDocked, folded: look.standFolded, slot: slotOf('binder'), set: (binderDocked) => prefs.set({ binderDocked }) }}
         spot={look.binder}

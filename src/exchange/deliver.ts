@@ -6,10 +6,10 @@ interface Files {
   share(name: string, text: string): string;
 }
 
-const NAME = 'DUCKLOG-교환일기.json';
-
 /** 건네는 창을 열었으면 어떻게 했는지 알릴 말을 돌려준다. 취소하거나 실패하면 던진다. */
-export async function deliver(text: string): Promise<string> {
+export async function deliver(text: string, slot = 1): Promise<string> {
+  // 권마다 파일을 따로 남긴다.
+  const NAME = `DUCKLOG-교환일기${slot > 1 ? slot : ''}.json`;
   const native = isNative ? (window as unknown as { DuckFiles?: Files }).DuckFiles : undefined;
   if (native) {
     const problem = native.share(NAME, text);

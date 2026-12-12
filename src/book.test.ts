@@ -86,3 +86,13 @@ describe('기본 순서를 새로 정한 장', () => {
     expect(cleanPrefs({ ...first, order }).order).toEqual(order);
   });
 });
+
+describe('더 만든 교환일기의 백업', () => {
+  it('권마다의 노트와 표지가 백업을 거쳐도 남는다', () => {
+    const second = { id: 'n-second', me: { id: 'u-second', name: '나' }, friend: null, pages: [] };
+    const prefs = cleanPrefs({ extraDiaries: [{ slot: 2, cover: 'pink', docked: false }, { slot: 9, cover: 'sky' }] });
+    const back = parseBackup(JSON.stringify(makeBackup([], [], new Date(), [], prefs, null, [{ slot: 2, book: second }])));
+    expect(back.exchanges).toEqual([{ slot: 2, book: second }]);
+    expect(back.prefs.extraDiaries).toEqual([{ slot: 2, cover: 'pink', spot: null, docked: false, marks: {} }]);
+  });
+});
