@@ -1001,13 +1001,13 @@ html.dark .notice {
   opacity: 0.35;
 }
 
-/* 아직 옮긴 적 없는 걸이: 노트 받침대 조금 아래에서 시작해 화면 끝까지. 끌기 시작하면 보통 걸이가 된다 */
+/* 제자리의 걸이: 노트 받침대에서 조금 띄워 시작해 화면 아래 끝 조금 위까지. 끌기 시작하면 보통 걸이가 된다 */
 .floating.rack.fresh:not(.dragging) {
-  top: 174px !important;
+  top: 190px !important;
   display: flex;
   flex-direction: column;
   align-items: center;
-  height: calc(100dvh - 178px);
+  height: calc(100dvh - 212px);
 }
 
 .rack.fresh:not(.dragging) .shelves {
@@ -1020,7 +1020,7 @@ html.dark .notice {
 .shelves {
   display: grid;
   gap: 3px;
-  max-height: calc(100dvh - 215px);
+  max-height: calc(100dvh - 250px);
   overflow: hidden auto;
   scrollbar-width: none;
   overscroll-behavior: contain;

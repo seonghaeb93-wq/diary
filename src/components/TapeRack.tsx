@@ -60,6 +60,8 @@ export function TapeRack({ spot, onMove, active, onPick, favorites, onFavorites,
   const picking = useRef<HTMLInputElement | null>(null);
   useSyncExternalStore(assets.subscribe, assets.version);
   const flat = isDocked(spot);
+  // 제자리: 옮긴 적이 없거나, 왼쪽 끝의 받침대 아래 언저리에 둔 것. 여기서는 위아래에 여백을 두고 놓는다.
+  const home = !spot || (spot.x * window.innerWidth < 20 && spot.y * window.innerHeight > 140 && spot.y * window.innerHeight < 250);
   const ids = order(favorites, assets.list('tape').map((asset) => asset.id));
   const shelves = flat ? [ids] : Array.from({ length: Math.ceil(ids.length / PER_SHELF) }, (_, i) => ids.slice(i * PER_SHELF, (i + 1) * PER_SHELF));
   const target = held ?? active;
@@ -122,9 +124,9 @@ export function TapeRack({ spot, onMove, active, onPick, favorites, onFavorites,
     <Floating
       spot={spot}
       // 처음 자리는 노트 받침대 조금 아래. 접힌 채 시작하는 좁은 화면도 같다.
-      fallback={{ x: 0.003, y: 174 / window.innerHeight }}
+      fallback={{ x: 0.003, y: 190 / window.innerHeight }}
       onMove={onMove}
-      className={flat ? 'rack flat' : open && !spot ? 'rack fresh' : 'rack'}
+      className={flat ? 'rack flat' : open && home ? 'rack fresh' : 'rack'}
       label="마스킹 테이프 걸이"
       canDrag={(element) => !!element.closest('.rack-top')}
     >
