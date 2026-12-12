@@ -12,7 +12,8 @@ const INSET = { x: 3, y: 13 };
 const widthOf = (count: number) => count * SLOT + 4;
 /** 칸의 왼쪽에서 노트 표지 가운데까지. 점이 놓이는 곳 */
 const PEG = 32;
-const FALLBACK: Spot = { x: 0.003, y: 0.07 };
+/** 처음 자리. 화면이 커도 작아도 위에서 같은 높이(56px)라, 바로 밑의 테이프 걸이와 간격이 같다 */
+const fallback = (): Spot => ({ x: 0.003, y: 56 / window.innerHeight });
 
 /** 받침대의 칸들을 작은 노트의 자리(화면 비율)로. 노트는 최대 5권까지라 한 줄로 늘어놓는다 */
 export function useSlots(spot: Spot | null, count: number): Spot[] {
@@ -23,7 +24,7 @@ export function useSlots(spot: Spot | null, count: number): Spot[] {
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
   }, []);
-  const at = spot ?? FALLBACK;
+  const at = spot ?? fallback();
   // Floating이 화면 안에 남기는 것과 같은 셈
   const left = Math.min(at.x * screen.width, Math.max(0, screen.width - widthOf(count) - 4));
   const top = Math.min(at.y * screen.height, Math.max(0, screen.height - HEIGHT - 4));
@@ -50,7 +51,7 @@ interface Props {
 }
 
 export function BookStand({ spot, onMove, folded, onFold, notes, onOrder, movable }: Props) {
-  const at = spot ?? FALLBACK;
+  const at = spot ?? fallback();
   /** 화면 오른쪽에 두면 손잡이가 왼쪽에 붙고 오른쪽으로 접힌다 */
   const right = at.x * window.innerWidth + widthOf(notes.length) / 2 > window.innerWidth / 2;
   const Close = right ? ChevronRight : ChevronLeft;
@@ -70,7 +71,7 @@ export function BookStand({ spot, onMove, folded, onFold, notes, onOrder, movabl
     <Floating
       // 접으면 가까운 쪽 화면 끝에 손잡이만 남는다.
       spot={folded ? { x: right ? 1 : 0, y: at.y } : at}
-      fallback={FALLBACK}
+      fallback={at}
       onMove={(next) => onMove(folded ? { x: at.x, y: next.y } : next)}
       className={['stand', folded && 'folded', right && 'right', movable && 'movable'].filter(Boolean).join(' ')}
       label="노트 받침대"

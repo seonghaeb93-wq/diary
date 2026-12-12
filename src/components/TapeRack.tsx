@@ -53,7 +53,8 @@ interface Props {
 export const isDocked = (spot: Spot | null) => spot?.y === 1;
 
 export function TapeRack({ spot, onMove, active, onPick, favorites, onFavorites, onError }: Props) {
-  const [open, setOpen] = useState(() => window.innerWidth > 900);
+  // 세로로 든 태블릿까지는 펼쳐 두고, 휴대폰처럼 좁은 화면에서만 접어 둔다.
+  const [open, setOpen] = useState(() => window.innerWidth > 600);
   /** 마지막으로 만진 롤. 책갈피 단추가 이것을 고정한다. */
   const [held, setHeld] = useState<string | null>(null);
   const picking = useRef<HTMLInputElement | null>(null);
@@ -122,7 +123,7 @@ export function TapeRack({ spot, onMove, active, onPick, favorites, onFavorites,
       spot={spot}
       fallback={{ x: 0.003, y: 0.2 }}
       onMove={onMove}
-      className={flat ? 'rack flat' : 'rack'}
+      className={flat ? 'rack flat' : open ? 'rack open' : 'rack'}
       label="마스킹 테이프 걸이"
       canDrag={(element) => !!element.closest('.rack-top')}
     >
