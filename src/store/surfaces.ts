@@ -122,6 +122,14 @@ export const store = {
     return true;
   },
 
+  /** 영역을 비우고 되돌리기 기록에서도 뺀다. 노트를 통째로 없앨 때 */
+  erase(id: string) {
+    for (const stack of [undoStack, redoStack]) {
+      for (let i = stack.length - 1; i >= 0; i--) if (stack[i].id === id) stack.splice(i, 1);
+    }
+    write(id, []);
+  },
+
   /** 저장된 모든 영역 */
   all: () => database.then((db) => db.getAll('surfaces') as Promise<SurfaceRecord[]>),
 

@@ -101,6 +101,18 @@ public class MainActivity extends BridgeActivity {
             }
         }
 
+        /** 문서/DUCKLOG에 파일 하나를 저장한다. 잘 됐으면 빈 글, 아니면 까닭 */
+        @JavascriptInterface
+        public String keep(String name, String text) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "이 안드로이드 버전에서는 파일 저장을 지원하지 않습니다.";
+            try {
+                write(name, text.getBytes(StandardCharsets.UTF_8));
+                return "";
+            } catch (Exception e) {
+                return "파일을 저장하지 못했습니다. " + e.getMessage();
+            }
+        }
+
         /** 보낼 파일을 문서/DUCKLOG에 두고(덮어쓴다) 다른 앱으로 보내는 공유 창을 연다 */
         @JavascriptInterface
         public String share(String name, String text) {

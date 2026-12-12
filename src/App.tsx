@@ -1,4 +1,5 @@
 import { COVERS } from './covers';
+import { exchangeAt } from './exchange/store';
 import { ImagePlus, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, useMemo } from 'react';
 import { config } from '../diary.config';
@@ -108,6 +109,14 @@ export function App() {
     const used = ['gingham', look.exchangeCover, ...extras.map((extra) => extra.cover)];
     const cover = COVERS.find((one) => !used.includes(one.id))?.id ?? 'sky';
     prefs.set({ extraDiaries: [...extras, { slot, cover, spot: null, docked: true, marks: {} }] });
+  };
+  /** 더 만든 교환일기 한 권을 내용째 없앤다 */
+  const removeDiary = (slot: number) => {
+    exchangeAt(slot).clear();
+    localStorage.removeItem(`diary.exchange.book.${slot}`);
+    const now = prefs.get();
+    prefs.set({ extraDiaries: now.extraDiaries.filter((extra) => extra.slot !== slot), standOrder: now.standOrder.filter((id) => id !== `exchange${slot}`) });
+    setNotice(`교환일기 ${slot}을 없앴어요.`);
   };
   const changeExtra = (slot: number, change: Partial<(typeof extras)[number]>) =>
     prefs.set({ extraDiaries: prefs.get().extraDiaries.map((extra) => (extra.slot === slot ? { ...extra, ...change } : extra)) });
@@ -482,6 +491,7 @@ export function App() {
       {extras.map((extra) => (
         <ExchangeBook
           key={extra.slot}
+          onRemove={() => removeDiary(extra.slot)}
           slot={extra.slot}
           name={`교환일기 ${extra.slot}`}
           dock={{ on: extra.docked, folded: look.standFolded, slot: slotOf(`exchange${extra.slot}`), set: (docked) => changeExtra(extra.slot, { docked }) }}

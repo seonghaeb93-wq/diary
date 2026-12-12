@@ -105,6 +105,12 @@ function create(slot: number) {
       return result.added;
     },
 
+    /** 노트를 필기와 함께 통째로 없앤다 */
+    clear() {
+      for (const page of current?.pages ?? []) store.erase(surfaceOf(page.id));
+      set(null);
+    },
+
     /** 백업에서 되살린다. 지금 노트가 있으면 건드리지 않는다. */
     restore(book: Notebook | null) {
       if (book && !current) set(book);

@@ -1,6 +1,6 @@
 // 교환일기: 둘이서 번갈아 한 장씩 쓰는 8공 노트. 파일로 주고받는다.
 import { createPortal } from 'react-dom';
-import { Bookmark, CalendarDays, Ellipsis, FileDown, ImagePlus, Pencil, PenLine, Send, Trash2 } from 'lucide-react';
+import { Bookmark, CalendarDays, Ellipsis, FileDown, ImagePlus, Pencil, PenLine, Save, Send, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { config } from '../../diary.config';
 import { calendarCells } from '../calendar/grid';
@@ -9,6 +9,7 @@ import { deliver } from '../exchange/deliver';
 import { canEdit, hasUnsent, isMine, myTurn, surfaceOf, type Notebook, type Page } from '../exchange/model';
 import { dayPicture, decoratedDays } from '../exchange/picture';
 import { exchangeAt } from '../exchange/store';
+import { saveDiary } from '../store/backup';
 import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
 import { assets } from '../store/assets';
 import { store } from '../store/surfaces';
@@ -38,6 +39,8 @@ export interface InkSettings {
 }
 
 interface Props {
+  /** 있으면 이 권을 없앨 수 있다(받침대에서 더 만든 것) */
+  onRemove?(): void;
   /** 몇 번째 교환일기인지와 그 이름 */
   slot: number;
   name: string;
@@ -199,7 +202,7 @@ const today = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
-export function ExchangeBook({ slot, name: title, spot, onMove, cover, onCover, marks, onMarks, dock, ink, paper, photoFrame, calendarTheme, lunar, onNotice, onVisible }: Props) {
+export function ExchangeBook({ onRemove, slot, name: title, spot, onMove, cover, onCover, marks, onMarks, dock, ink, paper, photoFrame, calendarTheme, lunar, onNotice, onVisible }: Props) {
   const exchange = exchangeAt(slot);
   const book = useSyncExternalStore(exchange.subscribe, exchange.get);
   useSyncExternalStore(assets.subscribe, assets.version);
@@ -214,6 +217,8 @@ export function ExchangeBook({ slot, name: title, spot, onMove, cover, onCover, 
   const [name, setName] = useState('나');
   const [days, setDays] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** 노트를 없애기 전의 확인 */
+  const [dropping, setDropping] = useState(false);
 
   const turn = !!book && myTurn(book);
   const nameOf = (nb: Notebook, page: Page) => (isMine(nb, page) ? nb.me.name : nb.friend?.name ?? '친구');
@@ -306,6 +311,45 @@ export function ExchangeBook({ slot, name: title, spot, onMove, cover, onCover, 
       if (added) shell.setSpread(spreadOf(count - 1));
       return added ? `${exchange.get()?.friend?.name ?? '친구'}의 새 장 ${added}장을 받았어요.${exchange.get() && myTurn(exchange.get()!) ? ' 이제 내 차례예요.' : ''}` : '새로 받을 장이 없어요. 이미 모두 있어요.';
     });
+
+  const save = () =>
+    saveDiary(slot).then(onNotice, (cause: unknown) => {
+      console.error('교환일기를 파일로 저장하지 못했습니다.', cause);
+      onNotice(cause instanceof Error ? cause.message : '저장하지 못했어요.');
+    });
+
+  /** 노트를 파일로 저장하거나 없애는 단추들 */
+  const keeping = () => (
+    <div className="xkeep">
+      {dropping ? (
+        <>
+          <p className="hint xask">
+            <Trash2 size={16} aria-hidden /> 이 교환일기를 없앨까요? 쓴 것이 모두 지워져요.
+          </p>
+          {book && <p className="hint">먼저 파일로 저장해 두면 설정의 '저장 · 백업'에서 불러와 되살릴 수 있어요.</p>}
+          <button className="chip" onClick={onRemove}>
+            네, 없애기
+          </button>
+          <button className="chip" onClick={() => setDropping(false)}>
+            아니요
+          </button>
+        </>
+      ) : (
+        <>
+          {book && (
+            <button className="chip" onClick={save}>
+              <Save size={16} aria-hidden /> 이 노트를 파일로 저장
+            </button>
+          )}
+          {onRemove && (
+            <button className="chip" onClick={() => setDropping(true)}>
+              <Trash2 size={16} aria-hidden /> 이 교환일기 없애기
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
 
   const send = async () => {
     if (busy) return;
@@ -531,6 +575,8 @@ export function ExchangeBook({ slot, name: title, spot, onMove, cover, onCover, 
           </button>
           <p className="hint">표지 고르기</p>
           <CoverChoices cover={cover} onCover={onCover} onAdd={addCover} />
+          {/* 시작하기 전에는 '일기 만들기' 장이 없어서 여기에 둔다 */}
+          {!book && onRemove && keeping()}
         </section>
       );
     }
@@ -556,6 +602,7 @@ export function ExchangeBook({ slot, name: title, spot, onMove, cover, onCover, 
           ) : (
             <p className="hint">{book.friend?.name ?? '친구'}의 장이 도착하면 새 장을 쓸 수 있어요.</p>
           )}
+          {keeping()}
           <div className="xfoot">
             <button className="more" aria-label="더 보기" aria-expanded={menu === 'new'} onClick={() => toggleMenu('new')}>
               <Ellipsis size={20} aria-hidden />

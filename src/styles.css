@@ -2887,3 +2887,13 @@ html.dark .stand-ledge {
   font-weight: 700;
   line-height: 1.2;
 }
+
+/* 일기 만들기 장의 저장·없애기 */
+.xkeep {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-bottom: 8px;
+}

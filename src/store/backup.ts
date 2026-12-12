@@ -7,11 +7,14 @@ import { prefs } from './prefs';
 import { store } from './surfaces';
 import { isNative } from './standalone';
 import { SLOTS, exchangeAt } from '../exchange/store';
+import { assetIdsOf, surfaceOf } from '../exchange/model';
 
 /** 안드로이드 앱이 문서/DUCKLOG 폴더에 백업을 쓰고 읽는 길 */
 interface Files {
   /** 직전 백업을 따로 남기고 새 백업으로 덮어쓴다. 잘 됐으면 빈 글, 아니면 까닭 */
   save(text: string): string;
+  /** 이름을 정해 파일 하나를 저장한다. 잘 됐으면 빈 글, 아니면 까닭 */
+  keep(name: string, text: string): string;
   /** 'latest' 또는 'previous'. 없으면 빈 글 */
   read(which: string): string;
 }
@@ -57,6 +60,35 @@ export async function exportBackup(): Promise<string> {
   return `백업 파일을 내려받습니다. 다운로드 폴더를 확인해 주세요. (필기·꾸미기가 있는 곳 ${backup.surfaces.length}곳)`;
 }
 
+/** 교환일기 한 권만 백업 파일로 저장한다. 설정의 저장 · 백업에서 불러와 되살린다 */
+export async function saveDiary(slot: number): Promise<string> {
+  const book = exchangeAt(slot).get();
+  if (!book) return '저장할 노트가 아직 없어요.';
+  const ids = new Set(book.pages.map((page) => surfaceOf(page.id)));
+  const surfaces = (await store.all()).filter((surface) => ids.has(surface.id));
+  const used = new Set(surfaces.flatMap((surface) => assetIdsOf(surface.items)));
+  const now = new Date();
+  const text = JSON.stringify(makeBackup(surfaces, [], now, assets.all().filter((asset) => used.has(asset.id)), prefs.get(), slot === 1 ? book : null, slot === 1 ? [] : [{ slot, book }]));
+  const name = `DUCKLOG-교환일기${slot > 1 ? slot : ''}-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.json`;
+  const folder = files();
+  if (folder) {
+    const problem = folder.keep(name, text);
+    if (problem) throw new Error(problem);
+    return `문서/DUCKLOG 폴더에 ${name}으로 저장했어요.`;
+  }
+  download(name, text);
+  return `${name} 파일을 내려받습니다.`;
+}
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 /** 폴더에 저장해 둔 백업(최신 또는 바로 앞 것)을 합친다. */
 export async function importSaved(which: 'latest' | 'previous'): Promise<string> {
   const text = files()?.read(which);
@@ -76,22 +108,31 @@ async function importText(text: string): Promise<string> {
   const added = await store.merge(backup.surfaces, mergeItems);
   const has = (id: string) => SLOTS.some((slot) => exchangeAt(slot).get()?.id === id);
   if (backup.exchange && !has(backup.exchange.id)) exchangeAt(1).restore(backup.exchange);
-  /** 되살린 권의 자리. 설정에도 있어야 받침대에 보인다 */
-  const revived: number[] = [];
+  /** 되살린 권의 자리 → 파일에서의 자리. 설정에도 있어야 받침대에 보인다 */
+  const revived = new Map<number, number>();
+  let blocked = false;
   for (const { slot, book } of backup.exchanges ?? []) {
     if (has(book.id)) continue;
     const free = [slot, ...SLOTS.slice(1)].find((one) => !exchangeAt(one).get());
-    if (!free) continue;
+    if (!free) {
+      blocked = true;
+      continue;
+    }
     exchangeAt(free).restore(book);
-    revived.push(free);
+    revived.set(free, slot);
   }
   prefs.set(fresh ? backup.prefs : { bookmarks: { ...backup.prefs.bookmarks, ...prefs.get().bookmarks } });
   const extras = prefs.get().extraDiaries;
-  const missing = SLOTS.slice(1).filter((slot) => (revived.includes(slot) || exchangeAt(slot).get()) && !extras.some((one) => one.slot === slot));
+  const missing = SLOTS.slice(1).filter((slot) => (revived.has(slot) || exchangeAt(slot).get()) && !extras.some((one) => one.slot === slot));
   if (missing.length) {
-    prefs.set({ extraDiaries: [...extras, ...missing.map((slot) => backup.prefs.extraDiaries.find((one) => one.slot === slot) ?? { slot, cover: 'sky', spot: null, docked: true, marks: {} })] });
+    prefs.set({ extraDiaries: [...extras, ...missing.map((slot) => {
+      const saved = backup.prefs.extraDiaries.find((one) => one.slot === (revived.get(slot) ?? slot));
+      return saved ? { ...saved, slot } : { slot, cover: 'sky', spot: null, docked: true, marks: {} };
+    })] });
   }
   penColors.save(mergeColors(savedColors(), backup.customColors));
+  if (blocked) return '교환일기 자리가 모두 차 있어 노트를 되살리지 못했어요. 한 권을 없애고 다시 가져와 주세요.';
+  if (revived.size && !added) return '교환일기를 되살렸어요.';
   return added ? `백업에서 획·꾸미기·글 ${added}개를 가져왔습니다.` : '새로 가져올 필기가 없습니다. 이미 모두 있어요.';
 }
 
