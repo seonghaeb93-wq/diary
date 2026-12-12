@@ -17,8 +17,6 @@ import type { Item, TextItem } from '../tools/types';
 
 /** 그림 한 변(논리 좌표 1)당 픽셀 수 */
 const SCALE = 2;
-/** 칸 테두리 바깥으로 이만큼 더 오린다 */
-const EDGE = 5;
 /** 사진 틀 안 사진 칸의 비율(가로/세로) */
 const FRAME_RATIO = 74 / 70;
 
@@ -67,7 +65,8 @@ function printCell(context: CanvasRenderingContext2D, cell: DayCell, { theme, lu
   };
   context.strokeStyle = theme.line;
   context.lineWidth = 1.5;
-  context.strokeRect(x, y, width, height);
+  // 그림 가장자리에서 잘리지 않게 선은 안쪽에 긋는다.
+  context.strokeRect(x + 0.75, y + 0.75, width - 1.5, height - 1.5);
   write(String(cell.day), x + 18, y + 22, 17, cell.weekday === 0 || holiday ? theme.sunday : cell.weekday === 6 ? theme.saturday : theme.subtext, 'center');
   if (holiday) write(holiday, x + 34, y + 21, 13, theme.sunday);
   if (lunar) write(lunarLabel(cell.date), x + width - 6, y + height - 7, 11, theme.subtext, 'right');
@@ -106,10 +105,9 @@ export async function dayPicture(date: string, look: DayPictureLook): Promise<Da
   const all = store.items(id) ?? (await store.all()).find((record) => record.id === id)?.items ?? [];
   if (!itemsInCell(all, cell.rect).length) return null;
 
-  // 다이어리에 보이는 그대로 네모낳게 오려 낸다. 테두리에 걸쳐 그린 선이 잘리지 않게 조금 바깥까지 담고,
-  // 옆 칸에서 넘어온 것도 이 네모 안에 보이면 함께 담는다. 네모 밖은 잘린다.
-  const [left, top] = [cell.rect.x - EDGE, cell.rect.y - EDGE];
-  const [width, height] = [cell.rect.width + EDGE * 2, cell.rect.height + EDGE * 2];
+  // 달력에 그려진 네모칸을 그대로 오려 낸다. 그림의 가장자리가 곧 칸의 선이고, 네모 밖은 잘린다.
+  // 옆 칸에서 넘어온 것도 이 네모 안에 보이면 함께 담는다.
+  const { x: left, y: top, width, height } = cell.rect;
   const seen = all.filter((item) => {
     const box = extentOf(item);
     // 글상자의 실제 높이는 여기서 알 수 없어 넉넉히 본다.
