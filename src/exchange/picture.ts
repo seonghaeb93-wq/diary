@@ -3,21 +3,22 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { config } from '../../diary.config';
-import { calendarCells, monthKey, type DayCell } from '../calendar/grid';
+import { PAGE, calendarCells, monthKey, type DayCell } from '../calendar/grid';
 import { lunarLabel } from '../calendar/lunar';
 import { loadSvg, loadText } from '../components/exportImage';
 import { DecorLayer } from '../decor/DecorShapes';
 import { holidaysFor } from '../holidays';
-import { boundsOf, shiftItems } from '../ink/lasso';
+import { boundsOf, extentOf, shiftItems } from '../ink/lasso';
 import { render } from '../ink/render';
 import { store } from '../store/surfaces';
 import type { Theme } from '../themes';
-import { writtenRect } from '../text/extent';
 import { TEXT_CSS, sanitize } from '../text/html';
 import type { Item, TextItem } from '../tools/types';
 
 /** 그림 한 변(논리 좌표 1)당 픽셀 수 */
 const SCALE = 2;
+/** 칸 테두리 바깥으로 이만큼 더 오린다 */
+const EDGE = 5;
 /** 사진 틀 안 사진 칸의 비율(가로/세로) */
 const FRAME_RATIO = 74 / 70;
 
@@ -72,8 +73,8 @@ function printCell(context: CanvasRenderingContext2D, cell: DayCell, { theme, lu
   if (lunar) write(lunarLabel(cell.date), x + width - 6, y + height - 7, 11, theme.subtext, 'right');
 }
 
-/** 글상자들을 화면과 같은 모양으로 올려 둔 층. 크기를 재고 그림으로 바꾸는 데 쓴다 */
-function textLayer(texts: TextItem[]): HTMLElement {
+/** 글상자들을 화면과 같은 모양으로 올려 둔 층. 그림으로 바꾸는 데 쓴다. left는 그림이 장에서 시작하는 x */
+function textLayer(texts: TextItem[], left: number): HTMLElement {
   const layer = document.createElement('div');
   layer.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none';
   const style = document.createElement('style');
@@ -82,8 +83,8 @@ function textLayer(texts: TextItem[]): HTMLElement {
   for (const item of texts) {
     const box = document.createElement('div');
     box.className = 'text-box';
-    // 알아서 늘어나는 상자는 글꼴이 조금 달라도 줄이 바뀌지 않게 글에 맞춘다.
-    const size = item.fixed ? `width:${item.w}px` : `width:max-content;max-width:${item.w + 4}px`;
+    // 화면과 같이: 알아서 늘어나는 상자는 장의 오른쪽 끝에서 줄을 바꾼다.
+    const size = item.fixed ? `width:${item.w}px` : `width:max-content;max-width:${Math.max(60, PAGE.width - (item.x + left))}px`;
     box.style.cssText = `position:absolute;left:${item.x}px;top:${item.y}px;${size};text-align:left`;
     const content = document.createElement('div');
     content.className = 'text-content';
@@ -96,19 +97,6 @@ function textLayer(texts: TextItem[]): HTMLElement {
   return layer;
 }
 
-/** 글이 실제로 차지하는 곳의 오른쪽·아래 끝(페이지 좌표). 빈 상자 폭이 아니라 글자까지만 잰다 */
-function textEnd(layer: HTMLElement) {
-  const origin = layer.getBoundingClientRect();
-  return [...layer.querySelectorAll('.text-content')].reduce(
-    (end, content) => {
-      const box = writtenRect(content);
-      if (!box) return end;
-      return { right: Math.max(end.right, box.right - origin.left), bottom: Math.max(end.bottom, box.bottom - origin.top) };
-    },
-    { right: 0, bottom: 0 },
-  );
-}
-
 /** 그 날짜 칸을 찍은 그림. 칸에 아무것도 없으면 null */
 export async function dayPicture(date: string, look: DayPictureLook): Promise<DayPicture | null> {
   const [year, month] = date.split('-').map(Number);
@@ -116,20 +104,19 @@ export async function dayPicture(date: string, look: DayPictureLook): Promise<Da
   if (!cell) return null;
   const id = `month:${monthKey(year, month)}`;
   const all = store.items(id) ?? (await store.all()).find((record) => record.id === id)?.items ?? [];
-  const here = itemsInCell(all, cell.rect);
-  if (!here.length) return null;
+  if (!itemsInCell(all, cell.rect).length) return null;
 
-  // 칸 하나를 그대로 찍는다(테두리가 보이게 1만큼 바깥까지). 칸 밖으로 넘친 필기는 담지 않지만, 글은 끝까지 담는다.
-  const texts = here.filter((item): item is TextItem => item.type === 'text');
-  const written = textLayer(texts);
-  const end = textEnd(written);
-  written.remove();
-  const [left, top] = [cell.rect.x - 1, cell.rect.y - 1];
-  const [right, bottom] = [Math.max(cell.rect.x + cell.rect.width + 1, end.right + 4), Math.max(cell.rect.y + cell.rect.height + 1, end.bottom + 4)];
-  let [width, height] = [right - left, bottom - top];
-  if (look.framed) [width, height] = [Math.max(width, height * FRAME_RATIO), Math.max(height, width / FRAME_RATIO)];
-  const [dx, dy] = [(width - (right - left)) / 2 - left, (height - (bottom - top)) / 2 - top];
-  const moved = shiftItems(here, here.map((item) => item.id), dx, dy);
+  // 다이어리에 보이는 그대로 네모낳게 오려 낸다. 테두리에 걸쳐 그린 선이 잘리지 않게 조금 바깥까지 담고,
+  // 옆 칸에서 넘어온 것도 이 네모 안에 보이면 함께 담는다. 네모 밖은 잘린다.
+  const [left, top] = [cell.rect.x - EDGE, cell.rect.y - EDGE];
+  const [width, height] = [cell.rect.width + EDGE * 2, cell.rect.height + EDGE * 2];
+  const seen = all.filter((item) => {
+    const box = extentOf(item);
+    // 글상자의 실제 높이는 여기서 알 수 없어 넉넉히 본다.
+    const bottom = item.type === 'text' ? Infinity : (box?.bottom ?? 0);
+    return !!box && box.right >= left && box.left <= left + width && bottom >= top && box.top <= top + height;
+  });
+  const moved = shiftItems(seen, seen.map((item) => item.id), -left, -top);
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(width * SCALE);
   canvas.height = Math.ceil(height * SCALE);
@@ -138,7 +125,7 @@ export async function dayPicture(date: string, look: DayPictureLook): Promise<Da
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.save();
   context.scale(SCALE, SCALE);
-  context.translate(dx, dy);
+  context.translate(-left, -top);
   printCell(context, cell, look);
   context.restore();
 
@@ -160,7 +147,7 @@ export async function dayPicture(date: string, look: DayPictureLook): Promise<Da
   // 글상자는 필기 위에 있다.
   const moving = moved.filter((item): item is TextItem => item.type === 'text');
   if (moving.length) {
-    const layer = textLayer(moving);
+    const layer = textLayer(moving, left);
     layer.style.width = `${width}px`;
     layer.style.height = `${height}px`;
     try {
@@ -170,5 +157,15 @@ export async function dayPicture(date: string, look: DayPictureLook): Promise<Da
     }
   }
 
-  return { data: canvas.toDataURL('image/webp', 0.92), width, height };
+  if (!look.framed) return { data: canvas.toDataURL('image/webp', 0.92), width, height };
+  // 사진 틀에서 잘리지 않게 틀의 비율만큼 흰 여백을 둔다.
+  const [wide, tall] = [Math.max(width, height * FRAME_RATIO), Math.max(height, width / FRAME_RATIO)];
+  const mat = document.createElement('canvas');
+  mat.width = Math.ceil(wide * SCALE);
+  mat.height = Math.ceil(tall * SCALE);
+  const under = mat.getContext('2d')!;
+  under.fillStyle = '#ffffff';
+  under.fillRect(0, 0, mat.width, mat.height);
+  under.drawImage(canvas, Math.round((mat.width - canvas.width) / 2), Math.round((mat.height - canvas.height) / 2));
+  return { data: mat.toDataURL('image/webp', 0.92), width: wide, height: tall };
 }
