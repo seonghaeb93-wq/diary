@@ -439,7 +439,7 @@ export function App() {
         onFavorites={(favorites) => prefs.set({ favorites })}
         onError={setNotice}
       />
-      <BookStand notes={shelved} onOrder={(standOrder) => prefs.set({ standOrder })} spot={look.stand} onMove={(stand) => prefs.set({ stand })} folded={look.standFolded} onFold={(standFolded) => prefs.set({ standFolded })} />
+      <BookStand movable={look.standMove} notes={shelved} onOrder={(standOrder) => prefs.set({ standOrder })} spot={look.stand} onMove={(stand) => prefs.set({ stand })} folded={look.standFolded} onFold={(standFolded) => prefs.set({ standFolded })} />
       <ExchangeBook
         dock={{ on: look.exchangeDocked, folded: look.standFolded, slot: slotOf('exchange'), set: (exchangeDocked) => prefs.set({ exchangeDocked }) }}
         photoFrame={look.photoFrame}

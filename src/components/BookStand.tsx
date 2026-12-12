@@ -41,14 +41,20 @@ interface Props {
   onMove(spot: Spot): void;
   folded: boolean;
   onFold(folded: boolean): void;
+  /** 끌어서 옮길 수 있는 상태 */
+  movable: boolean;
   /** 칸에 꽂히는 노트들, 왼쪽부터 */
   notes: { id: string; name: string }[];
   /** 점을 끌어 노트의 자리를 바꿨을 때 */
   onOrder(ids: string[]): void;
 }
 
-export function BookStand({ spot, onMove, folded, onFold, notes, onOrder }: Props) {
+export function BookStand({ spot, onMove, folded, onFold, notes, onOrder, movable }: Props) {
   const at = spot ?? FALLBACK;
+  /** 화면 오른쪽에 두면 손잡이가 왼쪽에 붙고 오른쪽으로 접힌다 */
+  const right = at.x * window.innerWidth + widthOf(notes.length) / 2 > window.innerWidth / 2;
+  const Close = right ? ChevronRight : ChevronLeft;
+  const Open = right ? ChevronLeft : ChevronRight;
   /** 점을 끌어 다른 칸 위로 가면 두 노트가 자리를 바꾼다 */
   const slide = (id: string, event: React.PointerEvent<HTMLButtonElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
@@ -62,13 +68,13 @@ export function BookStand({ spot, onMove, folded, onFold, notes, onOrder }: Prop
   };
   return (
     <Floating
-      // 접으면 화면 왼쪽 끝에 손잡이만 남는다.
-      spot={folded ? { x: 0, y: at.y } : at}
+      // 접으면 가까운 쪽 화면 끝에 손잡이만 남는다.
+      spot={folded ? { x: right ? 1 : 0, y: at.y } : at}
       fallback={FALLBACK}
       onMove={(next) => onMove(folded ? { x: at.x, y: next.y } : next)}
-      className={folded ? 'stand folded' : 'stand'}
+      className={['stand', folded && 'folded', right && 'right', movable && 'movable'].filter(Boolean).join(' ')}
       label="노트 받침대"
-      canDrag={(element) => !element.closest('button')}
+      canDrag={(element) => movable && !element.closest('button')}
     >
       {!folded && (
         <div className="stand-board" style={{ width: widthOf(notes.length) }}>
@@ -90,7 +96,7 @@ export function BookStand({ spot, onMove, folded, onFold, notes, onOrder }: Prop
         </div>
       )}
       <button className="stand-fold" title={folded ? '받침대 펼치기' : '받침대 접기'} aria-label={folded ? '받침대 펼치기' : '받침대 접기'} onClick={() => onFold(!folded)}>
-        {folded ? <ChevronRight size={16} aria-hidden /> : <ChevronLeft size={16} aria-hidden />}
+        {folded ? <Open size={16} aria-hidden /> : <Close size={16} aria-hidden />}
       </button>
     </Floating>
   );

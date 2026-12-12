@@ -156,6 +156,9 @@ export function Settings({ prefs, onChange, onSaveImage, onError, onClose }: Pro
           <button className="chip" aria-pressed={prefs.shapeFix} onClick={() => onChange({ shapeFix: !prefs.shapeFix })}>
             글씨 보정 {prefs.shapeFix ? 'on' : 'off'}
           </button>
+          <button className="chip" aria-pressed={prefs.standMove} onClick={() => onChange({ standMove: !prefs.standMove })}>
+            받침대 옮기기 {prefs.standMove ? 'on' : 'off'}
+          </button>
           <button className="chip" aria-pressed={prefs.photoFrame} onClick={() => onChange({ photoFrame: !prefs.photoFrame })}>
             가져올 때 사진 틀 {prefs.photoFrame ? 'on' : 'off'}
           </button>

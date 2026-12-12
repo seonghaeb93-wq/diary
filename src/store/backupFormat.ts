@@ -87,6 +87,8 @@ export interface Prefs {
   /** 노트 받침대의 자리와 접힘, 작은 노트가 꽂혀 있는지 */
   stand: Spot | null;
   standFolded: boolean;
+  /** 켜야만 받침대를 끌어 옮길 수 있다 */
+  standMove: boolean;
   /** 받침대에 꽂히는 노트의 순서(왼쪽부터) */
   standOrder: string[];
   binderDocked: boolean;
@@ -213,6 +215,7 @@ export function cleanPrefs(value: unknown): Prefs {
     exchange: spot(p.exchange),
     stand: spot(p.stand),
     standFolded: p.standFolded === true,
+    standMove: p.standMove === true,
     standOrder: Array.isArray(p.standOrder) ? p.standOrder.filter(isName) : [],
     binderDocked: p.binderDocked !== false,
     exchangeDocked: p.exchangeDocked !== false,

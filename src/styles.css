@@ -2709,6 +2709,17 @@ html.dark .stand-ledge {
   box-shadow: 2px 1px 4px #0003;
 }
 
+.floating.stand.movable {
+  cursor: grab;
+}
+
+.floating.stand.right .stand-fold {
+  right: auto;
+  left: -15px;
+  border-radius: 8px 0 0 8px;
+  box-shadow: -2px 1px 4px #0003;
+}
+
 .floating.stand.folded {
   --w: 0px;
   height: 94px;
@@ -2717,4 +2728,9 @@ html.dark .stand-ledge {
 .floating.stand.folded .stand-fold {
   right: -18px;
   width: 18px;
+}
+
+.floating.stand.folded.right .stand-fold {
+  right: auto;
+  left: -18px;
 }
