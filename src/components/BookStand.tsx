@@ -10,6 +10,8 @@ const SLOT = 64;
 const INSET = { x: 3, y: 13 };
 /** 칸 수에 맞춘 받침대의 폭. 노트가 늘면 옆으로 길어진다 */
 const widthOf = (count: number) => count * SLOT + 4;
+/** 칸의 왼쪽에서 노트 표지 가운데까지. 점이 놓이는 곳 */
+const PEG = 32;
 const FALLBACK: Spot = { x: 0.003, y: 0.07 };
 
 /** 받침대의 칸들을 작은 노트의 자리(화면 비율)로. 노트는 최대 5권까지라 한 줄로 늘어놓는다 */
@@ -39,12 +41,25 @@ interface Props {
   onMove(spot: Spot): void;
   folded: boolean;
   onFold(folded: boolean): void;
-  /** 노트 칸의 수 */
-  count: number;
+  /** 칸에 꽂히는 노트들, 왼쪽부터 */
+  notes: { id: string; name: string }[];
+  /** 점을 끌어 노트의 자리를 바꿨을 때 */
+  onOrder(ids: string[]): void;
 }
 
-export function BookStand({ spot, onMove, folded, onFold, count }: Props) {
+export function BookStand({ spot, onMove, folded, onFold, notes, onOrder }: Props) {
   const at = spot ?? FALLBACK;
+  /** 점을 끌어 다른 칸 위로 가면 두 노트가 자리를 바꾼다 */
+  const slide = (id: string, event: React.PointerEvent<HTMLButtonElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const left = event.currentTarget.parentElement!.getBoundingClientRect().left;
+    const to = Math.max(0, Math.min(notes.length - 1, Math.floor((event.clientX - left - INSET.x) / SLOT)));
+    const ids = notes.map((note) => note.id);
+    const from = ids.indexOf(id);
+    if (from === to) return;
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    onOrder(ids);
+  };
   return (
     <Floating
       // 접으면 화면 왼쪽 끝에 손잡이만 남는다.
@@ -56,11 +71,22 @@ export function BookStand({ spot, onMove, folded, onFold, count }: Props) {
       canDrag={(element) => !element.closest('button')}
     >
       {!folded && (
-        <div className="stand-board" style={{ width: widthOf(count) }} aria-hidden>
-          <div className="stand-ledge">
-            <i />
-            <i />
-          </div>
+        <div className="stand-board" style={{ width: widthOf(notes.length) }}>
+          <div className="stand-ledge" aria-hidden />
+          {/* 순서가 바뀌어도 끌던 점이 그대로 남도록 이름 순으로 그린다 */}
+          {[...notes]
+            .sort((a, b) => a.id.localeCompare(b.id))
+            .map((note) => (
+              <button
+                key={note.id}
+                className="stand-peg"
+                style={{ left: INSET.x + notes.indexOf(note) * SLOT + PEG }}
+                title={`${note.name} 자리 옮기기`}
+                aria-label={`${note.name} 자리 옮기기`}
+                onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+                onPointerMove={(event) => slide(note.id, event)}
+              />
+            ))}
         </div>
       )}
       <button className="stand-fold" title={folded ? '받침대 펼치기' : '받침대 접기'} aria-label={folded ? '받침대 펼치기' : '받침대 접기'} onClick={() => onFold(!folded)}>

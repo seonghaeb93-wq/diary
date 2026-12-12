@@ -2647,45 +2647,51 @@ html.dark .xmenu {
   box-shadow: 0 5px 12px #0004, inset 0 0 0 1px #ffffff55;
 }
 
-/* 흰 받침: 위에서 비스듬히 본 윗면(노트가 올라서는 곳)과 앞면 */
+/* 받침: 좁은 윗면(노트 밑면이 앞모서리에 닿는다)과 두툼한 앞면. 배경과 구별되게 회색 */
 .stand-ledge {
   position: absolute;
   left: -3px;
   right: -3px;
   bottom: -6px;
   height: 22px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  padding: 0 24px 2.5px;
-  border-radius: 3px 3px 7px 7px;
-  background: linear-gradient(#d9d6cf 0, #f4f2ee 10px, #fff 10px 11px, #efede9 11px, #dddad4);
+  border-radius: 2px 2px 6px 6px;
+  background: linear-gradient(#948e83, #aca79d 5px, #e6e3dc 5px 6px, #cbc7be 6px, #b4afa5);
   box-shadow: 0 3px 6px #0005;
 }
 
-.stand-ledge i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: radial-gradient(#fff, #8d929b 70%);
+/* 노트마다 하나씩. 끌면 그 노트의 자리가 옮겨진다. 누르기 쉽게 점보다 넓게 잡는다 */
+.floating .stand-peg {
+  position: absolute;
+  bottom: -6px;
+  width: 32px;
+  min-width: 0;
+  height: 17px;
+  margin-left: -16px;
+  padding: 0;
+  background: none;
+  cursor: grab;
 }
 
-/* 꽂힌 노트가 받침에 닿는 그림자 */
-.floating.docked.binder-closed::after {
+.stand-peg::after {
   content: '';
   position: absolute;
-  left: 2px;
-  right: 0;
-  top: 66px;
-  height: 7px;
-  z-index: -1;
+  left: 11px;
+  top: 3px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: #0006;
-  filter: blur(2.5px);
+  background: radial-gradient(circle at 40% 35%, #fff, #7d828c 75%);
+  box-shadow: 0 1px 2px #0006;
+}
+
+/* 꽂힌 노트는 밑이 평평하고 그림자가 번지지 않아야 받침에 선 것처럼 보인다 */
+.floating.docked.binder-closed .binder-cover svg {
+  border-radius: 4px 9px 2px 2px;
+  box-shadow: 0 1px 1px #0008, 2px 0 5px #0003;
 }
 
 html.dark .stand-ledge {
-  background: linear-gradient(#3b3b3f 0, #56565b 10px, #6a6a70 10px 11px, #3f3f43 11px, #2c2c2f);
+  background: linear-gradient(#26262a, #35353a 5px, #77777e 5px 6px, #55555b 6px, #3a3a3f);
   box-shadow: 0 3px 6px #0008;
 }
 
