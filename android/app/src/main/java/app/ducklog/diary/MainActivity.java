@@ -1,5 +1,12 @@
 package app.ducklog.diary;
 
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.PixelCopy;
+import android.view.View;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -116,6 +123,48 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) {
                 return "보내지 못했습니다. " + e.getMessage();
             }
+        }
+
+        /** 스포이드가 읽을 화면. 고르기를 시작할 때 한 번 찍는다 */
+        private volatile Bitmap shot;
+        private final int[] origin = new int[2];
+
+        /** 지금 화면에 보이는 그대로를 찍어 둔다 */
+        @JavascriptInterface
+        public boolean freeze() {
+            shot = null;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+            View root = getWindow().getDecorView();
+            if (root.getWidth() <= 0 || root.getHeight() <= 0) return false;
+            getBridge().getWebView().getLocationInWindow(origin);
+            Bitmap copy = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
+            final CountDownLatch done = new CountDownLatch(1);
+            final int[] result = {-1};
+            try {
+                PixelCopy.request(getWindow(), copy, new PixelCopy.OnPixelCopyFinishedListener() {
+                    @Override
+                    public void onPixelCopyFinished(int code) {
+                        result[0] = code;
+                        done.countDown();
+                    }
+                }, new Handler(Looper.getMainLooper()));
+                if (!done.await(500, TimeUnit.MILLISECONDS) || result[0] != PixelCopy.SUCCESS) return false;
+            } catch (Exception e) {
+                return false;
+            }
+            shot = copy;
+            return true;
+        }
+
+        /** 찍어 둔 화면의 색 "#rrggbb". x, y는 화면 엔진 안의 실제 픽셀 */
+        @JavascriptInterface
+        public String pixel(float x, float y) {
+            Bitmap image = shot;
+            if (image == null) return "";
+            int px = origin[0] + Math.round(x);
+            int py = origin[1] + Math.round(y);
+            if (px < 0 || py < 0 || px >= image.getWidth() || py >= image.getHeight()) return "";
+            return String.format("#%06x", image.getPixel(px, py) & 0xffffff);
         }
 
         /** 날짜 고르기처럼 안드로이드가 띄우는 창도 앱의 밝음·다크 설정을 따르게 한다 */

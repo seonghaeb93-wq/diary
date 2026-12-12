@@ -2,7 +2,7 @@ import { Palette as PaletteIcon, Pipette, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { alphaOf, faded, hexToHsv, hsvToHex, parseHex, tinted, type Hsv } from '../ink/color';
-import { colorAt } from '../ink/eyedropper';
+import { sampler } from '../ink/eyedropper';
 import { penColors } from '../store/penColors';
 
 const SIZE = 180;
@@ -185,10 +185,19 @@ function Picking({ onDone }: { onDone(color: string | null): void }) {
   const [aim, setAim] = useState<{ x: number; y: number; color: string | null } | null>(null);
   const picked = useRef<string | null>(null);
   const finish = useRef(0);
-  useEffect(() => () => clearTimeout(finish.current), []);
+  const read = useRef<ReturnType<typeof sampler> | null>(null);
+  // 색 선택창이 사라진 화면이 그려진 뒤, 확대경을 띄우기 전에 한 번 찍는다.
+  useEffect(() => {
+    const ready = window.setTimeout(() => (read.current ??= sampler()), 150);
+    return () => {
+      clearTimeout(ready);
+      clearTimeout(finish.current);
+    };
+  }, []);
 
   const look = (event: PointerEvent<HTMLDivElement>) => {
-    picked.current = colorAt(event.clientX, event.clientY);
+    if (!read.current) return;
+    picked.current = read.current(event.clientX, event.clientY);
     setAim({ x: event.clientX, y: event.clientY, color: picked.current });
   };
   /** 위쪽 끝에서는 확대경이 잘리므로 아래로 뒤집는다 */
@@ -204,6 +213,7 @@ function Picking({ onDone }: { onDone(color: string | null): void }) {
       // S펜은 화면 가까이 가져가기만 해도 따라온다.
       onPointerMove={look}
       onPointerUp={(event) => {
+        read.current ??= sampler();
         look(event);
         // 바로 덮개를 치우면 뒤따르는 클릭이 아래 화면에 가므로 잠깐 뒤에 닫는다.
         finish.current = window.setTimeout(() => onDone(picked.current), 80);

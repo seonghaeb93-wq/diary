@@ -17,18 +17,29 @@ function inkColor(canvas: HTMLCanvasElement, clientX: number, clientY: number): 
 
 /** 필기가 없으면 인쇄된 글자·선의 색. 아무것도 없으면 null */
 export function colorAt(clientX: number, clientY: number): string | null {
-  const stack = document.elementsFromPoint(clientX, clientY);
+  const stack = document.elementsFromPoint(clientX, clientY).filter((element) => !element.closest('.picking'));
   const surface = stack.map((element) => element.closest('.surface')).find(Boolean);
-  if (!surface) return null;
-
-  const ink = inkColor(surface.querySelector('canvas')!, clientX, clientY);
+  const ink = surface && inkColor(surface.querySelector('canvas')!, clientX, clientY);
   if (ink) return ink;
 
+  // 위에 있는 것부터: 인쇄된 도형의 칠, 그다음 바탕색
   for (const element of stack) {
-    if (!(element instanceof SVGElement) || !surface.contains(element)) continue;
-    const { fill, fillOpacity } = getComputedStyle(element);
-    const rgb = fill.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
-    if (rgb && Number(fillOpacity) === 1) return toHex(Number(rgb[1]), Number(rgb[2]), Number(rgb[3]));
+    const style = getComputedStyle(element);
+    const paint = element instanceof SVGElement ? (Number(style.fillOpacity) === 1 ? style.fill : '') : style.backgroundColor;
+    const rgb = paint.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    if (rgb) return toHex(Number(rgb[1]), Number(rgb[2]), Number(rgb[3]));
   }
   return null;
+}
+
+interface Screen {
+  freeze?(): boolean;
+  pixel?(x: number, y: number): string;
+}
+
+/** 색을 읽는 함수를 만든다. 앱에서는 지금 화면을 찍어 두고 보이는 색을 그대로 읽는다(사진·표지·스티커 포함). */
+export function sampler(): (clientX: number, clientY: number) => string | null {
+  const screen = (window as unknown as { DuckFiles?: Screen }).DuckFiles;
+  if (!screen?.freeze?.()) return colorAt;
+  return (x, y) => screen.pixel!(x * window.devicePixelRatio, y * window.devicePixelRatio) || null;
 }
