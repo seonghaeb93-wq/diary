@@ -1,5 +1,5 @@
 // 교환일기: 둘이서 번갈아 한 장씩 쓰는 8공 노트. 파일로 주고받는다.
-import { Bookmark, CalendarDays, Ellipsis, FileDown, Palette, Pencil, PenLine, Send, Trash2 } from 'lucide-react';
+import { Bookmark, CalendarDays, Ellipsis, FileDown, Pencil, PenLine, Send, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { config } from '../../diary.config';
 import { calendarCells } from '../calendar/grid';
@@ -193,7 +193,6 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const [name, setName] = useState('나');
   const [days, setDays] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [showCovers, setShowCovers] = useState(false);
 
   const turn = !!book && myTurn(book);
   const nameOf = (nb: Notebook, page: Page) => (isMine(nb, page) ? nb.me.name : nb.friend?.name ?? '친구');
@@ -202,14 +201,10 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     const [month, day] = page.date ? page.date.split('-').slice(1).map(Number) : [made.getMonth() + 1, made.getDate()];
     return `${month}/${day} ${nameOf(nb, page)}`;
   };
-  // 맨 앞장은 늘 첫 화면이고, 일기는 그다음 장부터다.
+  // 첫 펼침은 늘 첫 화면과 '일기 만들기'이고, 일기는 그다음 장부터다.
   const front = { key: 'start', name: '시작', label: '첫 화면' };
   const leaves = book
-    ? [
-        front,
-        ...book.pages.map((page) => ({ key: page.id, name: nameOf(book, page), label: labelOf(book, page) })),
-        ...(turn ? [{ key: 'new', name: '새 장', label: '새 장 쓰기' }] : []),
-      ]
+    ? [front, { key: 'new', name: '새 장', label: '일기 만들기' }, ...book.pages.map((page) => ({ key: page.id, name: nameOf(book, page), label: labelOf(book, page) }))]
     : [front];
 
   const shell = useBook({
@@ -225,19 +220,27 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     noSwipe: (event) => !!(event.target as Element).closest('.xsheet') && (event.pointerType === 'pen' || ink.finger || (ink.mouse && event.pointerType === 'mouse')),
   });
 
-  const visibleIds = shell.open && book ? [shell.shown * 2 - 1, shell.shown * 2].flatMap((i) => (book.pages[i] ? [surfaceOf(book.pages[i].id)] : [])) : [];
+  const visibleIds = shell.open && book ? [shell.shown * 2 - 2, shell.shown * 2 - 1].flatMap((i) => (book.pages[i] ? [surfaceOf(book.pages[i].id)] : [])) : [];
   const visibleKey = visibleIds.join();
   useEffect(() => {
     onVisible(visibleIds);
     return () => onVisible([]);
   }, [visibleKey]);
 
-  const goToLast = (count: number) => shell.setSpread(Math.floor((count - 1) / 2));
+  /** index번째 일기가 있는 펼침. 앞의 두 장은 첫 화면과 일기 만들기다 */
+  const spreadOf = (index: number) => Math.floor((index + 2) / 2);
+  /** 새 장을 만든 뒤 넘길 펼침. 책의 장이 늘어난 다음에 넘긴다 */
+  const [turnAfter, setTurnAfter] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (turnAfter === null || turnAfter >= shell.spreads) return;
+    setTurnAfter(null);
+    shell.turnTo(turnAfter);
+  }, [turnAfter, shell.spreads]);
 
   const writeNew = () => {
     try {
       const page = exchange.newPage(date);
-      goToLast((exchange.get()?.pages.length ?? 0) + 1);
+      setTurnAfter(spreadOf(exchange.get()!.pages.length - 1));
       return page;
     } catch (cause) {
       onNotice(cause instanceof Error ? cause.message : '새 장을 만들지 못했어요.');
@@ -265,7 +268,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const take = (text: string) =>
     exchange.receive(text, name).then((added) => {
       const count = exchange.get()?.pages.length ?? 0;
-      if (added) goToLast(1 + count + (exchange.get() && myTurn(exchange.get()!) ? 1 : 0));
+      if (added) shell.setSpread(spreadOf(count - 1));
       return added ? `${exchange.get()?.friend?.name ?? '친구'}의 새 장 ${added}장을 받았어요.${exchange.get() && myTurn(exchange.get()!) ? ' 이제 내 차례예요.' : ''}` : '새로 받을 장이 없어요. 이미 모두 있어요.';
     });
 
@@ -388,10 +391,6 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
               <Trash2 size={16} aria-hidden /> 이 장 지우기
             </button>
           ))}
-        <button role="menuitem" aria-expanded={showCovers} onClick={() => setShowCovers(!showCovers)}>
-          <Palette size={16} aria-hidden /> 표지 고르기
-        </button>
-        {showCovers && <CoverChoices cover={cover} onCover={onCover} />}
         <label className="xname">
           내 이름
           <input
@@ -500,19 +499,26 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     }
     if (!book) return <section className="binder-page blank" key={`none-${index}`} aria-hidden />;
     if (leaf.key === 'new') {
+      const arrived = turn && book.friend && book.pages.length > 0;
       return (
         <section className="binder-page xpage xstart" key="new">
           <header>
-            <h3>{book.friend ? `${book.friend.name}의 장이 도착했어요` : '첫 장'}</h3>
+            <h3>일기 만들기</h3>
           </header>
-          <p className="hint">이제 내 차례예요.</p>
-          <label className="xname">
-            날짜
-            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} onKeyDown={(event) => event.stopPropagation()} />
-          </label>
-          <button className="chip" disabled={!date} onClick={writeNew}>
-            <Pencil size={16} aria-hidden /> 새 장 쓰기
-          </button>
+          {turn ? (
+            <>
+              <p className="hint">{arrived ? `${book.friend!.name}의 장이 도착했어요. ` : ''}이제 내 차례예요.</p>
+              <label className="xname">
+                날짜
+                <input type="date" value={date} onChange={(event) => setDate(event.target.value)} onKeyDown={(event) => event.stopPropagation()} />
+              </label>
+              <button className="chip" disabled={!date} onClick={writeNew}>
+                <Pencil size={16} aria-hidden /> 새 장 쓰기
+              </button>
+            </>
+          ) : (
+            <p className="hint">{book.friend?.name ?? '친구'}의 장이 도착하면 새 장을 쓸 수 있어요.</p>
+          )}
           <div className="xfoot">
             <button className="more" aria-label="더 보기" aria-expanded={menu === 'new'} onClick={() => toggleMenu('new')}>
               <Ellipsis size={20} aria-hidden />

@@ -82,7 +82,8 @@ try {
   await run(`(() => { const input = document.querySelector('.exchange input[type=date]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '2027-03-05'); input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(200);
   await text('.exchange .chip', '새 장 쓰기');
-  await sleep(600);
+  await sleep(1200);
+  check('새 장 쓰기를 누르면 다음 장으로 넘어간다', (await run(`JSON.parse(localStorage.getItem('diary.exchange.book')).spread`)) === 1);
   const label = await run(`document.querySelector('.exchange .jump')?.textContent ?? ''`);
   check('정한 날짜가 장 고르기 목록에 보인다', label.includes('3/5'), label);
   // 보내기 전의 장은 지울 수 있다
@@ -92,7 +93,7 @@ try {
   await sleep(500);
   check('보내기 전의 장은 지울 수 있다', (await run(`JSON.parse(localStorage.getItem('diary.exchange')).pages.length`)) === 0);
   await text('.exchange .chip', '새 장 쓰기');
-  await sleep(600);
+  await sleep(1200);
   const sheet = await point('.exchange .xsheet', 0.4, 0.5);
   await drag([sheet, { x: sheet.x + 40, y: sheet.y + 20 }, { x: sheet.x + 90, y: sheet.y - 10 }], 'pen');
   const written = await run(`(async () => { const db = await new Promise((r) => { const o = indexedDB.open('diary'); o.onsuccess = () => r(o.result); }); const rows = await new Promise((r) => { const g = db.transaction('surfaces').objectStore('surfaces').getAll(); g.onsuccess = () => r(g.result); }); db.close(); return rows.filter((x) => x.id.startsWith('xj:')).reduce((n, x) => n + x.items.length, 0); })()`);
@@ -110,6 +111,9 @@ try {
   await drag([sheet, { x: sheet.x + 60, y: sheet.y + 60 }], 'pen');
   const afterLock = await run(`(async () => { const db = await new Promise((r) => { const o = indexedDB.open('diary'); o.onsuccess = () => r(o.result); }); const rows = await new Promise((r) => { const g = db.transaction('surfaces').objectStore('surfaces').getAll(); g.onsuccess = () => r(g.result); }); db.close(); return rows.filter((x) => x.id.startsWith('xj:')).reduce((n, x) => n + x.items.length, 0); })()`);
   check('잠긴 장에는 쓸 수 없다', afterLock === written, `${written}개 → ${afterLock}개`);
+  // 일기 만들기 장은 첫 펼침에 있다
+  await click('.floating.exchange [aria-label="이전 장"]');
+  await sleep(1200);
   check('상대 장이 오기 전에는 새 장을 쓸 수 없다', !(await run(`[...document.querySelectorAll('.exchange .chip')].some((b) => b.textContent.includes('새 장 쓰기'))`)));
   // 친구가 답장한 것처럼: 쓴 사람과 장 이름만 바꿔서 받는다
   await run(`(async () => {
@@ -134,6 +138,8 @@ try {
   check('친구의 장을 받으면 내 차례가 된다', got.includes('받았어요') && got.includes('내 차례'), got);
   const pages = await run(`JSON.parse(localStorage.getItem('diary.exchange')).pages.map((p) => p.by === window.__mineId ? '나' : '친구').join(',')`);
   check('장이 번갈아 쌓인다', pages === '나,친구', pages);
+  await click('.floating.exchange [aria-label="이전 장"]');
+  await sleep(1200);
   check('받은 뒤에는 새 장을 쓸 수 있다', await run(`[...document.querySelectorAll('.exchange .chip')].some((b) => b.textContent.includes('새 장 쓰기'))`));
 
   check('콘솔에 오류가 없다', errors.length === 0, errors.join(' / '));

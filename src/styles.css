@@ -2488,6 +2488,7 @@ main.night .palette .dot {
 }
 
 .xstart {
+  container-type: inline-size;
   align-items: flex-start;
   gap: 12px;
 }
@@ -2497,8 +2498,18 @@ main.night .palette .dot {
   --w: min(390px, 47vw, 61dvh);
 }
 
-/* 첫 화면의 표지 고르기는 남는 자리를 쓰고 넘치면 밀어서 본다 */
+/* 첫 화면의 표지 고르기는 세 줄(12개)까지 보이고, 더 많으면 그 부분만 위아래로 밀어서 본다.
+   책 안의 단추는 밀기를 막아 두었으므로 여기서는 다시 허용한다. */
+.xstart > .xcovers,
+.xstart > .xcovers button {
+  touch-action: pan-y;
+}
+
 .xstart > .xcovers {
+  overscroll-behavior: contain;
+  /* 칸이 눌려 작아지지 않고 넘치면 밀리게. 높이는 세 줄까지만 */
+  grid-auto-rows: max-content;
+  max-height: 96cqw;
   flex: 1;
   min-height: 0;
   align-self: stretch;
