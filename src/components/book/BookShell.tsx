@@ -34,12 +34,14 @@ interface Props {
   extra?: string;
   /** 처음 놓이는 자리 */
   fallback?: Spot;
+  /** 장 고르기 목록에 한 번에 보이는 줄 수. 없으면 화면이 허락하는 만큼 */
+  menuRows?: number;
   /** index번째 장의 내용 */
   page(index: number): ReactNode;
   children?: ReactNode;
 }
 
-export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, book, shell, extra, fallback = { x: 0.003, y: 0.095 }, page, children }: Props) {
+export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, book, shell, extra, fallback = { x: 0.003, y: 0.095 }, page, menuRows, children }: Props) {
   const { view, setView, open, shown, spreads, body, paper, shutCover, pressed, flicked, openBook, turnTo, swipe, openAt, goTo } = shell;
   const front = (
     <>
@@ -120,6 +122,7 @@ export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, boo
               value={shown}
               labels={Array.from({ length: spreads }, (_, i) => book.slice(i * 2, i * 2 + 2).map((leaf) => leaf.label).join(' / '))}
               onChange={goTo}
+              rows={menuRows}
             />
           </div>
           {view === 'mini' && <button className="binder-restore" aria-label={`${name} 다시 키우기`} onClick={() => setView('open')} />}

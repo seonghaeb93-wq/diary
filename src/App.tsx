@@ -429,6 +429,8 @@ export function App() {
       />
       <ExchangeBook
         photoFrame={look.photoFrame}
+        calendarTheme={themeFor(look.theme)}
+        lunar={look.lunar}
         spot={look.exchange}
         onMove={(exchange) => prefs.set({ exchange })}
         cover={look.exchangeCover}
@@ -442,7 +444,6 @@ export function App() {
         onVisible={setExchangeIds}
       />
       <StickerBinder
-        photoFrame={look.photoFrame}
         spot={look.binder}
         onMove={(binder) => prefs.set({ binder })}
         cover={look.binderCover}

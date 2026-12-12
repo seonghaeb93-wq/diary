@@ -1,5 +1,5 @@
 // 교환일기: 둘이서 번갈아 한 장씩 쓰는 8공 노트. 파일로 주고받는다.
-import { Bookmark, CalendarDays, Ellipsis, FileDown, Pencil, PenLine, Send, Trash2 } from 'lucide-react';
+import { Bookmark, CalendarDays, Ellipsis, FileDown, ImagePlus, Pencil, PenLine, Send, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { config } from '../../diary.config';
 import { calendarCells } from '../calendar/grid';
@@ -11,6 +11,7 @@ import { exchange } from '../exchange/store';
 import type { Bookmark as Mark, Prefs, Spot } from '../store/backupFormat';
 import { assets } from '../store/assets';
 import { store } from '../store/surfaces';
+import type { Theme } from '../themes';
 import { InkSurface, type Brush } from './InkSurface';
 import { BookShell } from './book/BookShell';
 import { MARK_COLORS, freeSpot } from './book/Tabs';
@@ -44,6 +45,9 @@ interface Props {
   paper: string;
   /** 가져오는 그림에 즉석사진 틀을 씌운다 */
   photoFrame: boolean;
+  /** 달력의 색과 음력 표시. 가져오는 날짜 칸을 화면과 같게 그린다 */
+  calendarTheme: Theme;
+  lunar: boolean;
   onNotice(message: string): void;
   /** 지금 펼쳐 보이는 필기 칸들(되돌리기 대상) */
   onVisible(ids: string[]): void;
@@ -110,7 +114,7 @@ function Lines({ line }: { line: string }) {
   );
 }
 
-function CoverChoices({ cover, onCover }: { cover: string; onCover(id: string): void }) {
+function CoverChoices({ cover, onCover, onAdd }: { cover: string; onCover(id: string): void; onAdd(): void }) {
   const ids = [...COVERS.map((c) => c.id), ...assets.list('cover').map((a) => a.id)];
   return (
     <div className="xcovers">
@@ -121,6 +125,10 @@ function CoverChoices({ cover, onCover }: { cover: string; onCover(id: string): 
           </svg>
         </button>
       ))}
+      <button className="swatch add" onClick={onAdd}>
+        <ImagePlus size={22} aria-hidden />
+        내 사진
+      </button>
     </div>
   );
 }
@@ -181,7 +189,7 @@ const today = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
-export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink, paper, photoFrame, onNotice, onVisible }: Props) {
+export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink, paper, photoFrame, calendarTheme, lunar, onNotice, onVisible }: Props) {
   const book = useSyncExternalStore(exchange.subscribe, exchange.get);
   useSyncExternalStore(assets.subscribe, assets.version);
   const held = useRef(false);
@@ -267,6 +275,19 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     picking.current = input;
     input.click();
   };
+  /** 내 사진을 골라 표지로 넣고 바로 쓴다 */
+  const addCover = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      assets.add(file, 'cover').then(onCover, (cause: unknown) => onNotice(cause instanceof Error ? cause.message : '이미지를 넣지 못했습니다.'));
+    };
+    picking.current = input;
+    input.click();
+  };
   const take = (text: string) =>
     exchange.receive(text, name).then((added) => {
       const count = exchange.get()?.pages.length ?? 0;
@@ -296,7 +317,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const bring = async (date: string, page: Page) => {
     setDays(false);
     try {
-      const picture = await dayPicture(date, photoFrame);
+      const picture = await dayPicture(date, { theme: calendarTheme, lunar, framed: photoFrame });
       if (!picture) return onNotice('그날 칸에는 꾸민 것이 없어요.');
       const asset = await assets.addHidden(picture.data);
       // 다이어리에서 보던 크기의 두 배쯤으로 붙인다. 너무 작거나 장을 넘지 않게 한다.
@@ -497,7 +518,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
             <FileDown size={16} aria-hidden /> {book ? '친구가 보낸 파일 가져오기' : '친구가 보낸 파일로 시작하기'}
           </button>
           <p className="hint">표지 고르기</p>
-          <CoverChoices cover={cover} onCover={onCover} />
+          <CoverChoices cover={cover} onCover={onCover} onAdd={addCover} />
         </section>
       );
     }

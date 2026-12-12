@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 const ROW = 34;
 const MOST = 300;
 
-export function PageMenu({ value, labels, onChange }: { value: number; labels: string[]; onChange(next: number): void }) {
+export function PageMenu({ value, labels, onChange, rows }: { value: number; labels: string[]; onChange(next: number): void; rows?: number }) {
   const [at, setAt] = useState<React.CSSProperties | null>(null);
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export function PageMenu({ value, labels, onChange }: { value: number; labels: s
       return;
     }
     const button = event.currentTarget.getBoundingClientRect();
-    const want = Math.min(MOST, labels.length * ROW + 8);
+    const want = Math.min(MOST, Math.min(labels.length, rows ?? labels.length) * ROW + 8);
     const below = window.innerHeight - button.bottom - 8;
     // 아래에 몇 줄이라도 넉넉히 보이면 아래로
     const down = below >= Math.min(want, ROW * 4);
