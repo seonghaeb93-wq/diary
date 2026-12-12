@@ -1,10 +1,13 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PenTool, Pencil } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tools } from '../tools';
 import { levelOf, sizeAt } from '../tools/sizes';
 import type { AppActions, PointerTool } from '../tools/types';
 import { ColorPicker } from './ColorPicker';
 import { Palette } from './Palette';
+import { WriterIcon } from './WriterIcon';
+import { pen } from '../tools/pen';
+import { pencil } from '../tools/pencil';
 
 const FOLDED = 'diary.toolbarFolded';
 
@@ -16,6 +19,8 @@ interface Props {
   palette: string[];
   variant?: string;
   onVariant(variant: string): void;
+  /** 도구와 그 종류를 함께 고른다 */
+  onPick(tool: PointerTool, variant: string): void;
   onTool(tool: PointerTool): void;
   onColor(color: string): void;
   onSize(size: number): void;
@@ -23,8 +28,14 @@ interface Props {
   knob: string;
 }
 
-export function Toolbar({ app, current, color, size, palette, variant, onVariant, onTool, onColor, onSize, knob }: Props) {
-  const shown = tools.filter((tool) => !(tool.kind === 'action' && tool.hidden?.(app)));
+export function Toolbar({ app, current, color, size, palette, variant, onVariant, onPick, onTool, onColor, onSize, knob }: Props) {
+  // 만년필은 따로 두지 않고 필기도구 창에서 연필들과 함께 고른다.
+  const shown = tools.filter((tool) => tool !== pen && !(tool.kind === 'action' && tool.hidden?.(app)));
+  const writing = current === pen || current === pencil;
+  /** 마지막으로 쓴 필기도구. 다른 도구를 쓰다가 돌아올 때 그것을 고른다 */
+  const [writer, setWriter] = useState<PointerTool>(pencil);
+  if (writing && writer !== current) setWriter(current);
+  const WriterButton = writer === pen ? PenTool : Pencil;
   /** 도구 아래 작은 창의 위치. null이면 닫힘 */
   const [menu, setMenu] = useState<{ top: number; left: number } | null>(null);
   const popup = useRef<HTMLDivElement>(null);
@@ -64,6 +75,39 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
       {option.label}
     </button>
   ));
+  const nibs = pen.variants!;
+  const nib = Math.max(0, nibs.findIndex((option) => option.id === variant));
+  const writers = (
+    <>
+      <div className="writers">
+        {[...pencil.variants!.map((option) => ({ ...option, tool: pencil })), { id: 'fountain', label: pen.label, tool: pen }].map((option) => {
+          const chosen = current === option.tool && (option.tool === pen || option.id === variant);
+          return (
+            <button
+              key={option.id}
+              aria-label={option.label}
+              aria-pressed={chosen}
+              onClick={() => {
+                if (option.tool === pen) return onTool(pen);
+                onPick(pencil, option.id);
+                setMenu(null);
+              }}
+            >
+              <WriterIcon kind={option.id} />
+              <span>{option.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {current === pen && (
+        <label className="nib-slider">
+          <span>필압</span>
+          <input type="range" aria-label="필압" min={0} max={nibs.length - 1} step={1} value={nib} onChange={(event) => onVariant(nibs[Number(event.target.value)].id)} />
+          <output>{nibs[nib].label}</output>
+        </label>
+      )}
+    </>
+  );
   const level = levelOf(size, current.sizes);
   // 점의 크기는 눈금을 따라 자란다.
   const dot = 3 + level * 0.17;
@@ -105,6 +149,11 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
         {shown.map((tool, i) => (
           <Fragment key={tool.id}>
             {i > 0 && shown[i - 1].group !== tool.group && <span className="divider" />}
+            {tool === pencil ? (
+              <button title="필기도구" aria-label="필기도구" aria-pressed={writing} data-popover-trigger onClick={(event) => press(writer, event.currentTarget)}>
+                <WriterButton size={20} aria-hidden />
+              </button>
+            ) : (
             <button
               title={tool.label}
               aria-label={tool.label}
@@ -115,6 +164,7 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
             >
               <tool.icon size={20} aria-hidden />
             </button>
+            )}
           </Fragment>
         ))}
         {variants && !current.popover && (
@@ -135,11 +185,8 @@ export function Toolbar({ app, current, color, size, palette, variant, onVariant
       </div>
 
       {menu && current.popover && (
-        <div ref={popup} className="tool-popover" role="dialog" aria-label={current.label} style={menu}>
-          <div>
-            {current.popover === 'variants' && <span className="popover-name">필압</span>}
-            {variants}
-          </div>
+        <div ref={popup} className="tool-popover" role="dialog" aria-label={writing ? '필기도구' : current.label} style={menu}>
+          {writing ? writers : <div>{variants}</div>}
           {current.popover === 'all' && <div>{sizes}</div>}
         </div>
       )}

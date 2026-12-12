@@ -18,5 +18,6 @@ export const pencil: PointerTool = {
     { id: 'color', label: '색연필' },
   ],
   defaultVariant: 'plain',
+  popover: 'variants',
   start: (context, point) => strokeSession('pencil', context, point),
 };

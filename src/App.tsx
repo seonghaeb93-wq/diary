@@ -209,6 +209,10 @@ export function App() {
     if (!next.anyPointer) lastWritingTool.current = next;
     setTool(next);
   };
+  const pickWriter = (next: PointerTool, variant: string) => {
+    setSettings((all) => ({ ...all, [next.id]: { ...all[next.id], variant } }));
+    choose(next);
+  };
   const decorate = (decor: PointerTool, variant: string) => {
     setSettings((all) => ({ ...all, [decor.id]: { ...all[decor.id], variant } }));
     setTool(decor);
@@ -275,6 +279,7 @@ export function App() {
       palette={tool.palette ? theme[tool.palette] : []}
       variant={brush.variant}
       onVariant={(variant) => set({ variant })}
+      onPick={pickWriter}
       onTool={choose}
       onColor={(color) => set({ color })}
       onSize={(size) => set({ size })}

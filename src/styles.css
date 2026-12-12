@@ -2928,3 +2928,46 @@ html.dark .stand-ledge {
   font-size: 9.5px;
   opacity: 0.75;
 }
+
+/* 필기도구 고르기: 그림 밑에 이름 */
+.tool-popover > .writers {
+  gap: 4px;
+}
+
+.tool-popover .writers button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 52px;
+  height: auto;
+  min-width: 0;
+  padding: 6px 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.writer-icon {
+  flex: none;
+}
+
+/* 어두운 화면에서도 진한 몸통이 보이게 */
+html.dark .writer-icon {
+  filter: drop-shadow(0 0 1px #ffffffaa);
+}
+
+.tool-popover > .nib-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 2px;
+  font-size: 13px;
+}
+
+.nib-slider input {
+  width: 150px;
+}
+
+.nib-slider output {
+  min-width: 1.5em;
+}
