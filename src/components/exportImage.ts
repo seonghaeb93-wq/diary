@@ -34,7 +34,7 @@ export async function loadSvg(svg: SVGSVGElement, width: number, height: number)
 }
 
 /** 글상자 층은 HTML이라 SVG 안에 담아 그린다 */
-function loadText(layer: HTMLElement, width: number, height: number): Promise<HTMLImageElement> {
+export function loadText(layer: HTMLElement, width: number, height: number): Promise<HTMLImageElement> {
   const [w, h] = [parseFloat(layer.style.width), parseFloat(layer.style.height)];
   const boxes = [...layer.querySelectorAll<HTMLElement>('.text-box')]
     .map((box) => {
