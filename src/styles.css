@@ -1000,20 +1000,16 @@ html.dark .notice {
   opacity: 0.35;
 }
 
-/* 세워 둔 걸이는 어느 기기에서나 노트 받침대 조금 아래에서 시작한다. 좌우로만 옮겨진다 */
-.floating.rack:not(.flat) {
+/* 아직 옮긴 적 없는 걸이: 노트 받침대 조금 아래에서 시작해 화면 끝까지. 끌기 시작하면 보통 걸이가 된다 */
+.floating.rack.fresh:not(.dragging) {
   top: 174px !important;
-}
-
-/* 펼치면 화면 끝까지 */
-.floating.rack.open {
   display: flex;
   flex-direction: column;
   align-items: center;
   height: calc(100dvh - 178px);
 }
 
-.rack.open .shelves {
+.rack.fresh:not(.dragging) .shelves {
   flex: 1;
   min-height: 0;
   max-height: none;

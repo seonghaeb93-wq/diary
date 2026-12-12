@@ -59,8 +59,8 @@ export function Floating({ spot, fallback, onMove, className, label, canDrag, pi
       }
       moved.current = true;
       last = {
-        x: Math.max(0, Math.min(window.innerWidth - bounds.width, bounds.left + dx)) / window.innerWidth,
-        y: Math.max(0, Math.min(window.innerHeight - bounds.height, bounds.top + dy)) / window.innerHeight,
+        x: Math.max(0, Math.min(window.innerWidth - element.offsetWidth, bounds.left + dx)) / window.innerWidth,
+        y: Math.max(0, Math.min(window.innerHeight - element.offsetHeight, bounds.top + dy)) / window.innerHeight,
       };
       // 화면 맨 아래까지 끌면 바닥에 붙인다(y = 1).
       if (next.clientY > window.innerHeight - DOCK) last.y = 1;
@@ -82,7 +82,7 @@ export function Floating({ spot, fallback, onMove, className, label, canDrag, pi
   return (
     <div
       ref={box}
-      className={`floating ${className}`}
+      className={`floating ${className}${dragged ? ' dragging' : ''}`}
       aria-label={label}
       // 화면 밖으로 나가지 않게 남은 폭 안에서 놓는다.
       style={{ left: `min(${at.x * 100}vw, max(0px, calc(100vw - ${size.width + 4}px)))`, top: `min(${at.y * 100}dvh, max(0px, calc(100dvh - ${size.height + 4}px)))`, ...(pinch && pinch.view.scale > 1 && ({ transform: `translate(${pinch.view.x}px, ${pinch.view.y}px) scale(${pinch.view.scale})`, '--pinch': pinch.view.scale } as CSSProperties)) }}

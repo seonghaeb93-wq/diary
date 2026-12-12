@@ -121,9 +121,10 @@ export function TapeRack({ spot, onMove, active, onPick, favorites, onFavorites,
   return (
     <Floating
       spot={spot}
-      fallback={{ x: 0.003, y: 0.2 }}
+      // 처음 자리는 노트 받침대 조금 아래. 접힌 채 시작하는 좁은 화면도 같다.
+      fallback={{ x: 0.003, y: 174 / window.innerHeight }}
       onMove={onMove}
-      className={flat ? 'rack flat' : open ? 'rack open' : 'rack'}
+      className={flat ? 'rack flat' : open && !spot ? 'rack fresh' : 'rack'}
       label="마스킹 테이프 걸이"
       canDrag={(element) => !!element.closest('.rack-top')}
     >
