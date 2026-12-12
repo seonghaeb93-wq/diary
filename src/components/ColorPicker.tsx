@@ -1,5 +1,6 @@
 import { Palette as PaletteIcon, Pipette, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { alphaOf, faded, hexToHsv, hsvToHex, parseHex, tinted, type Hsv } from '../ink/color';
 import { colorAt } from '../ink/eyedropper';
 import { penColors } from '../store/penColors';
@@ -107,18 +108,15 @@ function Panel({ color, onColor, onPick, kept, ink }: { color: string; onColor(c
         onChange={(event) => choose({ ...hsv, v: Number(event.target.value) / 100 })}
         style={{ background: `linear-gradient(to right, #000, ${hsvToHex({ ...hsv, v: 1 })})` }}
       />
-      <label className="strength">
-        진하기 {Math.round(strength * 100)}%
-        <input
-          type="range"
-          aria-label="진하기"
-          min={10}
-          max={100}
-          value={Math.round(strength * 100)}
-          onChange={(event) => choose(hsv, Number(event.target.value) / 100)}
-          style={{ background: `linear-gradient(to right, ${mix(hsvToHex(hsv), 0.1)}, ${hsvToHex(hsv)})` }}
-        />
-      </label>
+      <input
+        type="range"
+        aria-label="진하기"
+        min={10}
+        max={100}
+        value={Math.round(strength * 100)}
+        onChange={(event) => choose(hsv, Number(event.target.value) / 100)}
+        style={{ background: `linear-gradient(to right, ${mix(hsvToHex(hsv), 0.1)}, ${hsvToHex(hsv)})` }}
+      />
 
       <div className="slots">
         {slots.map((slot, i) => (
@@ -179,6 +177,59 @@ function Panel({ color, onColor, onPick, kept, ink }: { color: string; onColor(c
   );
 }
 
+/** 물방울 모양 확대경의 크기. 꼭짓점이 가리키는 곳이다 */
+const DROP = { width: 92, height: 114 };
+
+/** 화면을 덮고, 대거나 끄는 곳의 색을 펜 끝 위에 보여 준다. 떼면 그 색을 가져온다 */
+function Picking({ onDone }: { onDone(color: string | null): void }) {
+  const [aim, setAim] = useState<{ x: number; y: number; color: string | null } | null>(null);
+  const picked = useRef<string | null>(null);
+  const finish = useRef(0);
+  useEffect(() => () => clearTimeout(finish.current), []);
+
+  const look = (event: PointerEvent<HTMLDivElement>) => {
+    picked.current = colorAt(event.clientX, event.clientY);
+    setAim({ x: event.clientX, y: event.clientY, color: picked.current });
+  };
+  /** 위쪽 끝에서는 확대경이 잘리므로 아래로 뒤집는다 */
+  const below = !!aim && aim.y < DROP.height + 8;
+
+  return createPortal(
+    <div
+      className="picking"
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        look(event);
+      }}
+      // S펜은 화면 가까이 가져가기만 해도 따라온다.
+      onPointerMove={look}
+      onPointerUp={(event) => {
+        look(event);
+        // 바로 덮개를 치우면 뒤따르는 클릭이 아래 화면에 가므로 잠깐 뒤에 닫는다.
+        finish.current = window.setTimeout(() => onDone(picked.current), 80);
+      }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <p>색을 가져올 곳을 누르세요</p>
+      {aim && (
+        <>
+          <svg className="drop" width={DROP.width} height={DROP.height} viewBox="0 0 92 114" aria-hidden style={{ left: aim.x - DROP.width / 2, top: below ? aim.y + 6 : aim.y - DROP.height - 6, transform: below ? 'rotate(180deg)' : undefined }}>
+            <path d="M46 112L17 79A44 44 0 1 1 75 79Z" fill="#eceae6" stroke="#0004" />
+            <circle cx="46" cy="46" r="36" fill={aim.color ?? '#fff'} stroke="#0005" />
+            {!aim.color && <path d="M21 71L71 21" stroke="#e05260" strokeWidth="3" />}
+          </svg>
+          <svg className="cross" width="44" height="44" viewBox="-22 -22 44 44" aria-hidden style={{ left: aim.x - 22, top: aim.y - 22 }}>
+            {['#fff', '#333'].map((ink, i) => (
+              <path key={ink} d="M0-20V-5M0 5V20M-20 0H-5M5 0H20M-1 0H1" stroke={ink} strokeWidth={i ? 1.5 : 3.5} strokeLinecap="round" />
+            ))}
+          </svg>
+        </>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
 /** 색 목록 맨 오른쪽의 버튼과, 누르면 열리는 색 선택창 */
 export function ColorPicker({ color, custom, onColor, kept = penColors, palette = false, ink = false }: { color: string; custom: boolean; onColor(color: string): void; kept?: Slots; palette?: boolean; ink?: boolean }) {
   const [state, setState] = useState<'closed' | 'open' | 'picking'>('closed');
@@ -212,16 +263,12 @@ export function ColorPicker({ color, custom, onColor, kept = penColors, palette 
       )}
 
       {state === 'picking' && (
-        <div
-          className="picking"
-          onClick={(event) => {
-            const picked = colorAt(event.clientX, event.clientY);
+        <Picking
+          onDone={(picked) => {
             if (picked) onColor(picked);
             setState('open');
           }}
-        >
-          <p>색을 가져올 곳을 누르세요</p>
-        </div>
+        />
       )}
     </>
   );

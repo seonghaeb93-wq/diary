@@ -126,6 +126,23 @@ function roughen(points: Point[], rough: number): Point[] {
   });
 }
 
+/** 색연필: 전체는 옅게 칠하고 가운데를 한 번 더 눌러, 가장자리는 성기고 속은 진하게 */
+function crayon(context: CanvasRenderingContext2D, item: StrokeItem, color: string) {
+  const fill = grainFill(context, 'color', color, item.size);
+  context.globalAlpha = 0.88;
+  context.fillStyle = fill;
+  context.fill(pathFor(item));
+  context.globalAlpha = 0.75;
+  context.strokeStyle = fill;
+  context.lineWidth = item.size * TEXTURES.color.width * 0.5;
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.beginPath();
+  item.points.forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y)));
+  context.stroke();
+  context.globalAlpha = 1;
+}
+
 /** 수채화 한 번 칠하기 */
 function wash(context: CanvasRenderingContext2D, item: StrokeItem, color: string) {
   context.globalAlpha = LAYER_ALPHA;
@@ -265,6 +282,10 @@ export function render(canvas: HTMLCanvasElement, items: Item[], logicalWidth: n
       }
       if (item.shape) {
         strokeShape(context, item, color);
+        continue;
+      }
+      if (item.tool === 'pencil' && item.grain === 'color') {
+        crayon(context, item, color);
         continue;
       }
       context.fillStyle = item.tool === 'pencil' ? grainFill(context, item.grain ?? 'hb', color, item.size) : color;
