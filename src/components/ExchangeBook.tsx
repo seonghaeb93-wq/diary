@@ -334,9 +334,11 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
         {unsent ? (
           sure === 'send' ? (
             <>
-              <p className="hint">보내면 이 장은 고칠 수 없어요. 보낼까요?</p>
+              <p className="hint xask">
+                <Send size={16} aria-hidden /> 보내면 이 장은 고칠 수 없어요. 보낼까요?
+              </p>
               <button role="menuitem" disabled={busy} onClick={send}>
-                <Send size={16} aria-hidden /> 네, 보내기
+                네, 보내기
               </button>
               <button role="menuitem" onClick={() => setSure(null)}>
                 아니요
@@ -371,9 +373,11 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
         {editable &&
           (sure === 'remove' ? (
             <>
-              <p className="hint">이 장을 지울까요? 쓴 것은 되살릴 수 없어요.</p>
+              <p className="hint xask">
+                <Trash2 size={16} aria-hidden /> 이 장을 지울까요? 쓴 것은 되살릴 수 없어요.
+              </p>
               <button role="menuitem" onClick={() => remove(page)}>
-                <Trash2 size={16} aria-hidden /> 네, 지우기
+                네, 지우기
               </button>
               <button role="menuitem" onClick={() => setSure(null)}>
                 아니요

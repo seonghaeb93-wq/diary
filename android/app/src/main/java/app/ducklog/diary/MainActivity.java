@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -113,6 +114,17 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) {
                 return "보내지 못했습니다. " + e.getMessage();
             }
+        }
+
+        /** 날짜 고르기처럼 안드로이드가 띄우는 창도 앱의 밝음·다크 설정을 따르게 한다 */
+        @JavascriptInterface
+        public void night(final boolean dark) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    getDelegate().setLocalNightMode(dark ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+                }
+            });
         }
 
         @JavascriptInterface

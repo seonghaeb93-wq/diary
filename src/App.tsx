@@ -25,7 +25,7 @@ import { YearBackground } from './components/YearBackground';
 import { holidaysFor } from './holidays';
 import { assets } from './store/assets';
 import { prefs } from './store/prefs';
-import { isApp } from './store/standalone';
+import { isApp, isNative } from './store/standalone';
 import { store } from './store/surfaces';
 import { isDarkSheet, sheetColor } from './ink/night';
 import { sheetTheme, themeFor } from './themes';
@@ -175,6 +175,8 @@ export function App() {
   // 따로 띄우는 창(메뉴)도 같이 어두워지게 문서 맨 위에 표시한다.
   useEffect(() => {
     document.documentElement.classList.toggle('dark', look.dark);
+    // 앱에서는 날짜 고르기 같은 안드로이드 창이 태블릿 설정 대신 이 설정을 따른다.
+    if (isNative) (window as unknown as { DuckFiles?: { night?(dark: boolean): void } }).DuckFiles?.night?.(look.dark);
   }, [look.dark]);
 
   const actions: AppActions = {

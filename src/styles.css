@@ -2143,6 +2143,11 @@ header .update {
   box-shadow: 0 1px 3px #0003;
 }
 
+/* 밝은 모드에서는 날짜 고르기 같은 창도 늘 희게 */
+html:not(.dark) {
+  color-scheme: only light;
+}
+
 /* 다크 모드: 속지와 표지는 그대로, 바깥과 창만 어둡게 */
 html.dark {
   --ui: #5a5a61;
@@ -2469,6 +2474,17 @@ main.night .palette .dot {
   border: 1px solid #d8ccb8;
   border-radius: 8px;
   background: #fff;
+}
+
+/* 확인 질문: 아이콘은 질문에만 두고 고르는 말은 그 아래에 나란히 */
+.xmenu .xask {
+  display: flex;
+  gap: 8px;
+  padding: 6px 10px 2px;
+}
+
+.xask > svg {
+  flex: none;
 }
 
 .xstart {
