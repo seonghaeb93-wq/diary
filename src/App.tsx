@@ -52,6 +52,9 @@ const todayKey = () => {
   return dateKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
 };
 
+/** 받침대에 꽂히는 노트들(왼쪽부터). 노트를 늘리면 여기에 더한다(최대 5권) */
+const NOTEBOOKS = ['binder', 'exchange'] as const;
+
 export function App() {
   const [leaf, setLeaf] = useState(() => leafFromHash(location.hash));
   const [selected, setSelected] = useState<string | null>(null);
@@ -83,7 +86,7 @@ export function App() {
   const textured = look.skin === 'paper';
   const grainImage = useMemo(() => (textured ? `url(${paperTile(night).toDataURL()})` : 'none'), [textured, night]);
   useEffect(() => void store.loadAll(), []);
-  const slots = useSlots(look.stand);
+  const slots = useSlots(look.stand, NOTEBOOKS.length);
 
   const zoom = useZoom({
     canNext: leaf < LAST_LEAF,
@@ -429,9 +432,9 @@ export function App() {
         onFavorites={(favorites) => prefs.set({ favorites })}
         onError={setNotice}
       />
-      <BookStand spot={look.stand} onMove={(stand) => prefs.set({ stand })} folded={look.standFolded} onFold={(standFolded) => prefs.set({ standFolded })} />
+      <BookStand count={NOTEBOOKS.length} spot={look.stand} onMove={(stand) => prefs.set({ stand })} folded={look.standFolded} onFold={(standFolded) => prefs.set({ standFolded })} />
       <ExchangeBook
-        dock={{ on: look.exchangeDocked, folded: look.standFolded, slot: slots[1], set: (exchangeDocked) => prefs.set({ exchangeDocked }) }}
+        dock={{ on: look.exchangeDocked, folded: look.standFolded, slot: slots[NOTEBOOKS.indexOf('exchange')], set: (exchangeDocked) => prefs.set({ exchangeDocked }) }}
         photoFrame={look.photoFrame}
         calendarTheme={themeFor(look.theme)}
         lunar={look.lunar}
@@ -448,7 +451,7 @@ export function App() {
         onVisible={setExchangeIds}
       />
       <StickerBinder
-        dock={{ on: look.binderDocked, folded: look.standFolded, slot: slots[0], set: (binderDocked) => prefs.set({ binderDocked }) }}
+        dock={{ on: look.binderDocked, folded: look.standFolded, slot: slots[NOTEBOOKS.indexOf('binder')], set: (binderDocked) => prefs.set({ binderDocked }) }}
         spot={look.binder}
         onMove={(binder) => prefs.set({ binder })}
         cover={look.binderCover}

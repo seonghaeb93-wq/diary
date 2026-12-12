@@ -93,7 +93,7 @@ export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, boo
           }
         }
         flicked.current = false;
-      }} pinch={pinch} className={`binder-${view === 'icon' ? 'closed' : view}${extra ? ` ${extra}` : ''}`} label={name} canDrag={(element) => !element.closest(grips)}>
+      }} pinch={pinch} className={`binder-${view === 'icon' ? 'closed' : view}${extra ? ` ${extra}` : ''}${dock.on ? ' docked' : ''}`} label={name} canDrag={(element) => !element.closest(grips)}>
       {view === 'icon' && (
         <button className="binder-cover" aria-label={`${name} 열기`} onClick={() => setView('shut')}>
           {front}
