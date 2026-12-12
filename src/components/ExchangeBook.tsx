@@ -194,12 +194,15 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     const date = new Date(page.made);
     return `${date.getMonth() + 1}/${date.getDate()} ${nameOf(nb, page)}`;
   };
+  // 맨 앞장은 늘 첫 화면이고, 일기는 그다음 장부터다.
+  const front = { key: 'start', name: '시작', label: '첫 화면' };
   const leaves = book
     ? [
+        front,
         ...book.pages.map((page) => ({ key: page.id, name: nameOf(book, page), label: labelOf(book, page) })),
         ...(turn ? [{ key: 'new', name: '새 장', label: '새 장 쓰기' }] : []),
       ]
-    : [{ key: 'start', name: '시작', label: '교환일기 시작' }];
+    : [front];
 
   const shell = useBook({
     storageKey: 'diary.exchange.book',
@@ -214,7 +217,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     noSwipe: (event) => !!(event.target as Element).closest('.xsheet') && (event.pointerType === 'pen' || ink.finger || (ink.mouse && event.pointerType === 'mouse')),
   });
 
-  const visibleIds = shell.open && book ? [shell.shown * 2, shell.shown * 2 + 1].flatMap((i) => (book.pages[i] ? [surfaceOf(book.pages[i].id)] : [])) : [];
+  const visibleIds = shell.open && book ? [shell.shown * 2 - 1, shell.shown * 2].flatMap((i) => (book.pages[i] ? [surfaceOf(book.pages[i].id)] : [])) : [];
   const visibleKey = visibleIds.join();
   useEffect(() => {
     onVisible(visibleIds);
@@ -226,7 +229,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const writeNew = () => {
     try {
       const page = exchange.newPage();
-      goToLast((exchange.get()?.pages.length ?? 1) || 1);
+      goToLast((exchange.get()?.pages.length ?? 0) + 1);
       return page;
     } catch (cause) {
       onNotice(cause instanceof Error ? cause.message : '새 장을 만들지 못했어요.');
@@ -254,7 +257,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const take = (text: string) =>
     exchange.receive(text, name).then((added) => {
       const count = exchange.get()?.pages.length ?? 0;
-      if (added) goToLast(count + (exchange.get() && myTurn(exchange.get()!) ? 1 : 0));
+      if (added) goToLast(1 + count + (exchange.get() && myTurn(exchange.get()!) ? 1 : 0));
       return added ? `${exchange.get()?.friend?.name ?? '친구'}의 새 장 ${added}장을 받았어요.${exchange.get() && myTurn(exchange.get()!) ? ' 이제 내 차례예요.' : ''}` : '새로 받을 장이 없어요. 이미 모두 있어요.';
     });
 
@@ -412,7 +415,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const page = (index: number) => {
     const leaf = leaves[index];
     if (!leaf) return <section className="binder-page blank" key={`empty-${index}`} aria-hidden />;
-    if (!book) {
+    if (leaf.key === 'start') {
       return (
         <section className="binder-page xpage xstart" key="start">
           <header>
@@ -421,23 +424,39 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
           <p className="hint">둘이서 번갈아 한 장씩 쓰는 일기예요. 쓴 장은 파일로 보내고, 친구가 보낸 파일을 가져와요.</p>
           <label className="xname">
             내 이름
-            <input value={name} maxLength={12} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => event.stopPropagation()} />
+            {book ? (
+              <input
+                key={book.me.name}
+                defaultValue={book.me.name}
+                maxLength={12}
+                onKeyDown={(event) => {
+                  event.stopPropagation();
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur();
+                }}
+                onBlur={(event) => exchange.rename(event.target.value)}
+              />
+            ) : (
+              <input value={name} maxLength={12} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => event.stopPropagation()} />
+            )}
           </label>
-          <button
-            className="chip"
-            onClick={() => {
-              exchange.start(name);
-              shell.setSpread(0);
-            }}
-          >
-            <PenLine size={16} aria-hidden /> 내가 먼저 시작하기
-          </button>
+          {!book && (
+            <button
+              className="chip"
+              onClick={() => {
+                exchange.start(name);
+                shell.setSpread(0);
+              }}
+            >
+              <PenLine size={16} aria-hidden /> 내가 먼저 시작하기
+            </button>
+          )}
           <button className="chip" onClick={() => pick(take)}>
-            <FileDown size={16} aria-hidden /> 친구가 보낸 파일로 시작하기
+            <FileDown size={16} aria-hidden /> {book ? '친구가 보낸 파일 가져오기' : '친구가 보낸 파일로 시작하기'}
           </button>
         </section>
       );
     }
+    if (!book) return <section className="binder-page blank" key={`none-${index}`} aria-hidden />;
     if (leaf.key === 'new') {
       return (
         <section className="binder-page xpage xstart" key="new">

@@ -2362,11 +2362,11 @@ main.night .palette .dot {
   box-shadow: 0 0 0 1px #0000004d;
 }
 
-/* 교환일기: 스티커북과 같은 8공 책이지만 쓰는 책이라 더 크다 */
+/* 교환일기: 스티커북보다 크고 메인 다이어리보다는 작다 */
 .floating.binder-open.exchange,
 .floating.binder-mini.exchange {
-  --full-w: min(1100px, 96vw);
-  --full-h: min(760px, 88dvh);
+  --full-w: min(780px, 94vw);
+  --full-h: min(520px, 80dvh);
 }
 
 .binder-page.xpage {
@@ -2419,7 +2419,7 @@ main.night .palette .dot {
   flex-direction: column;
   gap: 2px;
   width: 250px;
-  max-height: 60dvh;
+  max-height: min(60dvh, 380px);
   overflow-y: auto;
   padding: 6px;
   background: var(--ui, #fffdf8);
