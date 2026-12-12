@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { tapOnlyCloses } from '../ink/dismiss';
 import { isDoubleTap, isTap, type Stroke } from '../ink/doubletap';
 import { gestureRecent, hasBarrel, isApple, markPen, penRecent, setGrabbing } from '../ink/input';
 import { isNative } from '../store/standalone';
@@ -9,6 +10,7 @@ import { assets } from '../store/assets';
 import { store } from '../store/surfaces';
 import { lasso } from '../tools/lasso';
 import { text } from '../tools/text';
+import { writtenRect } from '../text/extent';
 import { TextLayer } from './TextLayer';
 import { useLasso } from './useLasso';
 import { eraser } from '../tools';
@@ -78,6 +80,8 @@ interface Writing {
   session: ToolSession;
   stroke: Stroke;
   pen: boolean;
+  /** 톡 치고 끝나면 남기지 않는다(고른 것이나 쓰던 글을 마치는 누름) */
+  closes: boolean;
   before: Item[];
   /** 멈춤을 재는 기준 위치 */
   rest: { x: number; y: number; time: number; timer: number };
@@ -440,6 +444,7 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
       pointerId: event.pointerId,
       session,
       pen: pointerType === 'pen',
+      closes: !brush.tool.anyPointer && tapOnlyCloses(),
       before: items,
       stroke: { x: event.clientX, y: event.clientY, time: performance.now(), duration: 0, travel: 0 },
       rest: { x: event.clientX, y: event.clientY, time: performance.now(), timer: 0 },
@@ -484,12 +489,17 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
   }
 
   function finishStroke(lifted: boolean) {
-    const { session, stroke, pen, before, rest } = writing.current!;
+    const { session, stroke, pen, closes, before, rest } = writing.current!;
     writing.current = null;
     clearTimeout(rest.timer);
     stroke.duration = performance.now() - stroke.time;
 
     setGrabbing(false);
+    if (closes && lifted && isTap(stroke)) {
+      session.cancel();
+      lastTap = null;
+      return;
+    }
     // 손가락·마우스로 쓸 때도 날짜를 톡 누르면 고른다.
     if (!pen && (finger || mouse) && lifted && onTap && !brush.tool.anyPointer && isTap(stroke)) {
       session.cancel();
@@ -551,8 +561,20 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
     setDraft,
     toPoint,
     scope: lassoWith,
-    // 글상자의 높이는 화면에 그려진 것에서 읽는다(층이 페이지 크기라 그대로 페이지 좌표다).
-    measure: (boxId) => box.current?.querySelector<HTMLElement>(`[data-box="${boxId}"]`)?.offsetHeight,
+    // 글상자의 높이와 글씨가 있는 곳은 화면에 그려진 것에서 읽는다.
+    measure: (boxId) => {
+      const element = box.current?.querySelector<HTMLElement>(`[data-box="${boxId}"]`);
+      if (!element) return undefined;
+      const bounds = element.getBoundingClientRect();
+      // 화면 px을 페이지 좌표로
+      const k = element.offsetWidth / (bounds.width || 1);
+      const written = writtenRect(element.querySelector('.text-content')!);
+      return {
+        left: written ? (written.left - bounds.left) * k : 0,
+        width: written ? (written.right - written.left) * k : element.offsetWidth,
+        height: element.offsetHeight,
+      };
+    },
     onHoldDecor(pointerId, [x, y]) {
       const item = decorAt(store.items(id) ?? [], x, y);
       if (item) chooseByPress(item, pointerId, x, y);
@@ -602,8 +624,9 @@ export function InkSurface({ id, width, height, pad = 0, brush, zoom = 1, finger
       {lassoed.overlay}
       <TextLayer
         items={draft ?? items}
-        editable={!readOnly && brush.tool === text && !!items}
+        editable={!readOnly && brush.tool === text && !!items && !chosen}
         scale={1 / pixel}
+        zoom={zoom}
         width={width}
         height={height}
         pad={pad}

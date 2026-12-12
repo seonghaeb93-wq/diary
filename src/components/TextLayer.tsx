@@ -2,6 +2,7 @@
 import { Move, MoveHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
+import { tapOnlyCloses } from '../ink/dismiss';
 import { isBlank, sanitize } from '../text/html';
 import { newId } from '../tools/decor';
 import type { Item, TextItem } from '../tools/types';
@@ -14,6 +15,8 @@ interface Props {
   editable: boolean;
   /** 페이지 좌표 1이 화면에서 몇 px인지 */
   scale: number;
+  /** 확대 배율. 손잡이 단추는 확대해도 화면에서 같은 크기로 둔다 */
+  zoom: number;
   width: number;
   height: number;
   pad: number;
@@ -21,13 +24,13 @@ interface Props {
   onChange(change: (items: Item[]) => Item[]): void;
 }
 
-export function TextLayer({ items, editable, scale, width, height, pad, onChange }: Props) {
+export function TextLayer({ items, editable, scale, zoom, width, height, pad, onChange }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   /** 아직 저장하지 않은 새 상자. 글을 쓰면 저장한다. */
   const [fresh, setFresh] = useState<TextItem | null>(null);
   /** 지금 고치는 상자 */
   const [active, setActive] = useState<string | null>(null);
-  const tap = useRef<{ x: number; y: number } | null>(null);
+  const tap = useRef<{ x: number; y: number; closes: boolean } | null>(null);
 
   const saved = (items ?? []).filter((item): item is TextItem => item.type === 'text');
   const boxes = fresh && !saved.some((box) => box.id === fresh.id) ? [...saved, fresh] : saved;
@@ -87,12 +90,12 @@ export function TextLayer({ items, editable, scale, width, height, pad, onChange
     <div
       ref={layer}
       className={editable ? 'text-layer editable' : 'text-layer'}
-      style={{ width: width + pad * 2, height, transform: `scale(${scale})`, '--k': 1 / scale } as CSSProperties}
+      style={{ width: width + pad * 2, height, transform: `scale(${scale})`, '--k': 1 / (scale * zoom) } as CSSProperties}
       // 텍스트 도구일 때의 누름은 필기로 넘기지 않는다.
       {...(editable && {
         onPointerDown: (event: React.PointerEvent) => {
           event.stopPropagation();
-          tap.current = event.target === layer.current ? { x: event.clientX, y: event.clientY } : null;
+          tap.current = event.target === layer.current ? { x: event.clientX, y: event.clientY, closes: tapOnlyCloses() } : null;
           // 손가락·펜은 뗀 뒤에 마우스 신호가 따라와 방금 준 초점을 뺏는다. 그 신호를 막는다.
           if (tap.current) event.preventDefault();
         },
@@ -110,13 +113,10 @@ export function TextLayer({ items, editable, scale, width, height, pad, onChange
           const from = tap.current;
           tap.current = null;
           if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 10) return;
-          // 글을 써 둔 상자를 고치던 중에 빈 곳을 누르면 마치기만 한다. 빈 상자였다면 누른 곳에 새로 만든다.
+          // 글을 쓰던 중이거나 스티커를 고른 채 빈 곳을 누르면 마치기만 한다. 빈 상자였다면 누른 곳에 새로 만든다.
           const focused = document.activeElement as HTMLElement | null;
-          if (focused && layer.current!.contains(focused)) {
-            const written = !isBlank(focused.innerHTML);
-            focused.blur();
-            if (written) return;
-          }
+          if (focused?.closest('.text-content')) focused.blur();
+          if (from.closes) return;
           const at = point(event);
           // 누른 자리가 글 안쪽이 되게 왼쪽·위로 조금 당긴다.
           add(at.x - 12 / scale, at.y - 12 / scale);

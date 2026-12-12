@@ -12,6 +12,7 @@ import { boundsOf, shiftItems } from '../ink/lasso';
 import { render } from '../ink/render';
 import { store } from '../store/surfaces';
 import type { Theme } from '../themes';
+import { writtenRect } from '../text/extent';
 import { TEXT_CSS, sanitize } from '../text/html';
 import type { Item, TextItem } from '../tools/types';
 
@@ -98,9 +99,8 @@ function textEnd(layer: HTMLElement) {
   const origin = layer.getBoundingClientRect();
   return [...layer.querySelectorAll('.text-content')].reduce(
     (end, content) => {
-      const range = document.createRange();
-      range.selectNodeContents(content);
-      const box = range.getBoundingClientRect();
+      const box = writtenRect(content);
+      if (!box) return end;
       return { right: Math.max(end.right, box.right - origin.left), bottom: Math.max(end.bottom, box.bottom - origin.top) };
     },
     { right: 0, bottom: 0 },

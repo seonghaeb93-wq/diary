@@ -31,7 +31,7 @@ describe('올가미', () => {
       { type: 'sticker', id: 'far', art: 'x', x: 500, y: 500, size: 20, rotation: 0 },
     ];
     expect(pickInside(mixed, loop)).toEqual(['in']);
-    expect(pickInside(mixed, loop, { text: true, decor: false }, () => 30)).toEqual(['in', 'words']);
+    expect(pickInside(mixed, loop, { text: true, decor: false }, () => ({ left: 0, width: 40, height: 30 }))).toEqual(['in', 'words']);
     expect(pickInside(mixed, loop, { text: false, decor: true })).toEqual(['in', 'star', 'tape']);
     // 바싹 두른 선(스티커 크기보다 작게)도 한가운데가 안에 있으면 고른다.
     const tight: Point[] = [[22, 22, 0], [38, 22, 0], [38, 38, 0], [22, 38, 0]];
@@ -43,7 +43,12 @@ describe('올가미', () => {
     const grown = reshapeItems(mixed, ids, pull({ left: 0, top: 0, right: 60, bottom: 60 }, 'se', [60, 60, 0], [120, 120, 0]));
     expect(grown.find((item) => item.id === 'star')).toMatchObject({ x: 60, y: 60, size: 40 });
     expect(grown.find((item) => item.id === 'tape')).toMatchObject({ x1: 10, x2: 110, width: 20 });
-    expect(boundsOf(mixed, ['words'], () => 30)).toEqual({ left: 10, top: 10, right: 50, bottom: 40 });
+    expect(boundsOf(mixed, ['words'], () => ({ left: 0, width: 40, height: 30 }))).toEqual({ left: 10, top: 10, right: 50, bottom: 40 });
+  });
+
+  it('넓은 글상자에 짧게 쓴 글은 글씨만 둘러도 고른다', () => {
+    const wide: Item[] = [{ type: 'text', id: 'short', x: 10, y: 10, w: 360, html: '안녕' }];
+    expect(pickInside(wide, loop, { text: true, decor: false }, () => ({ left: 0, width: 40, height: 30 }))).toEqual(['short']);
   });
 
   const box = { left: 0, top: 0, right: 100, bottom: 50 };

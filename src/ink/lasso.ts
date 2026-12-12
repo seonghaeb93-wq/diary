@@ -27,8 +27,8 @@ const dense = (points: Point[]) =>
     return Array.from({ length: steps }, (_, s): Point => [point[0] + ((next[0] - point[0]) * s) / steps, point[1] + ((next[1] - point[1]) * s) / steps, point[2]]);
   });
 
-/** 글상자의 높이는 화면에서 재서 알려 준다. 모르면 undefined */
-export type Measure = (id: string) => number | undefined;
+/** 글상자에서 글씨가 있는 곳(상자 왼쪽에서 left만큼, 너비 width)과 상자 높이. 화면에서 재서 알려 준다. 모르면 undefined */
+export type Measure = (id: string) => { left: number; width: number; height: number } | undefined;
 
 /** 필기 말고 무엇까지 같이 고를지 */
 export interface Scope {
@@ -64,8 +64,10 @@ export function extentOf(item: Item, measure?: Measure): Box | null {
       const half = item.width / 2;
       return { left: Math.min(item.x1, item.x2) - half, top: Math.min(item.y1, item.y2) - half, right: Math.max(item.x1, item.x2) + half, bottom: Math.max(item.y1, item.y2) + half };
     }
-    case 'text':
-      return { left: item.x, top: item.y, right: item.x + item.w, bottom: item.y + (measure?.(item.id) ?? TEXT_HEIGHT) };
+    case 'text': {
+      const written = measure?.(item.id) ?? { left: 0, width: item.w, height: TEXT_HEIGHT };
+      return { left: item.x + written.left, top: item.y, right: item.x + written.left + written.width, bottom: item.y + written.height };
+    }
   }
 }
 
