@@ -15,12 +15,12 @@ import type { Theme } from '../themes';
 import { InkSurface, type Brush } from './InkSurface';
 import { BookShell } from './book/BookShell';
 import { MARK_COLORS, freeSpot } from './book/Tabs';
+import { usePinch } from './usePinch';
 import { useBook } from './book/useBook';
 
 /** 한 장의 필기 칸(논리 좌표) */
 const SHEET = { width: 800, height: 880 };
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const BIG_KEY = 'diary.exchange.big';
 
 /** 어느 장의 필기 칸에나 같은 것 */
 export interface InkSettings {
@@ -204,12 +204,6 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const [date, setDate] = useState(today);
   const [name, setName] = useState('나');
   const [days, setDays] = useState(false);
-  /** 크게 보기. 다음에 열 때도 그대로 */
-  const [big, setBig] = useState(() => localStorage.getItem(BIG_KEY) === '1');
-  const resize = (on: boolean) => {
-    setBig(on);
-    localStorage.setItem(BIG_KEY, on ? '1' : '0');
-  };
   const [busy, setBusy] = useState(false);
 
   const turn = !!book && myTurn(book);
@@ -238,6 +232,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
     noSwipe: (event) => !!(event.target as Element).closest('.xsheet') && (event.pointerType === 'pen' || ink.finger || (ink.mouse && event.pointerType === 'mouse')),
   });
 
+  const pinch = usePinch(shell.view === 'open');
   const visibleIds = shell.open && book ? [shell.shown * 2 - 2, shell.shown * 2 - 1].flatMap((i) => (book.pages[i] ? [surfaceOf(book.pages[i].id)] : [])) : [];
   const visibleKey = visibleIds.join();
   useEffect(() => {
@@ -469,7 +464,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
           </button>
         </header>
         <Fit ratio={SHEET.width / SHEET.height}>
-          <InkSurface key={page.id} id={surfaceOf(page.id)} width={SHEET.width} height={SHEET.height} className="xink" readOnly={!editable} {...ink}>
+          <InkSurface key={page.id} id={surfaceOf(page.id)} width={SHEET.width} height={SHEET.height} className="xink" readOnly={!editable} zoom={pinch.settled} {...ink}>
             <rect width={SHEET.width} height={SHEET.height} fill={paper} />
             <Lines line="#e6dccb" />
           </InkSurface>
@@ -569,7 +564,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const editing = book?.pages.find((one) => canEdit(book, one));
 
   return (
-    <BookShell name="교환일기" word="DIARY" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={leaves} shell={shell} big={{ on: big, set: resize }} extra="exchange" fallback={{ x: 0.075, y: 0.095 }} page={page}>
+    <BookShell name="교환일기" word="DIARY" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={leaves} shell={shell} pinch={pinch} extra="exchange" fallback={{ x: 0.075, y: 0.095 }} page={page}>
       {days && editing && <DayPicker onPick={(date) => bring(date, editing)} onClose={() => setDays(false)} />}
     </BookShell>
   );

@@ -1,4 +1,5 @@
 // 책 한 권이 닫히고, 펼쳐지고, 넘어가는 동작. 스티커북처럼 8공 책 모양을 쓰는 곳이 함께 쓴다.
+import { gestureRecent } from '../../ink/input';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { clonePage, closeCover, coverWith, finishFlip, flip, openCover } from '../flip';
 
@@ -129,6 +130,8 @@ export function useBook({ storageKey, count, held, grab, onLeave, noSwipe }: Opt
       if (next.type === 'pointerup') move(next);
       // 꾹 눌러 옮기는 중이면 넘기지 않는다.
       if (held.current) return;
+      // 두 손가락 확대를 한 것은 넘기기가 아니다.
+      if (gestureRecent()) return;
       const bounds = paper.current?.getBoundingClientRect();
       if (!bounds) return;
       const [dx, dy] = [last.x - clientX, last.y - clientY];

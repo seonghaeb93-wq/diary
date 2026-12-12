@@ -1,6 +1,8 @@
 // 화면의 남는 곳에 놓고 끌어서 옮길 수 있는 도구함.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { gestureRecent } from '../ink/input';
 import type { Spot } from '../store/backupFormat';
+import type { Pinch } from './usePinch';
 
 interface Props {
   /** 화면 비율 좌표. 없으면 fallback */
@@ -11,13 +13,15 @@ interface Props {
   label: string;
   /** 여기를 누르고 끌면 옮겨진다. 없으면 어디든. */
   canDrag?(element: Element): boolean;
+  /** 두 손가락으로 확대하는 도구함 */
+  pinch?: Pinch;
   children: ReactNode;
 }
 
 /** 아래 끝에서 이만큼 안에서 놓으면 바닥에 붙는다(px) */
 const DOCK = 70;
 
-export function Floating({ spot, fallback, onMove, className, label, canDrag, children }: Props) {
+export function Floating({ spot, fallback, onMove, className, label, canDrag, pinch, children }: Props) {
   const [dragged, setDragged] = useState<Spot | null>(null);
   /** 마지막 누름이 끌기였는지 */
   const moved = useRef(false);
@@ -33,6 +37,8 @@ export function Floating({ spot, fallback, onMove, className, label, canDrag, ch
 
   function startDrag(event: React.PointerEvent<HTMLDivElement>) {
     moved.current = false;
+    // 두 번째 손가락은 확대하는 것이다. 확대한 동안에는 한 손가락으로 옮기지 않는다.
+    if (!event.isPrimary || (pinch && pinch.view.scale > 1)) return;
     if (canDrag && !canDrag(event.target as Element)) return;
     const element = event.currentTarget;
     const bounds = element.getBoundingClientRect();
@@ -44,6 +50,12 @@ export function Floating({ spot, fallback, onMove, className, label, canDrag, ch
       if (next.pointerId !== pointerId) return;
       const [dx, dy] = [next.clientX - clientX, next.clientY - clientY];
       if (!moved.current && Math.hypot(dx, dy) < 8) return;
+      // 두 손가락 확대가 시작되면 옮기던 것은 없던 일로
+      if (pinch && gestureRecent()) {
+        last = null;
+        setDragged(null);
+        return;
+      }
       moved.current = true;
       last = {
         x: Math.max(0, Math.min(window.innerWidth - bounds.width, bounds.left + dx)) / window.innerWidth,
@@ -72,7 +84,8 @@ export function Floating({ spot, fallback, onMove, className, label, canDrag, ch
       className={`floating ${className}`}
       aria-label={label}
       // 화면 밖으로 나가지 않게 남은 폭 안에서 놓는다.
-      style={{ left: `min(${at.x * 100}vw, max(0px, calc(100vw - ${size.width + 4}px)))`, top: `min(${at.y * 100}dvh, max(0px, calc(100dvh - ${size.height + 4}px)))` }}
+      style={{ left: `min(${at.x * 100}vw, max(0px, calc(100vw - ${size.width + 4}px)))`, top: `min(${at.y * 100}dvh, max(0px, calc(100dvh - ${size.height + 4}px)))`, ...(pinch && pinch.view.scale > 1 && { transform: `translate(${pinch.view.x}px, ${pinch.view.y}px) scale(${pinch.view.scale})` }) }}
+      onPointerDownCapture={pinch?.down}
       onPointerDown={startDrag}
       // 끌어 옮긴 뒤의 클릭은 무시한다.
       onClickCapture={(event) => {

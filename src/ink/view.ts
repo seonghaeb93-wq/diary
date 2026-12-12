@@ -12,7 +12,7 @@ export interface Size {
 }
 
 export const HOME: View = { scale: 1, x: 0, y: 0 };
-export const MAX_SCALE = 4;
+export const MAX_SCALE = 6;
 
 /** 화면의 네모. 확대하기 전 페이지의 한가운데를 원점으로 한 좌표 */
 export interface Frame {
