@@ -2647,7 +2647,7 @@ html.dark .xmenu {
   box-shadow: 0 5px 12px #0004, inset 0 0 0 1px #ffffff55;
 }
 
-/* 받침: 좁은 윗면(노트 밑면이 앞모서리에 닿는다)과 두툼한 앞면. 배경과 구별되게 회색 */
+/* 받침: 좁은 윗면(노트 밑면이 앞모서리에 닿는다)과 두툼한 앞면. 배경과 겨우 구별되는 밝은 회색 */
 .stand-ledge {
   position: absolute;
   left: -3px;
@@ -2655,7 +2655,7 @@ html.dark .xmenu {
   bottom: -6px;
   height: 22px;
   border-radius: 2px 2px 6px 6px;
-  background: linear-gradient(#948e83, #aca79d 5px, #e6e3dc 5px 6px, #cbc7be 6px, #b4afa5);
+  background: linear-gradient(#c9c4ba, #dad6ce 5px, #fffefb 5px 6px, #ebe8e2 6px, #d8d4cc);
   box-shadow: 0 3px 6px #0005;
 }
 
@@ -2691,7 +2691,7 @@ html.dark .xmenu {
 }
 
 html.dark .stand-ledge {
-  background: linear-gradient(#26262a, #35353a 5px, #77777e 5px 6px, #55555b 6px, #3a3a3f);
+  background: linear-gradient(#45454b, #56565d 5px, #9b9ba2 5px 6px, #77777e 6px, #5f5f66);
   box-shadow: 0 3px 6px #0008;
 }
 
