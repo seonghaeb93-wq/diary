@@ -96,7 +96,7 @@ export function App() {
   /** 받침대의 추가하기 칸을 열었는지 */
   const [widened, setWidened] = useState(false);
   const extras = look.extraDiaries;
-  const notebooks = [...NOTEBOOKS, ...extras.map(({ slot }) => ({ id: `exchange${slot}`, name: `교환일기 ${slot}` }))];
+  const notebooks = [...NOTEBOOKS.filter((note) => !(note.id === 'exchange' && look.exchangeRemoved)), ...extras.map(({ slot }) => ({ id: `exchange${slot}`, name: `교환일기 ${slot}` }))];
   const canAdd = notebooks.length < MOST_NOTES;
   const slots = useSlots(look.stand, notebooks.length + (widened && canAdd ? 1 : 0));
   // 저장해 둔 순서대로 놓고, 새로 생긴 노트는 뒤에 붙인다.
@@ -104,19 +104,23 @@ export function App() {
   const shelved = [...notebooks].sort((a, b) => rank(a.id) - rank(b.id));
   const slotOf = (id: string) => slots[shelved.findIndex((note) => note.id === id)];
   const addDiary = () => {
-    const slot = [2, 3, 4].find((one) => !extras.some((extra) => extra.slot === one));
+    const slot = look.exchangeRemoved ? 1 : [2, 3, 4].find((one) => !extras.some((extra) => extra.slot === one));
     if (!slot) return;
-    const used = ['gingham', look.exchangeCover, ...extras.map((extra) => extra.cover)];
+    const used = ['gingham', ...(look.exchangeRemoved ? [] : [look.exchangeCover]), ...extras.map((extra) => extra.cover)];
     const cover = COVERS.find((one) => !used.includes(one.id))?.id ?? 'sky';
-    prefs.set({ extraDiaries: [...extras, { slot, cover, spot: null, docked: true, marks: {} }] });
+    if (slot === 1) prefs.set({ exchangeRemoved: false, exchangeCover: cover });
+    else prefs.set({ extraDiaries: [...extras, { slot, cover, spot: null, docked: true, marks: {} }] });
   };
-  /** 더 만든 교환일기 한 권을 내용째 없앤다 */
+  /** 교환일기 한 권을 내용째 삭제한다 */
   const removeDiary = (slot: number) => {
+    const id = slot === 1 ? 'exchange' : `exchange${slot}`;
     exchangeAt(slot).clear();
-    localStorage.removeItem(`diary.exchange.book.${slot}`);
+    localStorage.removeItem(slot === 1 ? 'diary.exchange.book' : `diary.exchange.book.${slot}`);
     const now = prefs.get();
-    prefs.set({ extraDiaries: now.extraDiaries.filter((extra) => extra.slot !== slot), standOrder: now.standOrder.filter((id) => id !== `exchange${slot}`) });
-    setNotice(`교환일기 ${slot}을 없앴어요.`);
+    prefs.set({ standOrder: now.standOrder.filter((one) => one !== id) });
+    if (slot === 1) prefs.set({ exchangeRemoved: true, exchange: null, exchangeDocked: true, exchangeMarks: {} });
+    else prefs.set({ extraDiaries: now.extraDiaries.filter((extra) => extra.slot !== slot) });
+    setNotice(`${slot === 1 ? '교환일기' : `교환일기 ${slot}`}를 삭제했어요.`);
   };
   const changeExtra = (slot: number, change: Partial<(typeof extras)[number]>) =>
     prefs.set({ extraDiaries: prefs.get().extraDiaries.map((extra) => (extra.slot === slot ? { ...extra, ...change } : extra)) });
@@ -469,7 +473,8 @@ export function App() {
         onError={setNotice}
       />
       <BookStand canAdd={canAdd} wide={widened} onWide={setWidened} onAdd={addDiary} movable={look.standMove} notes={shelved} onOrder={(standOrder) => prefs.set({ standOrder })} spot={look.stand} onMove={(stand) => prefs.set({ stand })} folded={look.standFolded} onFold={(standFolded) => prefs.set({ standFolded })} />
-      <ExchangeBook
+      {!look.exchangeRemoved && <ExchangeBook
+        onRemove={() => removeDiary(1)}
         slot={1}
         name="교환일기"
         dock={{ on: look.exchangeDocked, folded: look.standFolded, slot: slotOf('exchange'), set: (exchangeDocked) => prefs.set({ exchangeDocked }) }}
@@ -487,7 +492,7 @@ export function App() {
         paper="#fffdf8"
         onNotice={setNotice}
         onVisible={(ids) => setOpenIds((all) => ({ ...all, 1: ids }))}
-      />
+      />}
       {extras.map((extra) => (
         <ExchangeBook
           key={extra.slot}

@@ -39,8 +39,8 @@ export interface InkSettings {
 }
 
 interface Props {
-  /** 있으면 이 권을 없앨 수 있다(받침대에서 더 만든 것) */
-  onRemove?(): void;
+  /** 이 권을 내용째 지운다 */
+  onRemove(): void;
   /** 몇 번째 교환일기인지와 그 이름 */
   slot: number;
   name: string;
@@ -217,8 +217,17 @@ export function ExchangeBook({ onRemove, slot, name: title, spot, onMove, cover,
   const [name, setName] = useState('나');
   const [days, setDays] = useState(false);
   const [busy, setBusy] = useState(false);
-  /** 노트를 없애기 전의 확인 */
+  /** 삭제를 한 번 누른 상태. 다른 곳을 누르면 풀린다 */
   const [dropping, setDropping] = useState(false);
+  const sureBox = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!dropping) return;
+    const cancel = (event: PointerEvent) => {
+      if (!sureBox.current?.contains(event.target as Node)) setDropping(false);
+    };
+    document.addEventListener('pointerdown', cancel, true);
+    return () => document.removeEventListener('pointerdown', cancel, true);
+  }, [dropping]);
 
   const turn = !!book && myTurn(book);
   const nameOf = (nb: Notebook, page: Page) => (isMine(nb, page) ? nb.me.name : nb.friend?.name ?? '친구');
@@ -241,6 +250,7 @@ export function ExchangeBook({ onRemove, slot, name: title, spot, onMove, cover,
     onLeave: () => {
       setMenu(null);
       setSure(null);
+      setDropping(false);
     },
     // 펜(또는 쓰기로 켠 손가락·마우스)으로 필기 칸을 누르면 쓰는 것이다. 책장은 단추와 장 고르기로 넘긴다.
     noSwipe: (event) => !!(event.target as Element).closest('.xsheet') && (event.pointerType === 'pen' || ink.finger || (ink.mouse && event.pointerType === 'mouse')),
@@ -318,35 +328,25 @@ export function ExchangeBook({ onRemove, slot, name: title, spot, onMove, cover,
       onNotice(cause instanceof Error ? cause.message : '저장하지 못했어요.');
     });
 
-  /** 노트를 파일로 저장하거나 없애는 단추들 */
+  /** 노트를 파일로 저장하거나 삭제하는 단추들 */
   const keeping = () => (
     <div className="xkeep">
+      {book && (
+        <button className="chip" onClick={save}>
+          <Save size={16} aria-hidden /> 이 노트를 파일로 저장
+        </button>
+      )}
       {dropping ? (
-        <>
-          <p className="hint xask">
-            <Trash2 size={16} aria-hidden /> 이 교환일기를 없앨까요? 쓴 것이 모두 지워져요.
-          </p>
-          {book && <p className="hint">먼저 파일로 저장해 두면 설정의 '저장 · 백업'에서 불러와 되살릴 수 있어요.</p>}
-          <button className="chip" onClick={onRemove}>
-            네, 없애기
-          </button>
-          <button className="chip" onClick={() => setDropping(false)}>
-            아니요
-          </button>
-        </>
+        <button ref={sureBox} className="xsure" onClick={onRemove}>
+          <strong>
+            <Trash2 size={16} aria-hidden /> 삭제하시겠습니까?
+          </strong>
+          <small>한 번 더 누르면 삭제됩니다.</small>
+        </button>
       ) : (
-        <>
-          {book && (
-            <button className="chip" onClick={save}>
-              <Save size={16} aria-hidden /> 이 노트를 파일로 저장
-            </button>
-          )}
-          {onRemove && (
-            <button className="chip" onClick={() => setDropping(true)}>
-              <Trash2 size={16} aria-hidden /> 이 교환일기 없애기
-            </button>
-          )}
-        </>
+        <button className="chip" onClick={() => setDropping(true)}>
+          <Trash2 size={16} aria-hidden /> 삭제
+        </button>
       )}
     </div>
   );
@@ -576,7 +576,7 @@ export function ExchangeBook({ onRemove, slot, name: title, spot, onMove, cover,
           <p className="hint">표지 고르기</p>
           <CoverChoices cover={cover} onCover={onCover} onAdd={addCover} />
           {/* 시작하기 전에는 '일기 만들기' 장이 없어서 여기에 둔다 */}
-          {!book && onRemove && keeping()}
+          {!book && keeping()}
         </section>
       );
     }

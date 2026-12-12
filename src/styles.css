@@ -2897,3 +2897,29 @@ html.dark .stand-ledge {
   margin-top: auto;
   padding-bottom: 8px;
 }
+
+/* 삭제를 한 번 눌렀을 때. 한 번 더 누르면 지운다 */
+.xkeep .xsure {
+  flex: none;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 18px;
+  border: 2px solid #d9453f;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+}
+
+.xsure strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xsure small {
+  font-size: 11px;
+  opacity: 0.75;
+}

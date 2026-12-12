@@ -107,13 +107,13 @@ async function importText(text: string): Promise<string> {
   await assets.restore(backup.assets);
   const added = await store.merge(backup.surfaces, mergeItems);
   const has = (id: string) => SLOTS.some((slot) => exchangeAt(slot).get()?.id === id);
-  if (backup.exchange && !has(backup.exchange.id)) exchangeAt(1).restore(backup.exchange);
   /** 되살린 권의 자리 → 파일에서의 자리. 설정에도 있어야 받침대에 보인다 */
   const revived = new Map<number, number>();
   let blocked = false;
-  for (const { slot, book } of backup.exchanges ?? []) {
+  const saved = [...(backup.exchange ? [{ slot: 1, book: backup.exchange }] : []), ...(backup.exchanges ?? [])];
+  for (const { slot, book } of saved) {
     if (has(book.id)) continue;
-    const free = [slot, ...SLOTS.slice(1)].find((one) => !exchangeAt(one).get());
+    const free = [slot, ...SLOTS].find((one) => !exchangeAt(one).get());
     if (!free) {
       blocked = true;
       continue;
@@ -122,13 +122,20 @@ async function importText(text: string): Promise<string> {
     revived.set(free, slot);
   }
   prefs.set(fresh ? backup.prefs : { bookmarks: { ...backup.prefs.bookmarks, ...prefs.get().bookmarks } });
-  const extras = prefs.get().extraDiaries;
-  const missing = SLOTS.slice(1).filter((slot) => (revived.has(slot) || exchangeAt(slot).get()) && !extras.some((one) => one.slot === slot));
-  if (missing.length) {
-    prefs.set({ extraDiaries: [...extras, ...missing.map((slot) => {
-      const saved = backup.prefs.extraDiaries.find((one) => one.slot === (revived.get(slot) ?? slot));
-      return saved ? { ...saved, slot } : { slot, cover: 'sky', spot: null, docked: true, marks: {} };
-    })] });
+  // 노트가 들어 있는 권은 받침대에 보여야 한다. 표지와 인덱스는 파일에서의 자리 것을 가져온다.
+  for (const slot of SLOTS) {
+    if (!exchangeAt(slot).get()) continue;
+    const from = revived.get(slot) ?? slot;
+    const kept = backup.prefs.extraDiaries.find((one) => one.slot === from);
+    const look = from === 1 ? { cover: backup.prefs.exchangeCover, marks: backup.prefs.exchangeMarks } : { cover: kept?.cover ?? 'sky', marks: kept?.marks ?? {} };
+    const now = prefs.get();
+    if (slot === 1) {
+      if (revived.has(1)) prefs.set({ exchangeRemoved: false, exchangeCover: look.cover, exchangeMarks: look.marks });
+      else if (now.exchangeRemoved) prefs.set({ exchangeRemoved: false });
+    } else if (revived.has(slot) || !now.extraDiaries.some((one) => one.slot === slot)) {
+      const extra = { slot, spot: null, docked: true, ...look };
+      prefs.set({ extraDiaries: [...now.extraDiaries.filter((one) => one.slot !== slot), extra].sort((a, b) => a.slot - b.slot) });
+    }
   }
   penColors.save(mergeColors(savedColors(), backup.customColors));
   if (blocked) return '교환일기 자리가 모두 차 있어 노트를 되살리지 못했어요. 한 권을 없애고 다시 가져와 주세요.';

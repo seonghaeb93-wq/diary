@@ -95,6 +95,8 @@ export interface Prefs {
   exchangeDocked: boolean;
   exchangeCover: string;
   exchangeMarks: Record<string, Bookmark>;
+  /** 첫 번째 교환일기를 삭제했는지 */
+  exchangeRemoved: boolean;
   /** 받침대에서 더 만든 교환일기(2~4번째)의 표지·자리·인덱스 */
   extraDiaries: ExtraDiary[];
 }
@@ -245,6 +247,7 @@ export function cleanPrefs(value: unknown): Prefs {
     exchangeDocked: p.exchangeDocked !== false,
     exchangeCover: isName(p.exchangeCover) ? p.exchangeCover : 'sky',
     exchangeMarks,
+    exchangeRemoved: p.exchangeRemoved === true,
     extraDiaries,
   };
 }
