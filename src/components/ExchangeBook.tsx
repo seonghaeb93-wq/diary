@@ -20,6 +20,7 @@ import { useBook } from './book/useBook';
 /** 한 장의 필기 칸(논리 좌표) */
 const SHEET = { width: 800, height: 880 };
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const BIG_KEY = 'diary.exchange.big';
 
 /** 어느 장의 필기 칸에나 같은 것 */
 export interface InkSettings {
@@ -203,6 +204,12 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const [date, setDate] = useState(today);
   const [name, setName] = useState('나');
   const [days, setDays] = useState(false);
+  /** 크게 보기. 다음에 열 때도 그대로 */
+  const [big, setBig] = useState(() => localStorage.getItem(BIG_KEY) === '1');
+  const resize = (on: boolean) => {
+    setBig(on);
+    localStorage.setItem(BIG_KEY, on ? '1' : '0');
+  };
   const [busy, setBusy] = useState(false);
 
   const turn = !!book && myTurn(book);
@@ -562,7 +569,7 @@ export function ExchangeBook({ spot, onMove, cover, onCover, marks, onMarks, ink
   const editing = book?.pages.find((one) => canEdit(book, one));
 
   return (
-    <BookShell name="교환일기" word="DIARY" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={leaves} shell={shell} extra="exchange" fallback={{ x: 0.075, y: 0.095 }} page={page}>
+    <BookShell name="교환일기" word="DIARY" cover={cover} spot={spot} onMove={onMove} marks={marks} onMarks={onMarks} book={leaves} shell={shell} big={{ on: big, set: resize }} extra="exchange" fallback={{ x: 0.075, y: 0.095 }} page={page}>
       {days && editing && <DayPicker onPick={(date) => bring(date, editing)} onClose={() => setDays(false)} />}
     </BookShell>
   );

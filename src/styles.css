@@ -1370,6 +1370,10 @@ main.rack-left .stage {
   box-shadow: 0 1px 6px #0003;
 }
 
+.binder-small.binder-big {
+  right: 56px;
+}
+
 .binder-page,
 .binder-open .turn,
 .binder-open .jump {
@@ -2375,11 +2379,22 @@ main.night .palette .dot {
   box-shadow: 0 0 0 1px #0000004d;
 }
 
-/* 교환일기: 스티커북보다 크고 메인 다이어리보다는 작다 */
+/* 교환일기: 평소에는 작게, 크게 보기를 누르면 화면 가운데에 크게 */
 .floating.binder-open.exchange,
 .floating.binder-mini.exchange {
-  --full-w: min(780px, 94vw);
-  --full-h: min(520px, 80dvh);
+  --full-w: min(600px, 94vw);
+  --full-h: min(400px, 80dvh);
+}
+
+.floating.binder-open.exchange.big,
+.floating.binder-mini.exchange.big {
+  --full-w: min(960px, 96vw);
+  --full-h: min(640px, calc(100dvh - 90px));
+}
+
+.floating.binder-open.exchange.big {
+  left: calc(50vw - var(--full-w) / 2) !important;
+  top: max(72px, calc(50dvh - var(--full-h) / 2)) !important;
 }
 
 .binder-page.xpage {
@@ -2503,7 +2518,11 @@ main.night .palette .dot {
 
 /* 닫힌 표지를 펼친 한쪽 면과 같은 크기로 해야 덮을 때 책이 줄어들지 않는다 */
 .floating.binder-shut.exchange {
-  --w: min(390px, 47vw, 61dvh);
+  --w: min(300px, 47vw, 61dvh);
+}
+
+.floating.binder-shut.exchange.big {
+  --w: min(480px, 48vw, calc((100dvh - 90px) * 0.75));
 }
 
 /* 첫 화면의 표지 고르기는 세 줄(12개)까지 보이고, 더 많으면 그 부분만 위아래로 밀어서 본다.
@@ -2524,7 +2543,7 @@ main.night .palette .dot {
 .xstart > .xcovers {
   overscroll-behavior: contain;
   /* 칸이 눌려 작아지지 않고 넘치면 밀리게. 높이는 세 줄까지만 */
-  grid-auto-rows: calc((100% - 12px) / 3);
+  grid-auto-rows: max(calc((100% - 12px) / 3), 72px);
   max-height: 96cqw;
   flex: 1;
   min-height: 0;

@@ -36,12 +36,14 @@ interface Props {
   fallback?: Spot;
   /** 장 고르기 목록에 한 번에 보이는 줄 수. 없으면 화면이 허락하는 만큼 */
   menuRows?: number;
+  /** 크게 볼 수 있는 책이면, 지금 큰지와 바꾸는 방법 */
+  big?: { on: boolean; set(on: boolean): void };
   /** index번째 장의 내용 */
   page(index: number): ReactNode;
   children?: ReactNode;
 }
 
-export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, book, shell, extra, fallback = { x: 0.003, y: 0.095 }, page, menuRows, children }: Props) {
+export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, book, shell, extra, fallback = { x: 0.003, y: 0.095 }, page, menuRows, big, children }: Props) {
   const { view, setView, open, shown, spreads, body, paper, shutCover, pressed, flicked, openBook, turnTo, swipe, openAt, goTo } = shell;
   const front = (
     <>
@@ -59,7 +61,7 @@ export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, boo
     </button>
   );
   // 펼쳤을 때는 표지 테두리와 링을 잡아 옮긴다. 작아졌거나 닫혀 있으면 어디를 잡아도 된다.
-  const grips = view === 'open' ? '.binder-page, .turn, .shut, .binder-small, .tab, .jump, .jump-list' : view === 'shut' ? '.tab, .shut' : '.tab, .shut, .binder-small';
+  const grips = view === 'open' ? '.binder-page, .turn, .shut, .binder-small, .binder-big, .tab, .jump, .jump-list' : view === 'shut' ? '.tab, .shut' : '.tab, .shut, .binder-small';
 
   return (
     <Floating
@@ -68,7 +70,7 @@ export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, boo
       onMove={(next) => {
         if (!flicked.current) onMove(next);
         flicked.current = false;
-      }} className={`binder-${view === 'icon' ? 'closed' : view}${extra ? ` ${extra}` : ''}`} label={name} canDrag={(element) => !element.closest(grips)}>
+      }} className={`binder-${view === 'icon' ? 'closed' : view}${extra ? ` ${extra}` : ''}${big?.on ? ' big' : ''}`} label={name} canDrag={(element) => !(big?.on && view === 'open') && !element.closest(grips)}>
       {view === 'icon' && (
         <button className="binder-cover" aria-label={`${name} 열기`} onClick={() => setView('shut')}>
           {front}
@@ -126,7 +128,16 @@ export function BookShell({ name, word, cover, spot, onMove, marks, onMarks, boo
             />
           </div>
           {view === 'mini' && <button className="binder-restore" aria-label={`${name} 다시 키우기`} onClick={() => setView('open')} />}
-          <button className="binder-small" aria-label={`${name} ${view === 'mini' ? '키우기' : '작게'}`} onClick={() => setView(view === 'mini' ? 'open' : 'mini')}>
+          {big && view === 'open' && !big.on && (
+            <button className="binder-small binder-big" aria-label={`${name} 크게`} onClick={() => big.set(true)}>
+              <Maximize2 size={16} aria-hidden />
+            </button>
+          )}
+          <button
+            className="binder-small"
+            aria-label={`${name} ${view === 'mini' ? '키우기' : big?.on ? '원래 크기' : '작게'}`}
+            onClick={() => (view === 'mini' ? setView('open') : big?.on ? big.set(false) : setView('mini'))}
+          >
             {view === 'mini' ? <Maximize2 size={16} aria-hidden /> : <Minimize2 size={16} aria-hidden />}
           </button>
           {close}
